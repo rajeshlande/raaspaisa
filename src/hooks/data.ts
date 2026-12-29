@@ -82,3 +82,18 @@ export function useDeleteMutation(table: string, keys: string[]) {
     onSuccess: () => keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
   });
 }
+
+export function useTransactionsSince(fromDate: string) {
+  return useQuery({
+    queryKey: ['transactions', 'since', fromDate],
+    queryFn: async () =>
+      unwrap<Transaction[]>(
+        await supabase
+          .from('transactions')
+          .select('id,account_id,category_id,kind,amount,occurred_on,note')
+          .gte('occurred_on', fromDate)
+          .order('occurred_on', { ascending: false })
+          .limit(5000),
+      ),
+  });
+}

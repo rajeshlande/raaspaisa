@@ -10,6 +10,7 @@ import { Contacts } from './pages/Contacts';
 import { Configuration } from './pages/Configuration';
 import { Placeholder } from './pages/Placeholder';
 import { Profile } from './pages/Profile';
+import { Reports } from './pages/Reports';
 import { Settings } from './pages/Settings';
 import { NotFound } from './pages/NotFound';
 
@@ -36,7 +37,7 @@ export function App() {
       <Route path="/credit-cards" element={<Protected><Placeholder title="Credit cards" note="Limits, billing and due dates, and utilisation are coming next." /></Protected>} />
       <Route path="/networth" element={<Protected><Placeholder title="Net worth" note="Net worth across accounts, with a trend, is coming next." /></Protected>} />
       <Route path="/lending" element={<Protected><Placeholder title="Lending / Borrowing" note="Loans to and from your contacts, with repayments, are coming next." /></Protected>} />
-      <Route path="/reports" element={<Protected><Placeholder title="Reports" note="Income and spending reports are coming next." /></Protected>} />
+      <Route path="/reports" element={<Protected><Reports /></Protected>} />
       <Route path="/settings" element={<Protected><Settings /></Protected>} />
       <Route path="/profile" element={<Protected><Profile /></Protected>} />
       <Route path="/home" element={<Navigate to="/" replace />} />
