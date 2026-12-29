@@ -74,3 +74,43 @@ export function sortByUsage<T>(items: T[], idOf: (item: T) => string, counts: Re
     .sort((a, b) => b.n - a.n || a.index - b.index)
     .map((x) => x.item);
 }
+
+/** The IndexedDB name PGlite uses for a user's usage database. May carry a path prefix. */
+export function isUsageDbName(name: string, userId: string): boolean {
+  return name.endsWith(`raas-paisa-usage-${userId}`);
+}
+
+function deleteIndexedDb(name: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.deleteDatabase(name);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => reject(new Error(`usage database is still open: ${name}`));
+  });
+}
+
+/**
+ * Removes this user's usage data from the browser: closes the open handle, then deletes the
+ * IndexedDB database. Other users' databases are not touched. Throws on failure; callers decide.
+ */
+export async function clearUsageForUser(userId: string): Promise<void> {
+  const pending = dbs.get(userId);
+  dbs.delete(userId);
+  if (pending) {
+    try {
+      const db = (await pending) as unknown as { close?: () => Promise<void> };
+      await db.close?.();
+    } catch {
+      // A database that never opened has nothing to close.
+    }
+  }
+  if (typeof indexedDB === 'undefined' || typeof indexedDB.databases !== 'function') {
+    return;
+  }
+  const all = await indexedDB.databases();
+  for (const info of all) {
+    if (info.name && isUsageDbName(info.name, userId)) {
+      await deleteIndexedDb(info.name);
+    }
+  }
+}
