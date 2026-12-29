@@ -1,8 +1,11 @@
 @import "tailwindcss";
 
 /*
- * Calm Default theme (DESIGN.md). Token values are normative; components
- * reference these utilities and never use raw hex.
+ * Dusk theme (Hallmark, MIT, github.com/Nutlope/hallmark, references/themes/dusk.md),
+ * adopted for the whole app on 2026-12-29 by product decision. It replaces the
+ * Calm Default colors and type; the layout rules in DESIGN.md (sizes, spacing,
+ * radii, motion) stay. Deviations are listed in docs/design-deviations.md.
+ * Components reference these utilities and never use raw hex.
  */
 @theme {
   /* Colors reference runtime variables so the same classes work in light and
@@ -21,9 +24,9 @@
   --color-border-subtle: var(--ds-border-subtle);
   --color-field-border: var(--ds-field-border);
 
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  /* Headings: Nunito from the Figma reference (documented deviation from DESIGN.md Inter). */
-  --font-heading: Nunito, var(--font-sans);
+  /* Dusk faces, self-hosted through @fontsource (see src/main.tsx). */
+  --font-sans: "Wix Madefor Text", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-heading: "Wix Madefor Display", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -61,45 +64,46 @@
 }
 
 /*
- * LIGHT: DESIGN.md "Calm Default" colors (normative).
- * DARK: proposed palette, NOT yet in DESIGN.md. DESIGN.md requires paired dark
- * tokens to be defined and reviewed before shipping dark mode. Each pair here
- * passes the WCAG contrast checks listed in the README "Dark mode" section.
- * Do not treat these values as final until the design owner approves them.
+ * LIGHT: Dusk "day" tones (fog background, bone wells, card white, day ink).
+ * DARK: Dusk "paper" tones (slate background, lifted surfaces, ink text).
+ * Accent: periwinkle (Dusk signal). The light theme uses its deep stop so that
+ * white text on buttons passes contrast. Dark muted is lifted from Dusk's 70%
+ * to 80% lightness, because 70% gives 2.9:1 on paper (fails AA).
+ * Contrast pairs were checked for WCAG AA, see docs/design-deviations.md.
  */
 @layer base {
   :root {
     color-scheme: light;
-    --ds-primary: #111827;
+    --ds-primary: oklch(44% 0.13 274);
     --ds-on-primary: #ffffff;
-    --ds-secondary: #475569;
+    --ds-secondary: oklch(38% 0.022 266);
     --ds-on-secondary: #ffffff;
-    --ds-muted: #737373;
-    --ds-tertiary: #2563eb;
+    --ds-muted: oklch(47% 0.016 265);
+    --ds-tertiary: oklch(44% 0.13 274);
     --ds-on-tertiary: #ffffff;
-    --ds-surface: #ffffff;
-    --ds-on-surface: #111827;
-    --ds-surface-muted: #f2f4f6;
-    --ds-background: #f7f7f5;
-    --ds-border-subtle: rgba(17, 24, 39, 0.08);
-    --ds-field-border: #6b7280;
+    --ds-surface: oklch(99.5% 0.003 75);
+    --ds-on-surface: oklch(22% 0.022 268);
+    --ds-surface-muted: oklch(95.5% 0.008 75);
+    --ds-background: oklch(94% 0.012 70);
+    --ds-border-subtle: oklch(22% 0.022 268 / 0.08);
+    --ds-field-border: oklch(47% 0.016 265);
   }
 
   :root.dark {
     color-scheme: dark;
-    --ds-primary: #f3f4f6;
-    --ds-on-primary: #111827;
-    --ds-secondary: #a9b4c2;
-    --ds-on-secondary: #0e1116;
-    --ds-muted: #9ca3af;
-    --ds-tertiary: #60a5fa;
-    --ds-on-tertiary: #0b1220;
-    --ds-surface: #171b22;
-    --ds-on-surface: #f3f4f6;
-    --ds-surface-muted: #1f242d;
-    --ds-background: #0e1116;
-    --ds-border-subtle: rgba(243, 244, 246, 0.08);
-    --ds-field-border: #8b95a3;
+    --ds-primary: oklch(77% 0.1 274);
+    --ds-on-primary: oklch(19% 0.035 274);
+    --ds-secondary: oklch(85% 0.01 262);
+    --ds-on-secondary: oklch(17.5% 0.014 268);
+    --ds-muted: oklch(80% 0.016 262);
+    --ds-tertiary: oklch(84% 0.085 274);
+    --ds-on-tertiary: oklch(19% 0.035 274);
+    --ds-surface: oklch(21% 0.016 268);
+    --ds-on-surface: oklch(96% 0.006 75);
+    --ds-surface-muted: oklch(25% 0.017 268);
+    --ds-background: oklch(17.5% 0.014 268);
+    --ds-border-subtle: oklch(96% 0.006 75 / 0.07);
+    --ds-field-border: oklch(70% 0.016 262);
   }
 
   html {
