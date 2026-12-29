@@ -94,6 +94,13 @@ export function AppShell() {
 
   return (
     <div className="min-h-dvh bg-background md:flex">
+      {/* Keyboard users jump past the navigation to the page content. */}
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-md focus:top-md focus:z-[200] focus:rounded-md focus:bg-surface focus:px-md focus:py-sm focus:text-[14px] focus:font-medium focus:text-on-surface focus:outline-2 focus:outline-offset-2 focus:outline-tertiary"
+      >
+        Skip to content
+      </a>
       {/* Desktop sidebar: full width, or a 64 px icon rail when collapsed (remembered per browser). */}
       <aside
         className={cn(
@@ -159,7 +166,7 @@ export function AppShell() {
         </div>
       </aside>
 
-      <main id="main" className="w-full min-w-0 flex-1 px-md pb-[96px] pt-md md:px-lg md:pb-lg md:pt-lg">
+      <main id="main" tabIndex={-1} className="w-full min-w-0 flex-1 focus:outline-none px-md pb-[96px] pt-md md:px-lg md:pb-lg md:pt-lg">
         <div className="mx-auto w-full max-w-[960px]">
           {/* Keyed on the hide-values flag, so every page re-renders its amounts when it changes. */}
           <Outlet key={hidden ? "values-hidden" : "values-shown"} />
