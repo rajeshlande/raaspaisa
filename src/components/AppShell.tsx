@@ -58,7 +58,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside className={`fixed inset-y-0 left-0 hidden border-r border-gray-200 bg-white md:flex md:flex-col ${collapsed ? 'md:w-16' : 'md:w-56'}`}>
         <div className={`flex h-14 items-center px-3 ${collapsed ? 'justify-center' : 'justify-between'}`}>
           <span className="flex min-w-0 items-center gap-2">
-            <img src="/app-icon.png" alt={collapsed ? 'Raas Paisa' : ''} aria-hidden={collapsed ? undefined : true} className="size-8 shrink-0 rounded-lg" />
+            <img src="/app-icon-white.png" alt={collapsed ? 'Raas Paisa' : ''} aria-hidden={collapsed ? undefined : true} className="size-8 shrink-0 rounded-lg" />
             {!collapsed && <span className="truncate font-semibold">Raas Paisa</span>}
           </span>
           <button onClick={toggle} aria-expanded={!collapsed} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} className="grid min-h-11 min-w-11 place-items-center rounded-lg text-gray-700 hover:bg-gray-100">
