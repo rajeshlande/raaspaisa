@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.4.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.5.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -227,3 +227,61 @@ create trigger loan_payments_check
   for each row execute function public.check_loan_payment();
 
 insert into public.schema_version (version) values ('0.4.0') on conflict do nothing;
+
+-- Payment methods (0.5.0): how a transaction was paid (UPI, debit card, and so on).
+create table if not exists public.payment_methods (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 60),
+  created_at timestamptz not null default now(),
+  unique (user_id, name)
+);
+
+create index if not exists payment_methods_user_id_idx on public.payment_methods (user_id);
+
+alter table public.payment_methods enable row level security;
+
+drop policy if exists "owner payment methods" on public.payment_methods;
+create policy "owner payment methods" on public.payment_methods
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+alter table public.transactions add column if not exists payment_method_id uuid
+  references public.payment_methods (id) on delete set null;
+create index if not exists transactions_payment_method_id_idx on public.transactions (payment_method_id);
+
+-- Default payment methods for new users, and for users who already exist.
+create or replace function public.seed_default_payment_methods()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.payment_methods (user_id, name) values
+    (new.id, 'UPI'),
+    (new.id, 'Debit card'),
+    (new.id, 'Credit card'),
+    (new.id, 'Net banking'),
+    (new.id, 'NEFT / IMPS'),
+    (new.id, 'Cash'),
+    (new.id, 'Cheque'),
+    (new.id, 'Wallet')
+  on conflict do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created_payment_methods on auth.users;
+create trigger on_auth_user_created_payment_methods
+  after insert on auth.users
+  for each row execute function public.seed_default_payment_methods();
+
+insert into public.payment_methods (user_id, name)
+select u.id, m.name
+from auth.users u
+cross join (values ('UPI'), ('Debit card'), ('Credit card'), ('Net banking'), ('NEFT / IMPS'), ('Cash'), ('Cheque'), ('Wallet')) as m(name)
+on conflict do nothing;
+
+insert into public.schema_version (version) values ('0.5.0') on conflict do nothing;

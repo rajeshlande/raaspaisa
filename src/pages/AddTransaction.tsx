@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { X } from 'lucide-react';
-import { useAccounts, useCategories, useCreateMutation, type TxKind } from '../hooks/data';
+import { useAccounts, useCategories, useCreateMutation, usePaymentMethods, type TxKind } from '../hooks/data';
 import { PREF_KEYS, readPref } from '../hooks/prefs';
 import { todayISO } from '../lib/dates';
 import { formatINR } from '../lib/format';
@@ -30,11 +30,13 @@ export function AddTransaction() {
   const navigate = useNavigate();
   const accounts = useAccounts();
   const categories = useCategories();
+  const paymentMethods = usePaymentMethods();
   const create = useCreateMutation<Record<string, unknown>>('transactions', ['transactions']);
 
   const [kind, setKind] = useState<TxKind>('expense');
   const [accountId, setAccountId] = useState<string>(() => readPref(PREF_KEYS.defaultAccount) ?? '');
   const [categoryId, setCategoryId] = useState<string>('');
+  const [paymentMethodId, setPaymentMethodId] = useState<string>('');
   const [amount, setAmount] = useState<string>('');
   const [date, setDate] = useState<string>(todayISO());
   const [note, setNote] = useState<string>('');
@@ -79,6 +81,7 @@ export function AddTransaction() {
         kind,
         account_id: accountId,
         category_id: categoryId || null,
+        payment_method_id: paymentMethodId || null,
         amount: Math.round(value * 100) / 100,
         occurred_on: date,
         note: note.trim() || null,
@@ -167,6 +170,18 @@ export function AddTransaction() {
                 ))}
               </div>
             </div>
+
+            {paymentMethods.data && paymentMethods.data.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-gray-800" id="method-label">Payment method</p>
+                <div role="group" aria-labelledby="method-label" className="flex flex-wrap gap-2">
+                  <Chip selected={paymentMethodId === ''} onClick={() => setPaymentMethodId('')}>Not set</Chip>
+                  {paymentMethods.data.map((m) => (
+                    <Chip key={m.id} selected={paymentMethodId === m.id} onClick={() => setPaymentMethodId(m.id)}>{m.name}</Chip>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="space-y-2">
               <p className="text-sm font-medium text-gray-800" id="date-label">Date</p>

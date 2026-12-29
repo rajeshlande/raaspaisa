@@ -12,6 +12,7 @@ export interface Transaction {
   id: string;
   account_id: string;
   category_id: string | null;
+  payment_method_id: string | null;
   kind: TxKind;
   amount: number;
   occurred_on: string;
@@ -53,7 +54,7 @@ export function useTransactions() {
       unwrap<Transaction[]>(
         await supabase
           .from('transactions')
-          .select('id,account_id,category_id,kind,amount,occurred_on,note')
+          .select('id,account_id,category_id,payment_method_id,kind,amount,occurred_on,note')
           .order('occurred_on', { ascending: false })
           .order('created_at', { ascending: false })
           .limit(200),
@@ -90,7 +91,7 @@ export function useTransactionsSince(fromDate: string) {
       unwrap<Transaction[]>(
         await supabase
           .from('transactions')
-          .select('id,account_id,category_id,kind,amount,occurred_on,note')
+          .select('id,account_id,category_id,payment_method_id,kind,amount,occurred_on,note')
           .gte('occurred_on', fromDate)
           .order('occurred_on', { ascending: false })
           .limit(5000),
@@ -146,5 +147,15 @@ export function useUpdateMutation<T extends object>(table: string, keys: string[
       unwrap(await supabase.from(table).update(values).eq('id', id));
     },
     onSuccess: () => keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
+  });
+}
+
+export interface PaymentMethod { id: string; name: string }
+
+export function usePaymentMethods() {
+  return useQuery({
+    queryKey: ['payment_methods'],
+    queryFn: async () =>
+      unwrap<PaymentMethod[]>(await supabase.from('payment_methods').select('id,name').order('name')),
   });
 }
