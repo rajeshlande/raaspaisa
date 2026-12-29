@@ -9,6 +9,21 @@ Two versions are tracked separately:
 
 Each release below notes the schema version it needs.
 
+## [Unreleased]
+
+### Added
+
+- Add Transaction: notes from past entries as chips, and autocomplete in the Note field. Category chips follow the chosen category.
+- Add Transaction: accounts, categories, and payment methods you use most appear first. Usage is counted on this device only, in a per-user PGlite database, and is not sent to Supabase.
+
+- Loading skeletons on the main screens, replacing plain "Loading…" text. Dashboard totals show placeholders until data arrives instead of ₹0. Placeholders stop pulsing for reduced-motion users.
+
+### Changed
+
+- Add Transaction: the close button is replaced by a Cancel button in the button row, which now sits on one line: Cancel, Save and add another, Save.
+- Selected chips use a light tint with a border instead of a solid dark fill, so Save stands out.
+- Content Security Policy allows WebAssembly (`'wasm-unsafe-eval'`) for PGlite.
+
 ## [0.2.0] - 2026-12-29
 
 Schema version: **0.11.0**. Run `db/schema.sql` in the Supabase SQL editor before using this release.

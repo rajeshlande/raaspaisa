@@ -7,7 +7,7 @@ import {
 import { formatINR } from '../lib/format';
 import { todayISO } from '../lib/dates';
 import { loanState } from '../lib/lending';
-import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, Segmented } from '../components/ui';
+import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, Segmented, ListSkeleton } from '../components/ui';
 
 const RELATIONS: [Relation, string][] = [['family', 'Family'], ['friend', 'Friend'], ['colleague', 'Colleague'], ['other', 'Other']];
 
@@ -60,6 +60,7 @@ export function Contacts() {
           </form>
         </Card>
       )}
+      {contacts.isLoading && <ListSkeleton rows={4} label="Loading contacts" />}
       {contacts.data?.length === 0 && !open && <Empty>No contacts yet. Add family and friends you lend to or borrow from.</Empty>}
       <ul className="grid gap-3">
         {contacts.data?.map((c) => (

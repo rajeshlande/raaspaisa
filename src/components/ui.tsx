@@ -110,3 +110,27 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
     </div>
   );
 }
+
+/** A grey placeholder block shown while data loads. Still for reduced-motion users. */
+export function Skeleton({ className = '' }: { className?: string }) {
+  return <span aria-hidden="true" className={`block animate-pulse rounded-md bg-gray-200 motion-reduce:animate-none ${className}`} />;
+}
+
+/** Placeholder rows for a list. Announced to screen readers as a loading status. */
+export function ListSkeleton({ rows = 4, label = 'Loading' }: { rows?: number; label?: string }) {
+  return (
+    <div role="status" className="space-y-4 py-1">
+      <span className="sr-only">{label}…</span>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-4 w-2/5" />
+            <Skeleton className="h-3 w-1/4" />
+          </div>
+          <Skeleton className="h-4 w-20" />
+        </div>
+      ))}
+    </div>
+  );
+}
+

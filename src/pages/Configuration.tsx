@@ -4,7 +4,7 @@ import {
   useAddPaymentMethod, useCategories, useCreateMutation, useDeleteMutation, usePaymentMethods, useUpdateMutation,
   type Category, type PaymentMethod, type TxKind,
 } from '../hooks/data';
-import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page } from '../components/ui';
+import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
 
 export function Configuration() {
   return (
@@ -91,7 +91,7 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
           <ErrorText error={create.error} />
         </form>
       )}
-      {categories.isLoading && <p className="text-sm text-gray-600">Loading…</p>}
+      {categories.isLoading && <ListSkeleton rows={3} label="Loading categories" />}
       {!categories.isLoading && mains.length === 0 && <Empty>No {kind} categories yet.</Empty>}
       <ul className="divide-y divide-gray-100">
         {mains.map((m) => (
@@ -206,7 +206,7 @@ function PaymentMethodSection() {
           <div className="sm:col-span-2"><ErrorText error={add.error} /></div>
         </form>
       )}
-      {methods.isLoading && <p className="text-sm text-gray-600">Loading…</p>}
+      {methods.isLoading && <ListSkeleton rows={2} label="Loading payment methods" />}
       {!methods.isLoading && (methods.data ?? []).length === 0 && <Empty>No payment methods yet.</Empty>}
       <ul className="divide-y divide-gray-100">
         {(methods.data ?? []).map((m: PaymentMethod) => (

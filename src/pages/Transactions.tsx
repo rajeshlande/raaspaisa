@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { Plus, Trash2 } from 'lucide-react';
 import { useAccounts, useCategories, useDeleteMutation, useTransactions } from '../hooks/data';
 import { formatINR } from '../lib/format';
-import { Button, Card, Empty, Page } from '../components/ui';
+import { Button, Card, Empty, Page, ListSkeleton } from '../components/ui';
 
 export function Transactions() {
   const txs = useTransactions();
@@ -22,7 +22,7 @@ export function Transactions() {
         </Link>
       }
     >
-      {txs.isLoading && <p className="text-sm text-gray-600">Loading…</p>}
+      {txs.isLoading && <ListSkeleton rows={6} label="Loading transactions" />}
       {txs.data?.length === 0 && <Empty>No transactions yet.</Empty>}
       <Card className="p-0">
         <ul className="divide-y divide-gray-100">
