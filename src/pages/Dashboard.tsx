@@ -1,14 +1,37 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router";
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useAccounts, useContacts, useLoanPayments, useLoans, useTransactions } from "@/hooks/data";
-import { cardStatus, loanStatus, monthlySeries, monthTotals, networth } from "@/lib/finance";
+import { ArrowDownRight, ArrowUpRight, ChevronRight, Plus } from "lucide-react";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { addMonths, format, startOfDay } from "date-fns";
+import {
+  useAccounts,
+  useBudgets,
+  useCategories,
+  useContacts,
+  useLoanPayments,
+  useLoans,
+  useTransactions,
+} from "@/hooks/data";
+import {
+  accountBalance,
+  cardStatus,
+  isLiability,
+  loanStatus,
+  monthlySeries,
+  monthTotals,
+  networth,
+  spendByCategoryTree,
+} from "@/lib/finance";
 import { inr, monthKey, signedInr } from "@/lib/format";
 import { useChartColors } from "@/lib/theme";
-import { Badge, Card, EmptyState, LoadingBlock, StatCard } from "@/components/ui";
+import { Badge, Card, EmptyState, LoadingBlock } from "@/components/ui";
 import { errorMessage } from "@/lib/utils";
-import { format, addMonths, startOfDay } from "date-fns";
 
+/**
+ * Calm dashboard: spend hero with a six-month trend, income and expense tiles,
+ * an account strip, recent activity, budget progress, and what needs attention.
+ * Colors come from Calm Default tokens only. Flows use a text sign (+ or −).
+ */
 export function Dashboard() {
   const chartColors = useChartColors();
   const accounts = useAccounts();
@@ -16,9 +39,12 @@ export function Dashboard() {
   const loans = useLoans();
   const payments = useLoanPayments();
   const contacts = useContacts();
+  const categories = useCategories();
+  const budgets = useBudgets(monthKey());
 
-  const loading = accounts.isLoading || txs.isLoading || loans.isLoading || payments.isLoading;
-  const error = accounts.error ?? txs.error ?? loans.error ?? payments.error;
+  const loading =
+    accounts.isLoading || txs.isLoading || loans.isLoading || payments.isLoading || categories.isLoading || budgets.isLoading;
+  const error = accounts.error ?? txs.error ?? loans.error ?? payments.error ?? categories.error ?? budgets.error;
 
   const today = useMemo(() => startOfDay(new Date()), []);
   const thisMonth = monthKey(today);
@@ -26,6 +52,7 @@ export function Dashboard() {
   const data = useMemo(() => {
     const accs = accounts.data ?? [];
     const t = txs.data ?? [];
+    const cats = categories.data ?? [];
     const flow = monthTotals(t, thisMonth);
     const nw = networth(accs, t);
 
@@ -35,6 +62,8 @@ export function Dashboard() {
       Income: m.income,
       Expense: m.expense,
     }));
+
+    const balances = new Map(accs.map((a) => [a.id, accountBalance(a, t)]));
 
     const cards = accs
       .filter((a) => a.type === "credit_card")
@@ -50,16 +79,32 @@ export function Dashboard() {
     const borrowed = active.filter((r) => r.loan.direction === "borrowed").reduce((s, r) => s + r.status.outstanding, 0);
     const overdue = active.filter((r) => r.status.overdue);
 
-    return { flow, nw, series, cards, lent, borrowed, overdue, hasAccounts: accs.length > 0 };
-  }, [accounts.data, txs.data, loans.data, payments.data, thisMonth, today]);
+    const spentFor = spendByCategoryTree(cats, t, thisMonth);
+    const budgetRows = (budgets.data ?? [])
+      .map((b) => ({ ...b, name: cats.find((c) => c.id === b.category_id)?.name ?? "Category", spent: spentFor(b.category_id) }))
+      .sort((a, b) => b.spent / b.amount - a.spent / a.amount);
+
+    return { flow, nw, series, balances, cards, lent, borrowed, overdue, budgetRows, hasAccounts: accs.length > 0 };
+  }, [accounts.data, txs.data, categories.data, loans.data, payments.data, budgets.data, thisMonth, today]);
 
   const contactName = new Map((contacts.data ?? []).map((c) => [c.id, c.name]));
+  const catName = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
+  const accountName = new Map((accounts.data ?? []).map((a) => [a.id, a.name]));
+  const recent = (txs.data ?? []).slice(0, 5);
 
   return (
     <div className="flex flex-col gap-lg">
-      <header>
-        <h1>Dashboard</h1>
-        <p className="text-[14px] text-secondary">{format(today, "MMMM yyyy")} at a glance.</p>
+      <header className="flex flex-wrap items-center justify-between gap-md">
+        <div>
+          <h1>Dashboard</h1>
+          <p className="text-[14px] text-secondary">{format(today, "MMMM yyyy")} at a glance</p>
+        </div>
+        <Link
+          to="/transactions/new"
+          className="inline-flex min-h-[44px] items-center gap-xs rounded-md bg-primary px-md text-[14px] font-medium text-on-primary hover:bg-tertiary hover:text-on-tertiary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tertiary"
+        >
+          <Plus size={18} aria-hidden="true" /> Add transaction
+        </Link>
       </header>
 
       {loading && <LoadingBlock label="Loading your dashboard" />}
@@ -75,36 +120,109 @@ export function Dashboard() {
 
       {!loading && !error && data.hasAccounts && (
         <>
-          <section aria-label="Key numbers" className="grid grid-cols-2 gap-sm md:grid-cols-4">
-            <StatCard label="Income" value={inr(data.flow.income)} hint="This month" />
-            <StatCard label="Expenses" value={inr(data.flow.expense)} hint="This month" />
-            <StatCard label="Net flow" value={signedInr(data.flow.net)} hint="This month" />
-            <StatCard label="Networth" value={inr(data.nw.networth)} hint={`${inr(data.nw.assets)} assets − ${inr(data.nw.liabilities)} owed`} />
-          </section>
-
+          {/* Hero: spend this month with a six-month trend */}
           <Card className="flex flex-col gap-md">
-            <div>
-              <h2>Income vs expenses</h2>
-              <p className="text-[14px] text-secondary">Last six months</p>
+            <div className="flex flex-wrap items-end justify-between gap-md">
+              <div>
+                <p className="text-[12px] font-medium uppercase tracking-caps text-secondary">Spent this month</p>
+                <p className="tabular text-[32px] font-medium tracking-[-0.01em]">{inr(data.flow.expense)}</p>
+              </div>
+              <p className="text-[14px] text-secondary">
+                Net <span className="tabular font-medium text-on-surface">{signedInr(data.flow.net)}</span>
+              </p>
             </div>
-            <div className="h-[240px] w-full" role="img" aria-label="Bar chart of monthly income and expenses for the last six months">
+            <div className="h-[200px] w-full" role="img" aria-label="Line chart of income and expenses for the last six months">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.series} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                <LineChart data={data.series} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke={chartColors.grid} />
                   <XAxis dataKey="name" tick={{ fill: chartColors.axis, fontSize: 12 }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fill: chartColors.axis, fontSize: 12 }} axisLine={false} tickLine={false} width={64} tickFormatter={(v: number) => inr(v)} />
+                  <YAxis hide />
                   <Tooltip formatter={(v) => inr(Number(v))} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="Income" fill={chartColors.primary} radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Expense" fill={chartColors.muted} radius={[4, 4, 0, 0]} />
-                </BarChart>
+                  <Line type="monotone" dataKey="Income" stroke={chartColors.muted} strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="Expense" stroke={chartColors.primary} strokeWidth={2} dot={false} />
+                </LineChart>
               </ResponsiveContainer>
             </div>
           </Card>
 
-          <div className="grid grid-cols-1 gap-sm md:grid-cols-2">
+          {/* Income, expense, networth tiles */}
+          <section aria-label="Key numbers" className="grid grid-cols-1 gap-sm sm:grid-cols-3">
+            <Tile label="Income" value={`+${inr(data.flow.income)}`} icon={<ArrowUpRight size={18} aria-hidden="true" />} hint="This month" />
+            <Tile label="Expenses" value={`−${inr(data.flow.expense)}`} icon={<ArrowDownRight size={18} aria-hidden="true" />} hint="This month" />
+            <Tile label="Networth" value={inr(data.nw.networth)} hint={`${inr(data.nw.assets)} assets · ${inr(data.nw.liabilities)} owed`} />
+          </section>
+
+          {/* Accounts strip */}
+          <section aria-label="Accounts" className="flex flex-col gap-sm">
+            <SectionHead title="Accounts" to="/accounts" />
+            <ul className="-mx-md flex snap-x gap-sm overflow-x-auto px-md pb-xs">
+              {(accounts.data ?? []).map((a) => (
+                <li key={a.id} className="snap-start">
+                  <Link to="/accounts" className="flex min-w-[200px] flex-col gap-sm rounded-lg bg-surface p-md hover:bg-surface-muted">
+                    <span className="flex items-center justify-between gap-sm">
+                      <span className="truncate text-[14px] font-medium">{a.name}</span>
+                      <Badge>{isLiability(a) ? "Owed" : "Asset"}</Badge>
+                    </span>
+                    <span className="tabular text-[20px] font-medium">{inr(data.balances.get(a.id) ?? 0)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <div className="grid grid-cols-1 gap-md lg:grid-cols-2">
+            {/* Recent transactions */}
             <Card className="flex flex-col gap-sm">
-              <h2>Credit cards due soon</h2>
+              <SectionHead title="Recent" to="/transactions" />
+              {recent.length === 0 && <p className="text-[14px] text-secondary">No transactions yet.</p>}
+              <ul className="flex flex-col">
+                {recent.map((t) => {
+                  const sign = t.type === "income" ? "+" : t.type === "expense" ? "−" : "";
+                  return (
+                    <li key={t.id} className="flex items-center justify-between gap-sm border-b border-border-subtle py-sm last:border-b-0">
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate text-[14px] font-medium">
+                          {t.category_id ? catName.get(t.category_id) : t.type === "transfer" ? "Transfer" : "Uncategorised"}
+                        </span>
+                        <span className="truncate text-[12px] text-secondary">
+                          {format(new Date(`${t.occurred_on}T00:00:00`), "d MMM")} · {accountName.get(t.account_id) ?? "Account"}
+                        </span>
+                      </span>
+                      <span className="tabular shrink-0 text-[14px] font-medium">{sign}{inr(t.amount)}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+
+            {/* Budgets this month */}
+            <Card className="flex flex-col gap-sm">
+              <SectionHead title="Budgets this month" to="/budgets" />
+              {data.budgetRows.length === 0 && (
+                <p className="text-[14px] text-secondary">
+                  No budgets yet. <Link to="/budgets" className="font-medium underline">Set one</Link>.
+                </p>
+              )}
+              {data.budgetRows.slice(0, 4).map((b) => {
+                const pct = b.amount > 0 ? Math.min(100, Math.round((b.spent / b.amount) * 100)) : 0;
+                const left = b.amount - b.spent;
+                return (
+                  <div key={b.id} className="flex flex-col gap-xs">
+                    <div className="flex items-center justify-between gap-sm text-[14px]">
+                      <span className="truncate font-medium">{b.name}</span>
+                      <span className="tabular shrink-0 text-secondary">{left < 0 ? `Over by ${inr(-left)}` : `${inr(left)} left`}</span>
+                    </div>
+                    <div role="progressbar" aria-label={`${b.name} spent`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-[6px] w-full overflow-hidden rounded-full bg-surface-muted">
+                      <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </Card>
+
+            {/* Credit cards due soon */}
+            <Card className="flex flex-col gap-sm">
+              <SectionHead title="Credit cards due soon" to="/cards" />
               {data.cards.length === 0 && <p className="text-[14px] text-secondary">No card payments due in the next 7 days.</p>}
               {data.cards.map(({ account, status }) => (
                 <div key={account.id} className="flex items-center justify-between gap-sm">
@@ -115,15 +233,23 @@ export function Dashboard() {
                   </span>
                 </div>
               ))}
-              <Link to="/cards" className="text-[14px] font-medium underline">Manage cards</Link>
             </Card>
 
+            {/* Friends & family */}
             <Card className="flex flex-col gap-sm">
-              <h2>Friends &amp; family</h2>
-              <div className="flex justify-between text-[14px]"><span className="text-secondary">Owed to you</span><span className="tabular font-medium">{inr(data.lent)}</span></div>
-              <div className="flex justify-between text-[14px]"><span className="text-secondary">You owe</span><span className="tabular font-medium">{inr(data.borrowed)}</span></div>
+              <SectionHead title="Friends & family" to="/lending" />
+              <div className="grid grid-cols-2 gap-sm">
+                <div className="flex flex-col gap-xs rounded-md bg-surface-muted p-sm">
+                  <span className="text-[12px] text-secondary">Owed to you</span>
+                  <span className="tabular text-[16px] font-medium">{inr(data.lent)}</span>
+                </div>
+                <div className="flex flex-col gap-xs rounded-md bg-surface-muted p-sm">
+                  <span className="text-[12px] text-secondary">You owe</span>
+                  <span className="tabular text-[16px] font-medium">{inr(data.borrowed)}</span>
+                </div>
+              </div>
               {data.overdue.length > 0 ? (
-                <ul className="mt-xs flex flex-col gap-xs">
+                <ul className="flex flex-col gap-xs">
                   {data.overdue.slice(0, 3).map(({ loan, status }) => (
                     <li key={loan.id} className="flex items-center justify-between text-[14px]">
                       <span className="truncate">{contactName.get(loan.contact_id) ?? "Contact"} · {loan.direction === "lent" ? "to collect" : "to repay"}</span>
@@ -134,11 +260,34 @@ export function Dashboard() {
               ) : (
                 <p className="text-[14px] text-secondary">Nothing overdue.</p>
               )}
-              <Link to="/lending" className="text-[14px] font-medium underline">Open lending ledger</Link>
             </Card>
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+function SectionHead({ title, to }: { title: string; to: string }) {
+  return (
+    <div className="flex items-center justify-between gap-sm">
+      <h2 className="text-[16px]">{title}</h2>
+      <Link to={to} className="inline-flex min-h-[44px] items-center gap-xs text-[14px] font-medium text-secondary hover:text-on-surface">
+        See all <ChevronRight size={16} aria-hidden="true" />
+      </Link>
+    </div>
+  );
+}
+
+function Tile({ label, value, hint, icon }: { label: string; value: string; hint: string; icon?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-xs rounded-lg bg-surface p-md">
+      <span className="flex items-center justify-between text-[12px] font-medium uppercase tracking-caps text-secondary">
+        {label}
+        {icon}
+      </span>
+      <span className="tabular text-[20px] font-medium">{value}</span>
+      <span className="text-[12px] text-secondary">{hint}</span>
     </div>
   );
 }
