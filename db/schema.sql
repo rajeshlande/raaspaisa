@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.5.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.6.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -285,3 +285,24 @@ cross join (values ('UPI'), ('Debit card'), ('Credit card'), ('Net banking'), ('
 on conflict do nothing;
 
 insert into public.schema_version (version) values ('0.5.0') on conflict do nothing;
+
+-- Credit card details (0.6.0): a credit card is an account of kind credit_card.
+alter table public.accounts add column if not exists credit_limit numeric(14,2);
+alter table public.accounts add column if not exists billing_day smallint;
+alter table public.accounts add column if not exists due_day smallint;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'accounts_credit_limit_check') then
+    alter table public.accounts add constraint accounts_credit_limit_check check (credit_limit is null or credit_limit > 0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'accounts_billing_day_check') then
+    alter table public.accounts add constraint accounts_billing_day_check check (billing_day is null or billing_day between 1 and 31);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'accounts_due_day_check') then
+    alter table public.accounts add constraint accounts_due_day_check check (due_day is null or due_day between 1 and 31);
+  end if;
+end;
+$$;
+
+insert into public.schema_version (version) values ('0.6.0') on conflict do nothing;

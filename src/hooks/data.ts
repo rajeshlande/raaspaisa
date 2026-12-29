@@ -5,7 +5,7 @@ export type AccountKind = 'bank' | 'cash' | 'wallet' | 'credit_card' | 'investme
 export type Relation = 'family' | 'friend' | 'colleague' | 'other';
 export type TxKind = 'income' | 'expense';
 
-export interface Account { id: string; name: string; kind: AccountKind; opening_balance: number }
+export interface Account { id: string; name: string; kind: AccountKind; opening_balance: number; credit_limit: number | null; billing_day: number | null; due_day: number | null }
 export interface Contact { id: string; name: string; phone: string | null; relation: Relation | null }
 export interface Category { id: string; name: string; kind: TxKind }
 export interface Transaction {
@@ -28,7 +28,7 @@ export function useAccounts() {
   return useQuery({
     queryKey: ['accounts'],
     queryFn: async () =>
-      unwrap<Account[]>(await supabase.from('accounts').select('id,name,kind,opening_balance').order('name')),
+      unwrap<Account[]>(await supabase.from('accounts').select('id,name,kind,opening_balance,credit_limit,billing_day,due_day').order('name')),
   });
 }
 
@@ -119,7 +119,7 @@ export function useLoanPayments() {
   });
 }
 
-export interface TxSummaryRow { account_id: string; kind: TxKind; amount: number }
+export interface TxSummaryRow { account_id: string; kind: TxKind; amount: number; occurred_on: string }
 
 /** Every transaction's account, kind and amount, fetched in pages (PostgREST returns at most 1000 rows per request). */
 export function useAccountTotals() {
@@ -130,7 +130,7 @@ export function useAccountTotals() {
       const rows: TxSummaryRow[] = [];
       for (let from = 0; ; from += page) {
         const batch = unwrap<TxSummaryRow[]>(
-          await supabase.from('transactions').select('account_id,kind,amount').order('id').range(from, from + page - 1),
+          await supabase.from('transactions').select('account_id,kind,amount,occurred_on').order('id').range(from, from + page - 1),
         );
         rows.push(...batch.map((r) => ({ ...r, amount: Number(r.amount) })));
         if (batch.length < page) break;

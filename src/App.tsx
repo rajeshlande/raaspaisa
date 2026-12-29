@@ -13,6 +13,7 @@ import { Profile } from './pages/Profile';
 import { Reports } from './pages/Reports';
 import { Lending } from './pages/Lending';
 import { Networth } from './pages/Networth';
+import { CreditCards } from './pages/CreditCards';
 import { Settings } from './pages/Settings';
 import { NotFound } from './pages/NotFound';
 
@@ -36,7 +37,7 @@ export function App() {
       <Route path="/contacts" element={<Protected><Contacts /></Protected>} />
       <Route path="/configuration" element={<Protected><Configuration /></Protected>} />
       <Route path="/budgets" element={<Protected><Placeholder title="Budgets" note="Monthly budgets per category are coming next." /></Protected>} />
-      <Route path="/credit-cards" element={<Protected><Placeholder title="Credit cards" note="Limits, billing and due dates, and utilisation are coming next." /></Protected>} />
+      <Route path="/credit-cards" element={<Protected><CreditCards /></Protected>} />
       <Route path="/networth" element={<Protected><Networth /></Protected>} />
       <Route path="/lending" element={<Protected><Lending /></Protected>} />
       <Route path="/reports" element={<Protected><Reports /></Protected>} />
