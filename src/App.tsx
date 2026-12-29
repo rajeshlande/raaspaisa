@@ -10,6 +10,7 @@ import { CreditCards } from "@/pages/CreditCards";
 import { Lending } from "@/pages/Lending";
 import { Contacts } from "@/pages/Contacts";
 import { Settings } from "@/pages/Settings";
+import { Configuration } from "@/pages/settings/Configuration";
 import { NotFound } from "@/pages/NotFound";
 
 /** Route table. Everything except auth pages sits behind RequireAuth. */
@@ -31,6 +32,7 @@ export const router = createBrowserRouter([
       { path: "lending", element: <Lending /> },
       { path: "contacts", element: <Contacts /> },
       { path: "settings", element: <Settings /> },
+      { path: "settings/config", element: <Configuration /> },
     ],
   },
   { path: "*", element: <NotFound /> },

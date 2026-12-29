@@ -2,9 +2,11 @@ import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/auth";
 import { useTheme, type ThemePreference } from "@/hooks/theme";
-import { useCategories, useTableWrite, useUpdateProfile } from "@/hooks/data";
+import { Link } from "react-router";
+import { ChevronRight } from "lucide-react";
+import { useUpdateProfile } from "@/hooks/data";
 import { supabase } from "@/lib/supabase";
-import { Badge, Button, Card, Field, Input, Select } from "@/components/ui";
+import { Button, Card, Field, Input } from "@/components/ui";
 import { errorMessage } from "@/lib/utils";
 
 export function Settings() {
@@ -35,7 +37,15 @@ export function Settings() {
         displayName={profile.data?.display_name ?? ""}
         email={session?.user.email ?? ""}
       />
-      <CategoriesCard />
+      <Card className="flex flex-col gap-sm">
+        <h2>Categories and payment methods</h2>
+        <p className="text-[14px] text-secondary">Income and expense categories, plus the UPI, card, and bank methods you use. Add your own or hide built-in ones.</p>
+        <div>
+          <Link to="/settings/config" className="inline-flex min-h-[44px] items-center gap-xs rounded-md bg-surface-muted px-md text-[14px] font-medium text-on-surface">
+            Manage categories and payment methods <ChevronRight size={18} aria-hidden="true" />
+          </Link>
+        </div>
+      </Card>
 
       <Card className="flex flex-col gap-sm">
         <h2>Session</h2>
@@ -75,71 +85,6 @@ function ProfileCard({ id, displayName, email }: { id: string; displayName: stri
         {message && <p role="status" className="text-[14px]">{message}</p>}
         <div><Button type="submit" disabled={update.isPending}>Save profile</Button></div>
       </form>
-    </Card>
-  );
-}
-
-function CategoriesCard() {
-  const { data: categories = [] } = useCategories();
-  const write = useTableWrite("categories");
-  const [name, setName] = useState("");
-  const [kind, setKind] = useState<"income" | "expense">("expense");
-  const [error, setError] = useState<string | null>(null);
-
-  const system = categories.filter((c) => c.is_system);
-  const custom = categories.filter((c) => !c.is_system);
-
-  async function onAdd(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError(null);
-    if (!name.trim()) return setError("Enter a category name.");
-    if (categories.some((c) => c.kind === kind && c.name.toLowerCase() === name.trim().toLowerCase())) {
-      return setError("A category with this name already exists for that type.");
-    }
-    try {
-      await write.mutateAsync({ values: { name: name.trim(), kind } });
-      setName("");
-    } catch (err) {
-      setError(errorMessage(err));
-    }
-  }
-
-  return (
-    <Card className="flex flex-col gap-md">
-      <div>
-        <h2>Categories</h2>
-        <p className="text-[14px] text-secondary">Defaults are protected. Add your own for anything specific.</p>
-      </div>
-      <form onSubmit={onAdd} noValidate className="grid grid-cols-1 gap-sm sm:grid-cols-[1fr_160px_auto] sm:items-end">
-        <Field label="New category">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-        <Field label="Type">
-          {(id) => (
-            <Select id={id} value={kind} onChange={(e) => setKind(e.target.value as "income" | "expense")}>
-              <option value="expense">Expense</option>
-              <option value="income">Income</option>
-            </Select>
-          )}
-        </Field>
-        <Button type="submit" disabled={write.isPending}>Add</Button>
-      </form>
-      {error && <p role="alert" className="text-[14px]">{error}</p>}
-
-      {custom.length > 0 && (
-        <ul className="flex flex-col gap-xs">
-          {custom.map((c) => (
-            <li key={c.id} className="flex items-center justify-between gap-sm rounded-md bg-surface-muted px-md py-sm">
-              <span className="text-[14px]">{c.name} <span className="text-secondary">· {c.kind}</span></span>
-              <Button variant="ghost" size="sm" onClick={() => write.mutate({ id: c.id, remove: true })}>Remove</Button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="flex flex-wrap gap-xs" aria-label="Default categories">
-        {system.map((c) => (
-          <Badge key={c.id}>{c.name}</Badge>
-        ))}
-      </div>
     </Card>
   );
 }
