@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
+import { compareVersions } from '../lib/version';
 
 export type AccountKind = 'bank' | 'cash' | 'wallet' | 'credit_card' | 'investment' | 'other';
 export type Relation = 'family' | 'friend' | 'colleague' | 'other';
@@ -38,6 +39,18 @@ export function useContacts() {
     queryKey: ['contacts'],
     queryFn: async () =>
       unwrap<Contact[]>(await supabase.from('contacts').select('id,name,phone,relation').order('name')),
+  });
+}
+
+/** Highest schema version recorded in the database, or null if none. */
+export function useDatabaseSchemaVersion() {
+  return useQuery({
+    queryKey: ['schema-version'],
+    queryFn: async () => {
+      const rows = unwrap<{ version: string }[]>(await supabase.from('schema_version').select('version'));
+      const versions = rows.map((r) => r.version).sort(compareVersions);
+      return versions.at(-1) ?? null;
+    },
   });
 }
 

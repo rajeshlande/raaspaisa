@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.10.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.11.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -452,3 +452,14 @@ revoke all on public.accounts, public.contacts, public.categories, public.transa
   public.payment_methods, public.loans, public.loan_payments, public.budgets from anon;
 
 insert into public.schema_version (version) values ('0.10.0') on conflict do nothing;
+
+-- Versioning (0.11.0): the app reads schema_version to compare with the schema it expects.
+-- Signed-in users may read it; anonymous visitors may not. Only the SQL editor writes it.
+alter table public.schema_version enable row level security;
+drop policy if exists schema_version_read on public.schema_version;
+create policy schema_version_read on public.schema_version
+  for select to authenticated using (true);
+revoke all on public.schema_version from anon;
+revoke insert, update, delete on public.schema_version from authenticated;
+
+insert into public.schema_version (version) values ('0.11.0') on conflict do nothing;

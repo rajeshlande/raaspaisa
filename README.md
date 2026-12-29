@@ -29,7 +29,7 @@ Layout: on desktop, a collapsible sidebar. On a phone, a bottom bar with Home, T
 - Supabase (Postgres, email and password auth, row-level security) via `@supabase/supabase-js` 2
 - PWA via `vite-plugin-pwa`
 - Icons: `lucide-react` (ISC)
-- Target hosting: Cloudflare (not configured in this repository yet)
+- Hosting: Cloudflare Workers with static assets (`wrangler.jsonc`)
 
 ## Getting started
 
@@ -62,7 +62,7 @@ After running it, check the version:
 select version from schema_version order by version;
 ```
 
-The current version is **0.10.0**. Versions are recorded as the schema grew:
+The current version is **0.11.0**. Versions are recorded as the schema grew:
 
 | Version | Adds |
 | --- | --- |
@@ -76,6 +76,15 @@ The current version is **0.10.0**. Versions are recorded as the schema grew:
 | 0.8.0 | Transfers between accounts |
 | 0.9.0 | Two-level categories |
 | 0.10.0 | Hardening: no API access to seed functions, no anonymous table access, budget index |
+| 0.11.0 | Versioning: `schema_version` readable by signed-in users only (row-level security) |
+
+## Versioning
+
+- **App version:** `version` in `package.json`. The Settings screen shows it.
+- **Schema version:** the `Schema version X.Y.Z.` line in the header of `db/schema.sql`. The build reads it, so the schema file is the only place to change it. The Settings screen compares it with the database and shows a warning when they differ, for example after you change the schema and have not run it yet.
+- **Changes:** see [CHANGELOG.md](CHANGELOG.md). Each release notes the schema version it needs.
+
+When you change the schema: bump the header and add an `insert into public.schema_version` row at the end of `db/schema.sql`, then add a row to the table above and an entry to the changelog.
 
 ## Scripts
 
@@ -85,11 +94,14 @@ The current version is **0.10.0**. Versions are recorded as the schema grew:
 | `npm run typecheck` | Type checks the project |
 | `npm run build` | Type checks, then builds the app and the service worker into `dist/` |
 | `npm run preview` | Serves the built app on port 4173 |
+| `npm run deploy` | Builds, then deploys to Cloudflare with `wrangler deploy` (needs `wrangler login` or a Cloudflare API token) |
 
 ## Project layout
 
 ```
+CHANGELOG.md        Release notes for app and schema versions
 db/schema.sql        Database schema (single source of truth)
+wrangler.jsonc       Cloudflare Workers static assets config
 src/
   components/        App shell, route guard, shared UI pieces
   hooks/             Auth, data (TanStack Query), preferences, theme
@@ -109,7 +121,7 @@ design/              Source images for the app icon and logo
 
 ## Status and known gaps
 
-- Not deployed. There is no Cloudflare configuration or security-header file in the repository yet.
+- Security headers are in `public/_headers`. Check them after the first deploy, because the Content Security Policy can block features that were not tested.
 - No automated tests yet. Checks are the type check and the build, run by hand.
 - Browser checks of the signed-in screens have not been run from this repository.
 - The production bundle is over 500 kB and triggers a size warning. Code splitting is not done yet.
