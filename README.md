@@ -63,7 +63,7 @@ After running it, check the version:
 select version from schema_version order by version;
 ```
 
-The current version is **0.11.0**. Versions are recorded as the schema grew:
+The current version is **0.12.0**. Versions are recorded as the schema grew:
 
 | Version | Adds |
 | --- | --- |
@@ -78,6 +78,7 @@ The current version is **0.11.0**. Versions are recorded as the schema grew:
 | 0.9.0 | Two-level categories |
 | 0.10.0 | Hardening: no API access to seed functions, no anonymous table access, budget index |
 | 0.11.0 | Versioning: `schema_version` readable by signed-in users only (row-level security) |
+| 0.12.0 | Ownership checks: transactions, loans, and loan payments can only reference records the same user owns |
 
 ## Versioning
 

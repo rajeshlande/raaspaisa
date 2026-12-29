@@ -24,6 +24,12 @@ Each release below notes the schema version it needs.
 - Selected chips use a light tint with a border instead of a solid dark fill, so Save stands out.
 - Content Security Policy allows WebAssembly (`'wasm-unsafe-eval'`) for PGlite.
 
+### Security
+
+- Schema 0.12.0: a transaction, loan, or loan payment can only reference an account, payment method, contact, or loan you own. The database rejects other references on insert and update. Run `db/schema.sql` in the Supabase SQL editor before using this release. Check existing data with the query in `specs/002-security-hardening/tasks.md` (T015).
+- Signing out deletes the on-device usage counts for that user. Other users on the same browser are not affected.
+- Build tooling: `glob` is pinned to 15.x through `overrides`, which clears the four moderate npm advisories (`glob`, `minimatch`, `workbox-build`, `vite-plugin-pwa`). `vite-plugin-pwa` stays on 2.x.
+
 ## [0.2.0] - 2026-12-29
 
 Schema version: **0.11.0**. Run `db/schema.sql` in the Supabase SQL editor before using this release.
