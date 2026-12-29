@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+/* Preline UI (free, npm). Variants and scanning only. Preline theme.css is not
+ * imported, so colors stay Calm Default. See NOTICE and docs/design-deviations.md. */
+@source "../node_modules/preline/dist/*.js";
+@import "../node_modules/preline/variants.css";
+@plugin "@tailwindcss/forms";
+
 /*
  * Calm Default theme (DESIGN.md). Token values are normative; components
  * reference these utilities and never use raw hex.

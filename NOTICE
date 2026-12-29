@@ -1,0 +1,10 @@
+Raas Paisa
+
+This repository is licensed under the GNU General Public License v3.0 (see LICENSE).
+
+Third-party: Preline UI (https://github.com/htmlstreamofficial/preline), version 5.1.0,
+copyright 2026 Preline Labs Ltd. Used under its dual terms, MIT and the Preline UI Fair Use
+License. The full text is in licenses/PRELINE-LICENSE.txt. Used here: the npm package's
+Tailwind variants (variants.css) and build scanning. Preline's theme.css is not used.
+
+Also used: @tailwindcss/forms (MIT), Tailwind CSS (MIT), Nunito via @fontsource-variable/nunito (OFL-1.1).
