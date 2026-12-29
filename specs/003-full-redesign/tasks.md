@@ -6,9 +6,9 @@
 - [~] T003 DISCARDED by user: sign-in and 404 illustrations (unDraw not reachable)
 - [~] T004 DISCARDED by user: empty-state illustrations (depends on T003)
 - [x] T005 Shell and navigation reviewed. Keep the project-built raised-notch Add button, the bottom bar, and More. The Aceternity Notch source is unreachable, so it is not adopted. The floating Add button keeps DESIGN.md `0 8px 24px rgba(0,0,0,0.06)` shadow (DESIGN.md allows it for floating elements), with no border on the same edge (FR-011)
-- [ ] T006 Dashboard and Networth screens (FR-007)
-- [ ] T007 Transactions, Accounts, Credit cards, Lending screens (FR-007)
-- [ ] T008 Budgets, Reports, Settings, Configuration screens (FR-007)
+- [x] T006 Dashboard and Networth audited (FR-007): token classes only, no gradient, glow, or decorative eyebrow. Open: D002 (three stat cards on Networth) still needs your answer, and the card row is unchanged
+- [x] T007 Transactions, Accounts, Credit cards, Lending audited (FR-007): tracked labels use DESIGN.md label-caps; no slop tells found
+- [x] T008 Budgets, Reports, Settings audited (FR-007): same result as T007; Reports table header uses label-caps
 - [ ] T009 Motion and accessibility pass (FR-008, SC-003)
 - [ ] T010 Browser check when Chromium is available (SC-001 to SC-004 on the rendered app)
 - [ ] T011 CHANGELOG line per step; design-deviations.md updated
