@@ -13,6 +13,7 @@ import { Settings } from "@/pages/Settings";
 import { Configuration } from "@/pages/settings/Configuration";
 import { AddTransaction } from "@/pages/AddTransaction";
 import { Budgets } from "@/pages/Budgets";
+import { Reports } from "@/pages/Reports";
 import { NotFound } from "@/pages/NotFound";
 
 /** Route table. Everything except auth pages sits behind RequireAuth. */
@@ -35,6 +36,7 @@ export const router = createBrowserRouter([
       { path: "lending", element: <Lending /> },
       { path: "contacts", element: <Contacts /> },
       { path: "budgets", element: <Budgets /> },
+      { path: "reports", element: <Reports /> },
       { path: "settings", element: <Settings /> },
       { path: "settings/config", element: <Configuration /> },
     ],
