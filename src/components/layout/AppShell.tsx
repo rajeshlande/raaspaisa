@@ -84,7 +84,7 @@ export function AppShell() {
                   end={item.end}
                   className={({ isActive }) =>
                     cn(
-                      "flex min-h-[44px] items-center gap-sm rounded-md px-sm text-[14px] font-medium text-secondary hover:text-on-surface",
+                      "flex min-h-[44px] items-center gap-sm rounded-md px-sm text-[14px] font-medium text-secondary transition-[transform,color] [transition-duration:var(--duration-exit)] active:scale-[0.98] hover:text-on-surface",
                       isActive && "bg-surface-muted text-on-surface",
                     )
                   }
@@ -134,7 +134,7 @@ export function AppShell() {
                   onClick={() => setMoreOpen(false)}
                   className={({ isActive }) =>
                     cn(
-                      "flex min-h-[44px] items-center gap-sm rounded-md px-sm text-[14px] font-medium text-secondary hover:text-on-surface",
+                      "flex min-h-[44px] items-center gap-sm rounded-md px-sm text-[14px] font-medium text-secondary transition-[transform,color] [transition-duration:var(--duration-exit)] active:scale-[0.98] hover:text-on-surface",
                       isActive && "bg-surface-muted text-on-surface",
                     )
                   }
@@ -161,7 +161,7 @@ export function AppShell() {
                 end={item.end}
                 className={({ isActive }) =>
                   cn(
-                    "flex min-h-[56px] flex-col items-center justify-center gap-xs text-[12px] font-medium text-secondary",
+                    "flex min-h-[56px] flex-col items-center justify-center gap-xs text-[12px] font-medium text-secondary transition-transform [transition-duration:var(--duration-exit)] active:scale-[0.96]",
                     isActive && "text-on-surface",
                   )
                 }
@@ -195,7 +195,7 @@ export function AppShell() {
                 end={item.end}
                 className={({ isActive }) =>
                   cn(
-                    "flex min-h-[56px] flex-col items-center justify-center gap-xs text-[12px] font-medium text-secondary",
+                    "flex min-h-[56px] flex-col items-center justify-center gap-xs text-[12px] font-medium text-secondary transition-transform [transition-duration:var(--duration-exit)] active:scale-[0.96]",
                     isActive && "text-on-surface",
                   )
                 }
