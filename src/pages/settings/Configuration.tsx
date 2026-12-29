@@ -22,7 +22,7 @@ export function Configuration() {
     <div className="flex flex-col gap-lg">
       <header className="flex flex-col gap-xs">
         <Link to="/settings" className="inline-flex min-h-[44px] items-center gap-xs text-[14px] font-medium text-secondary hover:text-on-surface">
-          <ChevronLeft size={18} aria-hidden="true" /> Settings
+          <ChevronLeft size={20} aria-hidden="true" /> Settings
         </Link>
         <h1>Categories and payment methods</h1>
         <p className="text-[14px] text-secondary">

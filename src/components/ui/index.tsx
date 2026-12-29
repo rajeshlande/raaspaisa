@@ -131,7 +131,7 @@ export function Badge({ children, strong = false }: { children: ReactNode; stron
 /* ----------------------------- Skeleton -------------------------------- */
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden="true" className={cn("animate-pulse rounded-md bg-surface-muted", className)} />;
+  return <div aria-hidden="true" className={cn("rounded-md bg-surface-muted", className)} />;
 }
 
 export function LoadingBlock({ label = "Loading" }: { label?: string }) {

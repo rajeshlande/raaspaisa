@@ -8,10 +8,7 @@ import { errorMessage } from "@/lib/utils";
 export function AuthFrame({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[420px] flex-col justify-center gap-lg p-md">
-      <div className="flex items-center gap-sm">
-        <span aria-hidden="true" className="flex h-[32px] w-[32px] items-center justify-center rounded-md bg-primary text-[16px] font-medium text-on-primary">₹</span>
-        <span className="text-[16px] font-medium">Raas Paisa</span>
-      </div>
+      <p className="text-[16px] font-medium">Raas Paisa</p>
       <Card>
         <h1 className="mb-md">{title}</h1>
         {children}

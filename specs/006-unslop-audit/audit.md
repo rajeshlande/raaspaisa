@@ -50,6 +50,15 @@ Draft five lines, for your approval (the skill says the direction is confirmed b
 4. On the auth screens, show the wordmark alone, with no tile above the heading.
 5. Add an empty-state moment on Dashboard once there is data, or on Networth before the first snapshot. The skill allows a generated image only for empty states and onboarding (`generate_image`), or a product preview built in code. Ask before generating (it costs money).
 
+## Applied (approved 2026-12-29)
+
+- Direction approved (Product, Character, World, Moments, Signature as drafted above).
+- Skeleton: `animate-pulse` removed. Loading shows as a static block plus the loading label.
+- Icon sizes: inline chevrons 16 (Settings link), back arrows 20 (Configuration page, matching Add Transaction and the dialog back control).
+- Auth screens (Login and Register, shared AuthFrame): the wordmark shows alone, with no tile above the heading.
+- Rendered check after the change: `/login` on a 390 px viewport, light. Wordmark alone, no tile.
+- Not changed: uppercase label-caps (D001, DESIGN.md is normative), Networth three cards (D002 keep), 44 px targets (DESIGN.md).
+
 ## Blocked or not done
 
 - Signed-in screens were not rendered from the sandbox. Check the list above on a signed-in session before applying changes.

@@ -45,7 +45,7 @@ export function Settings() {
         <p className="text-[14px] text-secondary">Income and expense categories, plus the UPI, card, and bank methods you use. Add your own or hide built-in ones.</p>
         <div>
           <Link to="/settings/config" className="inline-flex min-h-[44px] items-center gap-xs rounded-md bg-surface-muted px-md text-[14px] font-medium text-on-surface">
-            Manage categories and payment methods <ChevronRight size={18} aria-hidden="true" />
+            Manage categories and payment methods <ChevronRight size={16} aria-hidden="true" />
           </Link>
         </div>
       </Card>
