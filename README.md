@@ -108,7 +108,7 @@ design/              Source images for the app icon and logo
 ## Status and known gaps
 
 - Not deployed. There is no Cloudflare configuration or security-header file in the repository yet.
-- No automated tests yet. The type check and build run in CI-style checks only.
+- No automated tests yet. Checks are the type check and the build, run by hand.
 - Browser checks of the signed-in screens have not been run from this repository.
 - The production bundle is over 500 kB and triggers a size warning. Code splitting is not done yet.
 - Icons are PNG only, generated for this project. Review them before publishing.
