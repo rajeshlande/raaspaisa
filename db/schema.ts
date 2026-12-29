@@ -4,10 +4,11 @@
  * db/schema.sql is the SINGLE SOURCE OF TRUTH for the database. This file
  * mirrors its tables for types only. It does not create or migrate anything.
  * When db/schema.sql changes, update this file in the same commit.
- * Mirrors schema version 1.1.0. RLS, triggers, and seed rows live in the SQL.
+ * Mirrors schema version 1.2.0. RLS, triggers, and seed rows live in the SQL.
  */
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   date,
   index,
@@ -37,8 +38,19 @@ export const categories = pgTable("categories", {
   name: text("name").notNull(),
   kind: text("kind", { enum: ["income", "expense"] }).notNull(),
   isSystem: boolean("is_system").notNull().default(false),
+  // One level of subcategories. Enforced by the categories_check_parent trigger.
+  parentId: uuid("parent_id").references((): AnyPgColumn => categories.id, { onDelete: "cascade" }),
   createdAt: createdAt(),
 }, (t) => [unique("categories_user_kind_name_key").on(t.userId, t.kind, t.name)]);
+
+export const budgets = pgTable("budgets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().default(sql`auth.uid()`),
+  categoryId: uuid("category_id").notNull().references(() => categories.id, { onDelete: "cascade" }),
+  month: date("month").notNull(), // first day of the month
+  amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+  createdAt: createdAt(),
+}, (t) => [unique("budgets_user_category_month_key").on(t.userId, t.categoryId, t.month)]);
 
 export const paymentMethods = pgTable("payment_methods", {
   id: uuid("id").primaryKey().defaultRandom(),

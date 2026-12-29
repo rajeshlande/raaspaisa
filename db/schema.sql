@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Raas Paisa — database schema (SINGLE SOURCE OF TRUTH)
 -- =============================================================================
--- Schema version: 1.1.0
+-- Schema version: 1.2.0
 --
 -- This file is the only place the database shape is defined. Everything else
 -- derives from it: db/schema.ts (Drizzle types) must mirror it, and the app
@@ -32,6 +32,12 @@
 
 -- -----------------------------------------------------------------------------
 -- CHANGELOG
+--   1.2.0  Budgets and subcategories:
+--          - categories.parent_id: one level of subcategories under a category
+--            (same kind; the parent must be visible to the owner). Trigger-checked.
+--          - budgets: monthly spending limit per category (spend includes its
+--            subcategories). One row per user, category, and month.
+--          (additive; safe to apply over 1.0.0 and 1.1.0)
 --   1.1.0  Configurable categories and payment methods:
 --          - payment_methods table (system defaults + user-owned)
 --          - user_hidden_items: users can hide built-in categories/methods
@@ -73,9 +79,56 @@ create table if not exists public.categories (
   name       text not null check (length(trim(name)) > 0),
   kind       text not null check (kind in ('income', 'expense')),
   is_system  boolean not null default false,
+  parent_id  uuid references public.categories (id) on delete cascade,
   created_at timestamptz not null default now(),
   unique (user_id, kind, name)
 );
+-- Upgrade path for databases created before 1.2.0 (CREATE TABLE IF NOT EXISTS
+-- does not add columns to an existing table).
+alter table public.categories
+  add column if not exists parent_id uuid references public.categories (id) on delete cascade;
+create index if not exists categories_parent_idx on public.categories (parent_id);
+
+-- Subcategory rules: one level deep, same kind as the parent, and the parent
+-- must be visible to the owner (a system category or the owner's own).
+create or replace function public.categories_check_parent()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  p public.categories%rowtype;
+begin
+  if new.parent_id is null then
+    return new;
+  end if;
+  if new.parent_id = new.id then
+    raise exception 'a category cannot be its own parent';
+  end if;
+  select * into p from public.categories where id = new.parent_id;
+  if not found then
+    raise exception 'parent category not found';
+  end if;
+  if p.parent_id is not null then
+    raise exception 'only one level of subcategories is allowed';
+  end if;
+  if p.kind <> new.kind then
+    raise exception 'a subcategory must have the same kind as its parent';
+  end if;
+  if p.user_id is not null and p.user_id <> new.user_id then
+    raise exception 'parent category belongs to another user';
+  end if;
+  if exists (select 1 from public.categories c where c.parent_id = new.id) then
+    raise exception 'a category with subcategories cannot become a subcategory';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists categories_check_parent on public.categories;
+create trigger categories_check_parent
+  before insert or update of parent_id, kind on public.categories
+  for each row execute function public.categories_check_parent();
 -- NULLs are distinct in a unique constraint, so system rows (user_id is null)
 -- need their own unique index to stay idempotent on re-runs.
 create unique index if not exists categories_system_kind_name_key
@@ -151,6 +204,21 @@ create table if not exists public.transactions (
 -- not add new columns to an existing table).
 alter table public.transactions
   add column if not exists payment_method_id uuid references public.payment_methods (id) on delete set null;
+
+-- -----------------------------------------------------------------------------
+-- budgets: monthly spending limit for an expense category (and its
+-- subcategories). month is always the first day of the month. Spend is
+-- computed from transactions, never stored here.
+-- -----------------------------------------------------------------------------
+create table if not exists public.budgets (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references auth.users (id) on delete cascade default auth.uid(),
+  category_id uuid not null references public.categories (id) on delete cascade,
+  month       date not null check (extract(day from month) = 1),
+  amount      numeric(14,2) not null check (amount > 0),
+  created_at  timestamptz not null default now(),
+  unique (user_id, category_id, month)
+);
 
 -- -----------------------------------------------------------------------------
 -- contacts: people the user lends to or borrows from (by name, single user)
@@ -232,7 +300,8 @@ grant select, insert, update, delete on
   public.loan_payments,
   public.networth_snapshots,
   public.payment_methods,
-  public.user_hidden_items
+  public.user_hidden_items,
+  public.budgets
 to authenticated;
 
 -- -----------------------------------------------------------------------------
@@ -248,6 +317,7 @@ alter table public.loan_payments      enable row level security;
 alter table public.networth_snapshots enable row level security;
 alter table public.payment_methods    enable row level security;
 alter table public.user_hidden_items  enable row level security;
+alter table public.budgets            enable row level security;
 
 drop policy if exists "profiles_own" on public.profiles;
 create policy "profiles_own" on public.profiles
@@ -315,6 +385,17 @@ create policy "payment_methods_delete" on public.payment_methods
 drop policy if exists "user_hidden_items_own" on public.user_hidden_items;
 create policy "user_hidden_items_own" on public.user_hidden_items
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Budgets: owner only. The category must be a system category or the owner's own.
+drop policy if exists "budgets_own" on public.budgets;
+create policy "budgets_own" on public.budgets
+  for all using (user_id = auth.uid())
+  with check (
+    user_id = auth.uid()
+    and exists (
+      select 1 from public.categories c
+      where c.id = category_id and (c.user_id is null or c.user_id = auth.uid()))
+  );
 
 -- Transactions must reference accounts the caller owns (blocks cross-user links).
 drop policy if exists "transactions_own" on public.transactions;
@@ -484,5 +565,7 @@ on conflict (name) where user_id is null do nothing;
 -- Record this version as applied.
 -- -----------------------------------------------------------------------------
 insert into public.schema_version (version, description)
-values ('1.0.0', 'Initial schema'), ('1.1.0', 'Configurable categories and payment methods')
+values ('1.0.0', 'Initial schema'),
+       ('1.1.0', 'Configurable categories and payment methods'),
+       ('1.2.0', 'Budgets and subcategories')
 on conflict (version) do nothing;

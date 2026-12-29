@@ -6,6 +6,8 @@ All notable changes to Raas Paisa are documented here. Versions follow CalVer
 ## [Unreleased]
 
 ### Added
+- Schema 1.2.0: monthly budgets per expense category (`budgets`) and one level of
+  subcategories (`categories.parent_id`).
 - Schema 1.1.0: configurable payment methods (UPI, Google Pay, PhonePe, Paytm,
   BHIM, cash, debit and credit cards, NEFT, IMPS, RTGS, cheque, NACH, and more)
   and a per-user hide list for built-in categories and payment methods.
