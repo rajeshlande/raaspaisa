@@ -1,0 +1,9 @@
+name = "raaspaisa"
+compatibility_date = "2024-11-01"
+main = "worker/index.js"
+
+# Serve the static SPA build from Cloudflare's Workers Assets.
+# `npm run build` must run first so ./dist exists.
+[assets]
+directory = "./dist"
+binding = "ASSETS"

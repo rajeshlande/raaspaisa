@@ -1,0 +1,131 @@
+# RaasPaisa
+
+An Indian-first personal-finance PWA: track **income & expense**, **networth**,
+**credit cards**, and **friends/family lending & borrowing** with settlements.
+Built with TypeScript, Vite, React Router v7, TanStack Query, Tailwind CSS,
+Drizzle ORM, and Supabase, deployable on **Cloudflare Workers** as a PWA.
+
+> Design follows the repository `DESIGN.md` (Calm Default) tokens via shadcn-
+> style components. All personal data is isolated per-user with Supabase Row
+> Level Security.
+
+## Tech stack
+
+| Concern        | Choice |
+|----------------|--------|
+| Language       | TypeScript 5.7 |
+| Build          | Vite 5 |
+| UI             | React 18 + Tailwind CSS 3 (Calm Default tokens) |
+| Routing        | React Router v7 (data routers) |
+| Data fetching  | TanStack Query v5 |
+| Backend / DB   | Supabase (Postgres + Auth) |
+| Schema / types | Drizzle ORM (`db/schema.ts` → SQL migration) |
+| Charts         | Recharts |
+| PWA            | vite-plugin-pwa |
+| Deploy         | Cloudflare Workers (static SPA from `dist/`) |
+
+## Prerequisites
+
+- Node.js ≥ 20
+- A Supabase project (free tier is fine)
+
+## Setup
+
+```bash
+npm install
+cp .env.example .env          # then fill in your Supabase values
+```
+
+`.env`:
+
+```bash
+VITE_SUPABASE_URL=https://YOUR-PROJECT.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key
+```
+
+### 1. Create the database
+
+In the Supabase dashboard, open **SQL Editor** and run
+`supabase/migrations/0001_init.sql`. It creates all tables, enables RLS, adds
+per-user policies, a signup trigger that creates a `profiles` row, and the
+protected system default categories.
+
+### 2. Run locally
+
+```bash
+npm run dev        # http://localhost:5173
+```
+
+### 3. Build & preview
+
+```bash
+npm run build      # typecheck + bundle to dist/
+npm run preview
+```
+
+## Database workflow (Drizzle)
+
+`db/schema.ts` is the source of truth. To regenerate SQL after schema edits:
+
+```bash
+npm run db:generate   # drizzle-kit generate → db/migrations
+```
+
+Then apply the generated SQL in Supabase (or merge into
+`supabase/migrations/0001_init.sql`). The app itself talks to Supabase via the
+anon client under RLS, so no service-role key is needed in the browser.
+
+## Deploy to Cloudflare Workers
+
+```bash
+npm run build
+npx wrangler login            # one-time
+npx wrangler deploy           # serves dist/ via worker/index.js SPA fallback
+```
+
+Set the same two `VITE_SUPABASE_*` secrets as build environment variables in
+your Cloudflare project (or via `wrangler secret put`). `wrangler.toml`
+already points the Worker's `assets` at `./dist`.
+
+## Project layout
+
+```
+src/
+  lib/         supabase client, query client, currency/date utils, types
+  hooks/       auth + per-module TanStack Query hooks
+  components/  ui/ (shadcn-style, Calm Default) + layout/
+  pages/       dashboard, transactions, accounts, networth,
+               credit-cards, lending, contacts, settings, auth, not-found
+db/            drizzle schema + config
+supabase/      SQL migration (tables + RLS + trigger + views)
+worker/        Cloudflare Worker (SPA fallback)
+specs/         spec-kit planning docs (spec / plan / tasks)
+```
+
+## Scripts
+
+| Script | Purpose |
+|--------|---------|
+| `npm run dev` | Vite dev server |
+| `npm run build` | `tsc --noEmit` + `vite build` |
+| `npm run preview` | Preview the production build |
+| `npm run lint` | Typecheck only |
+| `npm run db:generate` | Regenerate Drizzle SQL migration |
+
+## Known design gaps (flagged, not invented)
+
+Per `DESIGN.md` → Known gaps, these are not defined in the design system and
+are intentionally not added as tokens:
+
+- **Semantic positive/negative colors.** Flows use a `+` / `−` sign and text
+  labels instead of green/red. Add tokens to DESIGN.md before introducing them.
+- **Chart palette.** Charts reuse `primary` and `muted` from `src/lib/theme.ts`.
+- **Form error component.** Errors render as `role="alert"` text below the field.
+- **Dark mode.** Not defined; the app is light-only (`color-scheme: light`).
+
+## Notes / scope
+
+- Specs: `CONSTITUTION.md` and `specs/001-raaspaisa-pwa/` (spec-kit flow).
+- v1 is email/password auth, single-user (lending tracks named contacts, not
+  other app accounts), INR-only, and a static SPA on Cloudflare Workers (no
+  server runtime). Framework-mode SSR on Workers is a future enhancement.

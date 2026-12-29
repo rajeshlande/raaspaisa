@@ -1,0 +1,43 @@
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { RouterProvider } from "react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AuthProvider } from "@/hooks/auth";
+import { isSupabaseConfigured } from "@/lib/supabase";
+import { router } from "@/App";
+import { EmptyState } from "@/components/ui";
+import "./index.css";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false },
+  },
+});
+
+function ConfigError() {
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-[560px] items-center p-md">
+      <EmptyState
+        title="RaasPaisa isn't connected to Supabase yet"
+        body="Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your .env file (see .env.example), then restart the dev server."
+      />
+    </main>
+  );
+}
+
+const root = document.getElementById("root");
+if (!root) throw new Error("Missing #root element");
+
+ReactDOM.createRoot(root).render(
+  <React.StrictMode>
+    {isSupabaseConfigured ? (
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </QueryClientProvider>
+    ) : (
+      <ConfigError />
+    )}
+  </React.StrictMode>,
+);

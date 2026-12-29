@@ -1,0 +1,37 @@
+import { createBrowserRouter } from "react-router";
+import { AppShell, RequireAuth } from "@/components/layout/AppShell";
+import { Login } from "@/pages/auth/Login";
+import { Register } from "@/pages/auth/Register";
+import { Dashboard } from "@/pages/Dashboard";
+import { Transactions } from "@/pages/Transactions";
+import { Accounts } from "@/pages/Accounts";
+import { Networth } from "@/pages/Networth";
+import { CreditCards } from "@/pages/CreditCards";
+import { Lending } from "@/pages/Lending";
+import { Contacts } from "@/pages/Contacts";
+import { Settings } from "@/pages/Settings";
+import { NotFound } from "@/pages/NotFound";
+
+/** Route table. Everything except auth pages sits behind RequireAuth. */
+export const router = createBrowserRouter([
+  { path: "/login", element: <Login /> },
+  { path: "/register", element: <Register /> },
+  {
+    element: (
+      <RequireAuth>
+        <AppShell />
+      </RequireAuth>
+    ),
+    children: [
+      { index: true, element: <Dashboard /> },
+      { path: "transactions", element: <Transactions /> },
+      { path: "accounts", element: <Accounts /> },
+      { path: "networth", element: <Networth /> },
+      { path: "cards", element: <CreditCards /> },
+      { path: "lending", element: <Lending /> },
+      { path: "contacts", element: <Contacts /> },
+      { path: "settings", element: <Settings /> },
+    ],
+  },
+  { path: "*", element: <NotFound /> },
+]);

@@ -1,0 +1,169 @@
+/**
+ * TanStack Query hooks for every module. Reads and writes go through
+ * supabase-js; RLS scopes every row to the signed-in user.
+ * (Consolidated into one module instead of one file per module — see plan.md.)
+ */
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/lib/supabase";
+import type {
+  Account,
+  Category,
+  Contact,
+  Loan,
+  LoanPayment,
+  NetworthSnapshot,
+  Transaction,
+} from "@/lib/types";
+
+// PostgREST returns `numeric` as strings; normalise to numbers at the edge.
+const num = (v: unknown) => (v === null || v === undefined ? 0 : Number(v));
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = any;
+type Result = { data: Row; error: { message: string } | null };
+
+async function must(p: PromiseLike<Result>): Promise<Row> {
+  const { data, error } = await p;
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export const qk = {
+  accounts: ["accounts"] as const,
+  categories: ["categories"] as const,
+  transactions: ["transactions"] as const,
+  contacts: ["contacts"] as const,
+  loans: ["loans"] as const,
+  payments: ["loan_payments"] as const,
+  snapshots: ["networth_snapshots"] as const,
+};
+
+/* ------------------------------- reads --------------------------------- */
+
+export function useAccounts() {
+  return useQuery({
+    queryKey: qk.accounts,
+    queryFn: async (): Promise<Account[]> =>
+      (await must(supabase.from("accounts").select("*").order("created_at"))).map(
+        (r: Row): Account => ({
+          id: r.id,
+          name: r.name,
+          type: r.type,
+          opening_balance: num(r.opening_balance),
+          credit_limit: r.credit_limit === null ? null : num(r.credit_limit),
+          billing_day: r.billing_day,
+          due_day: r.due_day,
+        }),
+      ),
+  });
+}
+
+export function useCategories() {
+  return useQuery({
+    queryKey: qk.categories,
+    queryFn: async (): Promise<Category[]> =>
+      must(supabase.from("categories").select("*").order("name")),
+  });
+}
+
+export function useTransactions() {
+  return useQuery({
+    queryKey: qk.transactions,
+    queryFn: async (): Promise<Transaction[]> =>
+      (await must(
+        supabase.from("transactions").select("*").order("occurred_on", { ascending: false }).order("created_at", { ascending: false }),
+      )).map((r: Row): Transaction => ({ ...r, amount: num(r.amount) })),
+  });
+}
+
+export function useContacts() {
+  return useQuery({
+    queryKey: qk.contacts,
+    queryFn: async (): Promise<Contact[]> =>
+      must(supabase.from("contacts").select("*").order("name")),
+  });
+}
+
+export function useLoans() {
+  return useQuery({
+    queryKey: qk.loans,
+    queryFn: async (): Promise<Loan[]> =>
+      (await must(supabase.from("loans").select("*").order("start_date", { ascending: false }))).map(
+        (r: Row): Loan => ({ ...r, principal: num(r.principal), interest_rate: num(r.interest_rate) }),
+      ),
+  });
+}
+
+export function useLoanPayments() {
+  return useQuery({
+    queryKey: qk.payments,
+    queryFn: async (): Promise<LoanPayment[]> =>
+      (await must(supabase.from("loan_payments").select("*").order("paid_on", { ascending: false }))).map(
+        (r: Row): LoanPayment => ({ ...r, amount: num(r.amount) }),
+      ),
+  });
+}
+
+export function useNetworthSnapshots() {
+  return useQuery({
+    queryKey: qk.snapshots,
+    queryFn: async (): Promise<NetworthSnapshot[]> =>
+      (await must(supabase.from("networth_snapshots").select("*").order("snapshot_date"))).map(
+        (r: Row): NetworthSnapshot => ({
+          ...r,
+          assets: num(r.assets),
+          liabilities: num(r.liabilities),
+          networth: num(r.networth),
+        }),
+      ),
+  });
+}
+
+/* ------------------------------ writes --------------------------------- */
+
+interface WriteInput {
+  id?: string;
+  values?: Record<string, unknown>;
+  remove?: boolean;
+}
+
+/** Generic insert / update / delete for a table. Invalidates all queries on success. */
+export function useTableWrite(table: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, values, remove }: WriteInput) => {
+      if (remove && id) return must(supabase.from(table).delete().eq("id", id));
+      if (id) return must(supabase.from(table).update(values ?? {}).eq("id", id).select());
+      return must(supabase.from(table).insert(values ?? {}).select());
+    },
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
+/** Capture today's networth snapshot (one row per day, upserted). */
+export function useCaptureSnapshot() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { assets: number; liabilities: number; networth: number }) =>
+      must(
+        supabase
+          .from("networth_snapshots")
+          .upsert(
+            { ...v, snapshot_date: new Date().toISOString().slice(0, 10) },
+            { onConflict: "user_id,snapshot_date" },
+          )
+          .select(),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.snapshots }),
+  });
+}
+
+/** Update the signed-in user's profile display name. */
+export function useUpdateProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { id: string; display_name: string }) =>
+      must(supabase.from("profiles").update({ display_name: v.display_name }).eq("id", v.id).select()),
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}

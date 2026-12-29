@@ -1,0 +1,231 @@
+/**
+ * Calm Default UI primitives (shadcn-style API, themed to DESIGN.md tokens).
+ * Only token classes are used here — no raw hex. Pressed/hover/focus follow
+ * DESIGN.md: primary = ink, hover = tertiary, 2px tertiary focus ring, 44px
+ * minimum tap target.
+ */
+import {
+  useEffect,
+  useId,
+  useRef,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from "react";
+import { cva, type VariantProps } from "class-variance-authority";
+import { X } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+/* ------------------------------ Button --------------------------------- */
+
+const buttonStyles = cva(
+  "inline-flex items-center justify-center gap-sm rounded-md text-[14px] font-medium leading-[1.4] min-h-[44px] px-md transition-colors duration-enter ease-calm active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none",
+  {
+    variants: {
+      variant: {
+        primary: "bg-primary text-on-primary hover:bg-tertiary hover:text-on-tertiary",
+        accent: "bg-tertiary text-on-tertiary hover:opacity-90",
+        secondary: "bg-secondary text-on-secondary hover:opacity-90",
+        ghost: "bg-transparent text-secondary hover:bg-surface-muted",
+      },
+      size: {
+        md: "",
+        sm: "min-h-[36px] px-sm text-[14px]",
+        icon: "min-h-[44px] min-w-[44px] px-0",
+      },
+    },
+    defaultVariants: { variant: "primary", size: "md" },
+  },
+);
+
+export function Button({
+  variant,
+  size,
+  className,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & VariantProps<typeof buttonStyles>) {
+  return <button className={cn(buttonStyles({ variant, size }), className)} {...props} />;
+}
+
+/* ------------------------------- Card ---------------------------------- */
+
+export function Card({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <section className={cn("rounded-lg bg-surface p-md motion-enter", className)}>
+      {children}
+    </section>
+  );
+}
+
+/* ------------------------------- Form ---------------------------------- */
+
+const fieldBase =
+  "w-full min-h-[44px] rounded-md border border-field-border bg-surface px-md py-sm text-[16px] text-on-surface placeholder:text-muted focus:border-tertiary focus:outline-none focus:ring-2 focus:ring-tertiary disabled:opacity-50";
+
+export function Field({
+  label,
+  hint,
+  error,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  error?: string;
+  children: (id: string) => ReactNode;
+}) {
+  const id = useId();
+  const hintId = `${id}-hint`;
+  const errId = `${id}-err`;
+  return (
+    <div className="flex flex-col gap-xs">
+      <label htmlFor={id} className="text-[14px] font-medium text-on-surface">
+        {label}
+      </label>
+      {children(id)}
+      {hint && !error && (
+        <p id={hintId} className="text-[12px] text-secondary">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={errId} role="alert" className="text-[14px] text-on-surface">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...props} className={cn(fieldBase, props.className)} />;
+}
+
+export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select {...props} className={cn(fieldBase, "pr-lg", props.className)} />;
+}
+
+export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea rows={2} {...props} className={cn(fieldBase, props.className)} />;
+}
+
+/* ------------------------------- Badge --------------------------------- */
+
+/** Status uses text + outline, never color alone (DESIGN.md accessibility rule). */
+export function Badge({ children, strong = false }: { children: ReactNode; strong?: boolean }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-sm px-sm py-[2px] text-[12px] font-medium leading-[1.4] tracking-caps uppercase",
+        strong ? "bg-primary text-on-primary" : "bg-surface-muted text-on-surface",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/* ----------------------------- Skeleton -------------------------------- */
+
+export function Skeleton({ className }: { className?: string }) {
+  return <div aria-hidden="true" className={cn("animate-pulse rounded-md bg-surface-muted", className)} />;
+}
+
+export function LoadingBlock({ label = "Loading" }: { label?: string }) {
+  return (
+    <div role="status" aria-label={label} className="flex flex-col gap-sm">
+      <Skeleton className="h-[56px]" />
+      <Skeleton className="h-[56px]" />
+      <Skeleton className="h-[56px]" />
+    </div>
+  );
+}
+
+/* ---------------------------- EmptyState ------------------------------- */
+
+export function EmptyState({
+  title,
+  body,
+  action,
+}: {
+  title: string;
+  body: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-start gap-sm rounded-lg bg-surface-muted p-lg">
+      <h3>{title}</h3>
+      <p className="text-[14px] text-secondary">{body}</p>
+      {action && <div className="mt-xs">{action}</div>}
+    </div>
+  );
+}
+
+/* ----------------------------- StatCard -------------------------------- */
+
+export function StatCard({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-xs rounded-lg bg-surface p-md">
+      <span className="text-[12px] font-medium uppercase tracking-caps text-secondary">{label}</span>
+      <span className="tabular text-[24px] font-medium tracking-[-0.01em] text-on-surface">{value}</span>
+      {hint && <span className="text-[12px] text-secondary">{hint}</span>}
+    </div>
+  );
+}
+
+/* ------------------------------- Modal --------------------------------- */
+
+/**
+ * Task-depth surface: a modal for focused entry (DESIGN.md "choose surface by
+ * task depth"). Escape closes; focus moves into the dialog.
+ */
+export function Modal({
+  open,
+  title,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    ref.current?.querySelector<HTMLElement>("input,select,textarea,button")?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-[300] flex items-end justify-center bg-primary/40 p-0 sm:items-center sm:p-md">
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="max-h-[92vh] w-full overflow-y-auto rounded-t-lg bg-surface p-lg motion-enter sm:max-w-[520px] sm:rounded-lg"
+      >
+        <div className="mb-md flex items-center justify-between">
+          <h2>{title}</h2>
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
+            <X size={20} aria-hidden="true" />
+          </Button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
