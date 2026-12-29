@@ -4,7 +4,7 @@
  * db/schema.sql is the SINGLE SOURCE OF TRUTH for the database. This file
  * mirrors its tables for types only. It does not create or migrate anything.
  * When db/schema.sql changes, update this file in the same commit.
- * Mirrors schema version 1.2.0. RLS, triggers, and seed rows live in the SQL.
+ * Mirrors schema version 1.3.0. RLS, triggers, and seed rows live in the SQL.
  */
 import { sql } from "drizzle-orm";
 import {
@@ -50,7 +50,10 @@ export const budgets = pgTable("budgets", {
   month: date("month").notNull(), // first day of the month
   amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
   createdAt: createdAt(),
-}, (t) => [unique("budgets_user_category_month_key").on(t.userId, t.categoryId, t.month)]);
+}, (t) => [
+  unique("budgets_user_category_month_key").on(t.userId, t.categoryId, t.month),
+  index("budgets_category_idx").on(t.categoryId),
+]);
 
 export const paymentMethods = pgTable("payment_methods", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -79,7 +82,7 @@ export const accounts = pgTable("accounts", {
   billingDay: smallint("billing_day"),
   dueDay: smallint("due_day"),
   createdAt: createdAt(),
-});
+}, (t) => [index("accounts_user_idx").on(t.userId)]);
 
 export const transactions = pgTable("transactions", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -93,7 +96,12 @@ export const transactions = pgTable("transactions", {
   paymentMethodId: uuid("payment_method_id").references(() => paymentMethods.id, { onDelete: "set null" }),
   note: text("note"),
   createdAt: createdAt(),
-}, (t) => [index("transactions_user_date_idx").on(t.userId, t.occurredOn)]);
+}, (t) => [
+  index("transactions_user_date_idx").on(t.userId, t.occurredOn),
+  index("transactions_category_idx").on(t.categoryId),
+  index("transactions_to_account_idx").on(t.toAccountId),
+  index("transactions_payment_method_idx").on(t.paymentMethodId),
+]);
 
 export const contacts = pgTable("contacts", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -102,7 +110,7 @@ export const contacts = pgTable("contacts", {
   phone: text("phone"),
   note: text("note"),
   createdAt: createdAt(),
-});
+}, (t) => [index("contacts_user_idx").on(t.userId)]);
 
 export const loans = pgTable("loans", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -116,7 +124,10 @@ export const loans = pgTable("loans", {
   status: text("status", { enum: ["active", "settled"] }).notNull().default("active"),
   note: text("note"),
   createdAt: createdAt(),
-}, (t) => [index("loans_contact_idx").on(t.contactId)]);
+}, (t) => [
+  index("loans_contact_idx").on(t.contactId),
+  index("loans_user_idx").on(t.userId),
+]);
 
 export const loanPayments = pgTable("loan_payments", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -126,7 +137,10 @@ export const loanPayments = pgTable("loan_payments", {
   paidOn: date("paid_on").notNull().default(sql`current_date`),
   note: text("note"),
   createdAt: createdAt(),
-}, (t) => [index("loan_payments_loan_idx").on(t.loanId)]);
+}, (t) => [
+  index("loan_payments_loan_idx").on(t.loanId),
+  index("loan_payments_user_idx").on(t.userId),
+]);
 
 export const networthSnapshots = pgTable("networth_snapshots", {
   id: uuid("id").primaryKey().defaultRandom(),

@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Raas Paisa — database schema (SINGLE SOURCE OF TRUTH)
 -- =============================================================================
--- Schema version: 1.2.0
+-- Schema version: 1.3.0
 --
 -- This file is the only place the database shape is defined. Everything else
 -- derives from it: db/schema.ts (Drizzle types) must mirror it, and the app
@@ -32,6 +32,16 @@
 
 -- -----------------------------------------------------------------------------
 -- CHANGELOG
+--   1.3.0  Performance and RLS hygiene (from the Supabase Postgres best-practices review):
+--          - Every policy wraps auth.uid() as (select auth.uid()), so Postgres
+--            evaluates it once per statement instead of once per row. Column
+--            defaults are unchanged.
+--          - handle_new_user runs with an empty search_path (names are qualified).
+--          - Indexes on user_id for the tables RLS filters (accounts, contacts,
+--            loans, loan_payments), and on the transaction foreign keys
+--            (category_id, to_account_id, payment_method_id) and budgets.category_id.
+--          (additive indexes and policy rewrites with the same meaning; safe to
+--          apply over 1.0.0, 1.1.0, and 1.2.0)
 --   1.2.0  Budgets and subcategories:
 --          - categories.parent_id: one level of subcategories under a category
 --            (same kind; the parent must be visible to the owner). Trigger-checked.
@@ -283,6 +293,14 @@ create index if not exists transactions_user_date_idx on public.transactions (us
 create index if not exists transactions_account_idx   on public.transactions (account_id);
 create index if not exists loan_payments_loan_idx     on public.loan_payments (loan_id);
 create index if not exists loans_contact_idx          on public.loans (contact_id);
+create index if not exists accounts_user_idx          on public.accounts (user_id);
+create index if not exists contacts_user_idx          on public.contacts (user_id);
+create index if not exists loans_user_idx             on public.loans (user_id);
+create index if not exists loan_payments_user_idx     on public.loan_payments (user_id);
+create index if not exists transactions_category_idx  on public.transactions (category_id);
+create index if not exists transactions_to_account_idx on public.transactions (to_account_id);
+create index if not exists transactions_payment_method_idx on public.transactions (payment_method_id);
+create index if not exists budgets_category_idx       on public.budgets (category_id);
 
 -- -----------------------------------------------------------------------------
 -- Grants: signed-in users may use the tables; RLS decides which rows.
@@ -321,94 +339,94 @@ alter table public.budgets            enable row level security;
 
 drop policy if exists "profiles_own" on public.profiles;
 create policy "profiles_own" on public.profiles
-  for all using (id = auth.uid()) with check (id = auth.uid());
+  for all using (id = (select auth.uid())) with check (id = (select auth.uid()));
 
 -- Categories: everyone sees system defaults (user_id is null) plus their own.
 -- Only owners can change their own, non-system categories.
 drop policy if exists "categories_select" on public.categories;
 create policy "categories_select" on public.categories
-  for select using (user_id is null or user_id = auth.uid());
+  for select using (user_id is null or user_id = (select auth.uid()));
 
 drop policy if exists "categories_insert" on public.categories;
 create policy "categories_insert" on public.categories
-  for insert with check (user_id = auth.uid() and is_system = false);
+  for insert with check (user_id = (select auth.uid()) and is_system = false);
 
 drop policy if exists "categories_update" on public.categories;
 create policy "categories_update" on public.categories
-  for update using (user_id = auth.uid() and is_system = false)
-  with check (user_id = auth.uid() and is_system = false);
+  for update using (user_id = (select auth.uid()) and is_system = false)
+  with check (user_id = (select auth.uid()) and is_system = false);
 
 drop policy if exists "categories_delete" on public.categories;
 create policy "categories_delete" on public.categories
-  for delete using (user_id = auth.uid() and is_system = false);
+  for delete using (user_id = (select auth.uid()) and is_system = false);
 
 drop policy if exists "accounts_own" on public.accounts;
 create policy "accounts_own" on public.accounts
-  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "contacts_own" on public.contacts;
 create policy "contacts_own" on public.contacts
-  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "loans_own" on public.loans;
 create policy "loans_own" on public.loans
-  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "loan_payments_own" on public.loan_payments;
 create policy "loan_payments_own" on public.loan_payments
-  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "networth_snapshots_own" on public.networth_snapshots;
 create policy "networth_snapshots_own" on public.networth_snapshots
-  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 -- Payment methods: everyone sees system defaults plus their own. Users may add,
 -- rename, and delete only their own, non-system methods.
 drop policy if exists "payment_methods_select" on public.payment_methods;
 create policy "payment_methods_select" on public.payment_methods
-  for select using (user_id is null or user_id = auth.uid());
+  for select using (user_id is null or user_id = (select auth.uid()));
 
 drop policy if exists "payment_methods_insert" on public.payment_methods;
 create policy "payment_methods_insert" on public.payment_methods
-  for insert with check (user_id = auth.uid() and is_system = false);
+  for insert with check (user_id = (select auth.uid()) and is_system = false);
 
 drop policy if exists "payment_methods_update" on public.payment_methods;
 create policy "payment_methods_update" on public.payment_methods
-  for update using (user_id = auth.uid() and is_system = false)
-  with check (user_id = auth.uid() and is_system = false);
+  for update using (user_id = (select auth.uid()) and is_system = false)
+  with check (user_id = (select auth.uid()) and is_system = false);
 
 drop policy if exists "payment_methods_delete" on public.payment_methods;
 create policy "payment_methods_delete" on public.payment_methods
-  for delete using (user_id = auth.uid() and is_system = false);
+  for delete using (user_id = (select auth.uid()) and is_system = false);
 
 -- Hidden items: owner only. Hiding a built-in item never changes it for others.
 drop policy if exists "user_hidden_items_own" on public.user_hidden_items;
 create policy "user_hidden_items_own" on public.user_hidden_items
-  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 -- Budgets: owner only. The category must be a system category or the owner's own.
 drop policy if exists "budgets_own" on public.budgets;
 create policy "budgets_own" on public.budgets
-  for all using (user_id = auth.uid())
+  for all using (user_id = (select auth.uid()))
   with check (
-    user_id = auth.uid()
+    user_id = (select auth.uid())
     and exists (
       select 1 from public.categories c
-      where c.id = category_id and (c.user_id is null or c.user_id = auth.uid()))
+      where c.id = category_id and (c.user_id is null or c.user_id = (select auth.uid())))
   );
 
 -- Transactions must reference accounts the caller owns (blocks cross-user links).
 drop policy if exists "transactions_own" on public.transactions;
 create policy "transactions_own" on public.transactions
-  for all using (user_id = auth.uid())
+  for all using (user_id = (select auth.uid()))
   with check (
-    user_id = auth.uid()
-    and exists (select 1 from public.accounts a where a.id = account_id and a.user_id = auth.uid())
+    user_id = (select auth.uid())
+    and exists (select 1 from public.accounts a where a.id = account_id and a.user_id = (select auth.uid()))
     and (to_account_id is null or exists (
-      select 1 from public.accounts a where a.id = to_account_id and a.user_id = auth.uid()))
+      select 1 from public.accounts a where a.id = to_account_id and a.user_id = (select auth.uid())))
     and (payment_method_id is null or exists (
       select 1 from public.payment_methods pm
-      where pm.id = payment_method_id and (pm.user_id is null or pm.user_id = auth.uid())))
+      where pm.id = payment_method_id and (pm.user_id is null or pm.user_id = (select auth.uid()))))
   );
 
 -- -----------------------------------------------------------------------------
@@ -418,7 +436,7 @@ create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 begin
   insert into public.profiles (id, display_name)
@@ -567,5 +585,6 @@ on conflict (name) where user_id is null do nothing;
 insert into public.schema_version (version, description)
 values ('1.0.0', 'Initial schema'),
        ('1.1.0', 'Configurable categories and payment methods'),
-       ('1.2.0', 'Budgets and subcategories')
+       ('1.2.0', 'Budgets and subcategories'),
+       ('1.3.0', 'Performance and RLS hygiene')
 on conflict (version) do nothing;

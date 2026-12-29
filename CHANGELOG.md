@@ -5,6 +5,9 @@ All notable changes to Raas Paisa are documented here. Versions follow CalVer
 
 ## [Unreleased]
 
+### Changed
+- Schema 1.3.0 (`db/schema.sql`): RLS policies wrap `auth.uid()` as `(select auth.uid())`, indexes added on `user_id` for accounts, contacts, loans, and loan payments, and on transaction and budget foreign keys. Additive; safe over 1.0.0 to 1.2.0. Not yet run against a live Supabase project.
+
 ### Added
 - "Hide values" in Settings → Privacy: money amounts across the app show as ₹•••••• (lists, cards, charts, and tooltips). Saved on this device. CSV exports still contain the real numbers.
 - Collapsible desktop sidebar: a Collapse button turns the 218 px sidebar into a 64 px icon rail with labels as tooltips and screen-reader text. The choice is remembered in this browser. Mobile is unchanged.
