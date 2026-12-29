@@ -7,7 +7,9 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -15,7 +17,7 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /* ------------------------------ Button --------------------------------- */
@@ -188,6 +190,9 @@ export function StatCard({
  * Task-depth surface: a modal for focused entry (DESIGN.md "choose surface by
  * task depth"). Escape closes; focus moves into the dialog.
  */
+/** Dialogs with fewer than this many input fields open full screen instead of as a popup. */
+export const FULL_SCREEN_BELOW_FIELDS = 3;
+
 export function Modal({
   open,
   title,
@@ -200,6 +205,8 @@ export function Modal({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [fullScreen, setFullScreen] = useState(false);
+
   useEffect(() => {
     if (!open) return;
     ref.current?.querySelector<HTMLElement>("input,select,textarea,button")?.focus();
@@ -208,7 +215,38 @@ export function Modal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
+  // Count input fields after each render, since forms can change (e.g. a card's extra fields).
+  useLayoutEffect(() => {
+    if (!open || !ref.current) return;
+    const count = ref.current.querySelectorAll(
+      "input:not([type=hidden]):not([type=button]):not([type=submit]),select,textarea",
+    ).length;
+    const next = count < FULL_SCREEN_BELOW_FIELDS;
+    if (next !== fullScreen) setFullScreen(next);
+  });
+
   if (!open) return null;
+  if (fullScreen) {
+    return (
+      <div className="fixed inset-0 z-[300] overflow-y-auto bg-background">
+        <div
+          ref={ref}
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col gap-md p-md pt-[max(16px,env(safe-area-inset-top))] motion-enter"
+        >
+          <div className="flex items-center gap-sm">
+            <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
+              <ArrowLeft size={20} aria-hidden="true" />
+            </Button>
+            <h2>{title}</h2>
+          </div>
+          {children}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="fixed inset-0 z-[300] flex items-end justify-center bg-primary/40 p-0 sm:items-center sm:p-md">
       <div

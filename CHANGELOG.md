@@ -15,6 +15,7 @@ All notable changes to Raas Paisa are documented here. Versions follow CalVer
 - Settings → Categories and payment methods (`/settings/config`): add and delete
   your own income and expense categories and payment methods; hide built-in ones
   for your own pickers.
+- Dialogs with fewer than 3 input fields open full screen instead of as a popup (`Modal` counts the inputs in its content). The More menu is one of these.
 - Mobile Add button opens a full-screen Add Transaction page (`/transactions/new`) instead of a sheet.
 - Mobile "More" tab listing Accounts, Networth, Credit cards, Lending, and Contacts.
 
