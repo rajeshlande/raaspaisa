@@ -64,8 +64,7 @@
 
 /*
  * LIGHT: Calm Default colors from DESIGN.md.
- * DARK: pending approval. These are the earlier Dusk "paper" values, kept only
- * so the toggle works. They are not Calm Default and are not final.
+ * DARK: approved 2026-12-29 (see docs/dark-palette-proposal.md).
  */
 @layer base {
   :root {
@@ -86,20 +85,21 @@
   }
 
   :root.dark {
+    /* Dark palette, approved 2026-12-29 (docs/dark-palette-proposal.md). Derived from the Calm Default light roles; not in DESIGN.md. */
     color-scheme: dark;
-    --ds-primary: oklch(77% 0.1 274);
-    --ds-on-primary: oklch(19% 0.035 274);
-    --ds-secondary: oklch(85% 0.01 262);
-    --ds-on-secondary: oklch(17.5% 0.014 268);
-    --ds-muted: oklch(80% 0.016 262);
-    --ds-tertiary: oklch(84% 0.085 274);
-    --ds-on-tertiary: oklch(19% 0.035 274);
-    --ds-surface: oklch(21% 0.016 268);
-    --ds-on-surface: oklch(96% 0.006 75);
-    --ds-surface-muted: oklch(25% 0.017 268);
-    --ds-background: oklch(17.5% 0.014 268);
-    --ds-border-subtle: oklch(96% 0.006 75 / 0.07);
-    --ds-field-border: oklch(70% 0.016 262);
+    --ds-primary: #f3f4f6;
+    --ds-on-primary: #111827;
+    --ds-secondary: #a3aebd;
+    --ds-on-secondary: #0f141c;
+    --ds-muted: #9ca3af;
+    --ds-tertiary: #60a5fa;
+    --ds-on-tertiary: #0f141c;
+    --ds-surface: #171d27;
+    --ds-on-surface: #f3f4f6;
+    --ds-surface-muted: #1f2734;
+    --ds-background: #0f141c;
+    --ds-border-subtle: rgb(243 244 246 / 0.08);
+    --ds-field-border: #6b7280;
   }
 
   html {

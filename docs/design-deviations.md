@@ -10,7 +10,7 @@ DESIGN.md is the normative reference for colors, type, sizes, spacing, radii, mo
 
 ## Dark palette
 
-Pending product approval. The dark values in `src/index.css` are provisional and are not part of Calm Default.
+Approved by the product owner on 2026-12-29, as proposed in `docs/dark-palette-proposal.md`. DESIGN.md defines light values only, so the dark values are a documented deviation and are not part of Calm Default. Contrast was checked (all pairs pass WCAG AA).
 
 ## Known gaps against DESIGN.md
 

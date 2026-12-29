@@ -1,6 +1,6 @@
 # Dark palette proposal (for review, not applied)
 
-DESIGN.md (Calm Default) defines light values only. These dark values are derived from the light token roles. They are a proposal. They are not part of DESIGN.md and are not applied to the app until you approve them. If approved, DESIGN.md should gain a dark section so the values are documented in the source of truth.
+DESIGN.md (Calm Default) defines light values only. These dark values are derived from the light token roles. They were a proposal until approved on 2026-12-29. DESIGN.md itself is not in this repository, so the approval is recorded here and in `docs/design-deviations.md`.
 
 | Token | Light (DESIGN.md) | Dark (proposed) |
 | --- | --- | --- |
@@ -34,6 +34,6 @@ DESIGN.md (Calm Default) defines light values only. These dark values are derive
 
 Note: the light `muted` gap (4.3 to 4.4:1 on light grey surfaces) does not occur in this proposal. On dark surfaces the proposed `muted` passes.
 
-## Decision needed
+## Status
 
-Approve these values, change them, or keep the dark toggle light-only. Until then the app remains light only, as you chose. The Settings toggle still offers "Dark", which uses the provisional values in `src/index.css`.
+Approved by the product owner on 2026-12-29 as written. Applied to `src/index.css` (`:root.dark`). Recorded as a deviation in `docs/design-deviations.md`.
