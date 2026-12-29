@@ -1,0 +1,55 @@
+# Changelog
+
+All notable changes to Raas Paisa are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the app uses [Semantic Versioning](https://semver.org/).
+
+Two versions are tracked separately:
+
+- **App version:** `version` in `package.json`. Shown on the Settings screen under Versions.
+- **Schema version:** the `Schema version X.Y.Z.` line in the header of `db/schema.sql`. The app compares it with the `schema_version` table in the database and shows a warning when they differ.
+
+Each release below notes the schema version it needs.
+
+## [0.2.0] - 2026-12-29
+
+Schema version: **0.11.0**. Run `db/schema.sql` in the Supabase SQL editor before using this release.
+
+### Added
+
+- Versioning. The Settings screen shows the app version, the schema version the app needs, and the schema version in your database, with a status message.
+- Dashboard: greeting, total balance, income / spent / net for the chosen period, spending by main category (subcategories roll up), and recent transactions with category names.
+- Dashboard period filter: a single month, or a date range.
+- Dark mode, with Light, Dark, and System choices in Settings. The choice is saved on the device.
+- Sidebar: grouped sections (Overview, Money, Setup, Account), an accent bar on the active item, an animated collapse, and an account footer with avatar, name, and email that links to Profile.
+- Mobile tab bar: an active pill on the current tab, and the More tab is highlighted on the pages it contains. Escape closes the More sheet.
+- App icon in the sidebar (a white-tile version) and the logo in the README.
+- README and `.env.example`.
+- Cloudflare deployment files: `wrangler.jsonc` (static assets with single-page-app fallback), security headers in `public/_headers`, and a `deploy` script.
+
+### Changed
+
+- `schema_version` now has row-level security. Signed-in users can read it; anonymous visitors cannot, and only the SQL editor can write to it.
+- The dashboard loads all transactions from the earliest date (up to 5,000) rather than the latest 200, so balances and older months are complete.
+- The theme script moved to `public/theme-init.js` so the Content Security Policy can block inline scripts.
+
+### Fixed
+
+- Cloudflare deploy failed on `public/_redirects` with an infinite-loop error. The file is removed; the Workers SPA fallback handles routes.
+- A production build without Supabase settings produced an app that showed nothing. The build now fails with a clear message.
+
+## [0.1.0] - 2026-12-29
+
+Schema version: **0.10.0**. First version of the new Raas Paisa app.
+
+### Added
+
+- Vite, React 19, TypeScript, Tailwind CSS 4, and Supabase (email sign-in and row-level security) as the base.
+- Screens: Dashboard, Transactions, Add transaction (expense, income, transfer), Accounts, Budgets, Credit cards, Net worth, Lending / Borrowing with due dates, settlements, and an overdue view, Contacts, Reports, Configuration (income and expense categories, two levels; payment methods), Settings, Profile.
+- Two-level categories, with subcategories that must match their main category's kind.
+- Monthly budgets per expense category, with spent, remaining, and over-budget status.
+- Transfers between two accounts, excluded from income, expense, and budget totals.
+- Installable PWA with icons and offline caching of the app shell.
+
+### Database schema
+
+- 0.1.0 to 0.10.0: accounts, contacts, categories, transactions, loans and repayments, payment methods, credit card fields, budgets, transfers, two-level categories, and hardening (seed functions not callable through the API, no anonymous table access, a budget index).
+- The full history is in the README table.

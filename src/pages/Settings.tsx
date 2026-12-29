@@ -1,14 +1,26 @@
 import { Link } from 'react-router';
 import { UserCircle, Settings2, ChevronRight } from 'lucide-react';
-import { useAccounts } from '../hooks/data';
+import { useAccounts, useDatabaseSchemaVersion } from '../hooks/data';
+import { APP_VERSION, SCHEMA_VERSION, compareVersions } from '../lib/version';
 import { PREF_KEYS, usePref } from '../hooks/prefs';
 import { useTheme, type Theme } from '../hooks/theme';
 import { Card, Field, Page, Segmented, Select } from '../components/ui';
 
-const APP_VERSION = '0.1.0';
-
 export function Settings() {
   const accounts = useAccounts();
+  const dbVersion = useDatabaseSchemaVersion();
+  const db = dbVersion.data;
+  const versionStatus = dbVersion.isPending
+    ? { tone: 'text-gray-600', text: 'Checking the database…' }
+    : dbVersion.isError
+      ? { tone: 'text-red-700', text: 'Could not read the database version. Sign in again, and check that db/schema.sql has been run.' }
+      : !db
+        ? { tone: 'text-red-700', text: 'No schema version found in the database. Run db/schema.sql in the Supabase SQL editor.' }
+        : compareVersions(db, SCHEMA_VERSION) < 0
+          ? { tone: 'text-amber-800', text: `Your database is on ${db}, but this app needs ${SCHEMA_VERSION}. Run db/schema.sql in the Supabase SQL editor.` }
+          : compareVersions(db, SCHEMA_VERSION) > 0
+            ? { tone: 'text-amber-800', text: `Your database is on ${db}, which is newer than this app (${SCHEMA_VERSION}). Update the app.` }
+            : { tone: 'text-green-700', text: 'Database and app schema match.' };
   const [defaultAccount, setDefaultAccount] = usePref(PREF_KEYS.defaultAccount);
   const [sidebar, setSidebar] = usePref(PREF_KEYS.sidebar);
   const collapsedAtStart = sidebar === 'collapsed';
@@ -70,7 +82,19 @@ export function Settings() {
         </ul>
       </Card>
 
-      <p className="text-center text-xs text-gray-500">Raas Paisa {APP_VERSION}</p>
+      <Card className="space-y-3">
+        <h2 className="font-medium">Versions</h2>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+          <dt className="text-gray-600">App</dt>
+          <dd className="tabular-nums text-gray-900">{APP_VERSION}</dd>
+          <dt className="text-gray-600">Schema this app needs</dt>
+          <dd className="tabular-nums text-gray-900">{SCHEMA_VERSION}</dd>
+          <dt className="text-gray-600">Schema in your database</dt>
+          <dd className="tabular-nums text-gray-900">{dbVersion.isPending ? '…' : db ?? 'Not found'}</dd>
+        </dl>
+        <p role="status" className={`text-sm ${versionStatus.tone}`}>{versionStatus.text}</p>
+        <p className="text-xs text-gray-600">See CHANGELOG.md for what changed in each version.</p>
+      </Card>
     </Page>
   );
 }

@@ -6,3 +6,7 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+/** App version from package.json, set at build time. */
+declare const __APP_VERSION__: string;
+/** Schema version this build expects, from the header of db/schema.sql. */
+declare const __SCHEMA_VERSION__: string;
