@@ -1,26 +1,41 @@
 import { useState, type ReactNode } from 'react';
 import { NavLink, Link, useLocation } from 'react-router';
+import {
+  LayoutDashboard, ArrowLeftRight, PiggyBank, CreditCard, TrendingUp, HandCoins, Wallet, Users,
+  BarChart3, Settings2, Settings, UserCircle, Ellipsis, Plus, PanelLeftClose, PanelLeftOpen, type LucideIcon,
+} from 'lucide-react';
 import { useAuth } from '../hooks/auth';
 
-export const MENU = [
-  { to: '/', label: 'Dashboard' },
-  { to: '/transactions', label: 'Transactions' },
-  { to: '/budgets', label: 'Budgets' },
-  { to: '/credit-cards', label: 'Credit cards' },
-  { to: '/networth', label: 'Net worth' },
-  { to: '/lending', label: 'Lending / Borrowing' },
-  { to: '/accounts', label: 'Accounts' },
-  { to: '/contacts', label: 'Contacts' },
-  { to: '/reports', label: 'Reports' },
-  { to: '/configuration', label: 'Configuration' },
-  { to: '/settings', label: 'Settings' },
-  { to: '/profile', label: 'Profile' },
+interface MenuItem { to: string; label: string; icon: LucideIcon }
+
+export const MENU: MenuItem[] = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight },
+  { to: '/budgets', label: 'Budgets', icon: PiggyBank },
+  { to: '/credit-cards', label: 'Credit cards', icon: CreditCard },
+  { to: '/networth', label: 'Net worth', icon: TrendingUp },
+  { to: '/lending', label: 'Lending / Borrowing', icon: HandCoins },
+  { to: '/accounts', label: 'Accounts', icon: Wallet },
+  { to: '/contacts', label: 'Contacts', icon: Users },
+  { to: '/reports', label: 'Reports', icon: BarChart3 },
+  { to: '/configuration', label: 'Configuration', icon: Settings2 },
+  { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/profile', label: 'Profile', icon: UserCircle },
 ];
 
 const BOTTOM = ['/', '/transactions', '/settings'];
 
-function linkClass(isActive: boolean) {
-  return `flex min-h-11 items-center rounded-lg px-3 text-sm ${isActive ? 'bg-gray-100 font-medium text-gray-900' : 'text-gray-700 hover:bg-gray-50'}`;
+function sideLinkClass(isActive: boolean, collapsed: boolean) {
+  return `flex min-h-11 items-center gap-3 rounded-lg text-sm ${collapsed ? 'justify-center' : 'px-3'} ${isActive ? 'bg-gray-100 font-medium text-gray-900' : 'text-gray-700 hover:bg-gray-50'}`;
+}
+
+function BottomTab({ to, label, icon: Icon, end }: { to: string; label: string; icon: LucideIcon; end?: boolean }) {
+  return (
+    <NavLink to={to} end={end} className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs ${isActive ? 'font-semibold text-gray-900' : 'text-gray-600'}`}>
+      <Icon aria-hidden="true" size={22} strokeWidth={1.75} />
+      <span>{label}</span>
+    </NavLink>
+  );
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -41,16 +56,17 @@ export function AppShell({ children }: { children: ReactNode }) {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:p-2">Skip to content</a>
 
       <aside className={`fixed inset-y-0 left-0 hidden border-r border-gray-200 bg-white md:flex md:flex-col ${collapsed ? 'md:w-16' : 'md:w-56'}`}>
-        <div className="flex h-14 items-center justify-between px-3">
+        <div className={`flex h-14 items-center px-3 ${collapsed ? 'justify-center' : 'justify-between'}`}>
           {!collapsed && <span className="font-semibold">Raas Paisa</span>}
-          <button onClick={toggle} aria-expanded={!collapsed} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} className="min-h-11 min-w-11 rounded-lg hover:bg-gray-100">
-            {collapsed ? '»' : '«'}
+          <button onClick={toggle} aria-expanded={!collapsed} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} className="grid min-h-11 min-w-11 place-items-center rounded-lg text-gray-700 hover:bg-gray-100">
+            {collapsed ? <PanelLeftOpen size={20} aria-hidden="true" /> : <PanelLeftClose size={20} aria-hidden="true" />}
           </button>
         </div>
         <nav aria-label="Main" className="flex flex-1 flex-col gap-1 overflow-y-auto p-2">
-          {MENU.map((m) => (
-            <NavLink key={m.to} to={m.to} end={m.to === '/'} title={m.label} className={({ isActive }) => linkClass(isActive)}>
-              {collapsed ? m.label.charAt(0) : m.label}
+          {MENU.map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} to={to} end={to === '/'} title={collapsed ? label : undefined} className={({ isActive }) => sideLinkClass(isActive, collapsed)}>
+              <Icon aria-hidden="true" size={20} strokeWidth={1.75} className="shrink-0" />
+              {collapsed ? <span className="sr-only">{label}</span> : <span className="truncate">{label}</span>}
             </NavLink>
           ))}
         </nav>
@@ -63,11 +79,16 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <nav aria-label="Mobile" className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
         <div className="relative grid grid-cols-5 items-center">
-          <NavLink to="/" end className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center text-xs ${isActive ? 'font-semibold text-gray-900' : 'text-gray-600'}`}>Dashboard</NavLink>
-          <NavLink to="/transactions" className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center text-xs ${isActive ? 'font-semibold text-gray-900' : 'text-gray-600'}`}>Transactions</NavLink>
-          <Link to="/transactions/new" aria-label="Add transaction" className="justify-self-center -mt-6 flex h-14 w-14 items-center justify-center rounded-full bg-gray-900 text-3xl text-white shadow-md">+</Link>
-          <NavLink to="/settings" className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center text-xs ${isActive ? 'font-semibold text-gray-900' : 'text-gray-600'}`}>Settings</NavLink>
-          <button onClick={() => setMoreOpen(true)} aria-haspopup="dialog" className="flex min-h-14 flex-col items-center justify-center text-xs text-gray-600">More</button>
+          <BottomTab to="/" label="Home" icon={LayoutDashboard} end />
+          <BottomTab to="/transactions" label="Transactions" icon={ArrowLeftRight} />
+          <Link to="/transactions/new" aria-label="Add transaction" className="-mt-6 justify-self-center grid h-14 w-14 place-items-center rounded-full bg-gray-900 text-white shadow-md">
+            <Plus size={26} aria-hidden="true" />
+          </Link>
+          <BottomTab to="/settings" label="Settings" icon={Settings} />
+          <button onClick={() => setMoreOpen(true)} aria-haspopup="dialog" className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs text-gray-600">
+            <Ellipsis aria-hidden="true" size={22} strokeWidth={1.75} />
+            <span>More</span>
+          </button>
         </div>
       </nav>
 
@@ -76,8 +97,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="w-full rounded-t-2xl bg-white p-4" onClick={(e) => e.stopPropagation()}>
             <div className="mb-2 flex justify-between"><span className="font-medium">More</span><button onClick={() => setMoreOpen(false)} className="min-h-11 px-3">Close</button></div>
             <ul className="grid gap-1">
-              {rest.map((m) => (
-                <li key={m.to}><Link to={m.to} onClick={() => setMoreOpen(false)} className={linkClass(location.pathname === m.to)}>{m.label}</Link></li>
+              {rest.map(({ to, label, icon: Icon }) => (
+                <li key={to}>
+                  <Link to={to} onClick={() => setMoreOpen(false)} className={`${sideLinkClass(location.pathname === to, false)}`}>
+                    <Icon aria-hidden="true" size={20} strokeWidth={1.75} />{label}
+                  </Link>
+                </li>
               ))}
             </ul>
           </div>

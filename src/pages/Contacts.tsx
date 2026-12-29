@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from "react";
+import { Plus, Trash2, X } from "lucide-react";
 import { useContacts, useCreateMutation, useDeleteMutation, type Relation } from '../hooks/data';
 import { Button, Card, Empty, ErrorText, Field, Input, Page, Select } from '../components/ui';
 
@@ -20,7 +21,7 @@ export function Contacts() {
   }
 
   return (
-    <Page title="Contacts" action={<Button onClick={() => setOpen((o) => !o)}>{open ? 'Cancel' : 'Add contact'}</Button>}>
+    <Page title="Contacts" action={<Button onClick={() => setOpen((o) => !o)}>{open ? <X size={18} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}{open ? "Cancel" : "Add contact"}</Button>}>
       {open && (
         <Card>
           <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
@@ -38,7 +39,7 @@ export function Contacts() {
           <li key={c.id}>
             <Card className="flex items-center justify-between gap-3">
               <div><p className="font-medium">{c.name}</p><p className="text-sm text-gray-600">{RELATIONS.find(([v]) => v === c.relation)?.[1] ?? 'Other'}{c.phone ? ` · ${c.phone}` : ''}</p></div>
-              <Button variant="danger" onClick={() => del.mutate(c.id)} aria-label={`Delete ${c.name}`}>Delete</Button>
+              <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => del.mutate(c.id)} aria-label={`Delete `}><Trash2 size={18} aria-hidden="true" /></Button>
             </Card>
           </li>
         ))}

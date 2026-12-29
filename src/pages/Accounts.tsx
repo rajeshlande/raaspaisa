@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from "react";
+import { Plus, Trash2, X } from "lucide-react";
 import { useAccounts, useCreateMutation, useDeleteMutation, type AccountKind } from '../hooks/data';
 import { formatINR } from '../lib/format';
 import { Button, Card, ErrorText, Empty, Field, Input, Page, Select } from '../components/ui';
@@ -21,7 +22,7 @@ export function Accounts() {
   }
 
   return (
-    <Page title="Accounts" action={<Button onClick={() => setOpen((o) => !o)}>{open ? 'Cancel' : 'Add account'}</Button>}>
+    <Page title="Accounts" action={<Button onClick={() => setOpen((o) => !o)}>{open ? <X size={18} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}{open ? "Cancel" : "Add account"}</Button>}>
       {open && (
         <Card>
           <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
@@ -39,7 +40,7 @@ export function Accounts() {
           <li key={a.id}>
             <Card className="flex items-center justify-between gap-3">
               <div><p className="font-medium">{a.name}</p><p className="text-sm text-gray-600">{KINDS.find(([v]) => v === a.kind)?.[1]} · opening {formatINR(Number(a.opening_balance))}</p></div>
-              <Button variant="danger" onClick={() => del.mutate(a.id)} aria-label={`Delete ${a.name}`}>Delete</Button>
+              <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => del.mutate(a.id)} aria-label={`Delete `}><Trash2 size={18} aria-hidden="true" /></Button>
             </Card>
           </li>
         ))}
