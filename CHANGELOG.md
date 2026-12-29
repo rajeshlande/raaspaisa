@@ -29,6 +29,10 @@ All notable changes to Raas Paisa are documented here. Versions follow CalVer
 - Mobile "More" tab listing Accounts, Networth, Credit cards, Lending, and Contacts.
 
 ### Changed
+- Dialogs trap focus while open and return focus to the element that opened them (WCAG 2.4.3). Escape still closes.
+- Reduced motion keeps state feedback as opacity fades and removes movement, instead of switching off all animation.
+- Charts read the live theme tokens, so they follow the Dusk palette in light and dark mode.
+- Pages load on first visit. The charts library is no longer in the first bundle for pages that don't use it.
 - Visual theme: Hallmark "Dusk" colors for light and dark mode, Wix Madefor Display and Text (self-hosted). Replaces the Calm Default colors and the Nunito and Inter fonts. Deviations and contrast checks are in `docs/design-deviations.md`. Hallmark is MIT-licensed.
 - Redesign: card corner radius 10 px and desktop sidebar 218 px, per the Figma reference. Deviations from DESIGN.md are listed in `docs/design-deviations.md`.
 - Headings (h1 to h3) use Nunito from the Figma reference; body text stays Inter. Recorded in `docs/design-deviations.md`.

@@ -10,17 +10,17 @@
 
 ## Phase 2: Remediation
 
-- [ ] R001 [P1] Modal focus trap and focus return (FR-001, FR-002)
-- [ ] R002 [P2] Reduced motion: keep opacity fades, drop the blanket kill (FR-003)
-- [ ] R003 [P2] Chart colors read the live `--ds-*` tokens (FR-004)
-- [ ] R004 [P2] Lazy route modules for heavy pages (FR-005)
-- [ ] R005 Constitution: amend Principle III for Dusk (FR-006)
+- [x] R001 [P1] Modal focus trap and focus return (FR-001, FR-002)
+- [x] R002 [P2] Reduced motion: keep opacity fades, drop the blanket kill (FR-003)
+- [x] R003 [P2] Chart colors read the live `--ds-*` tokens (FR-004)
+- [x] R004 [P2] Lazy route modules for heavy pages (FR-005)
+- [x] R005 Constitution: amend Principle III for Dusk (FR-006)
 
 ## Phase 3: Verify and converge
 
-- [ ] V001 `npx tsc --noEmit` and `npm run build` (SC-001, SC-003)
-- [ ] V002 `npx impeccable detect src/` shows no new findings (SC-002)
-- [ ] V003 CHANGELOG entries for each remediation
+- [x] V001 `npx tsc --noEmit` and `npm run build` (SC-001, SC-003)
+- [x] V002 `npx impeccable detect src/` shows no new findings (SC-002)
+- [x] V003 CHANGELOG entries for each remediation
 
 ## Not run (no browser in this sandbox)
 
@@ -28,6 +28,11 @@
 - Reduced-motion check in an OS with the setting on
 - Chart legibility in both themes
 - Touch and phone layout of the bottom bar and sheets
+
+## Results
+
+- Main bundle `index` is 640 kB minified (188 kB gzip). Most of it is the Supabase client, which sign-in needs at startup. The build still warns at 500 kB, so SC-003 is met by documentation, not by a size under the limit. Recharts is now a 407 kB chunk, loaded only by Dashboard and Networth.
+- `npx impeccable detect src/` returns `[]`, with the page-level rules not run.
 
 ## Decisions for the product owner (not implemented)
 
