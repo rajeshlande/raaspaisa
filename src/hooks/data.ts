@@ -199,3 +199,16 @@ export function useDeleteBudget() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['budgets'] }),
   });
 }
+
+/** Adds a payment method for the signed-in user. */
+export function useAddPaymentMethod() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (name: string) => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Not signed in');
+      unwrap(await supabase.from('payment_methods').insert({ user_id: auth.user.id, name }).select().single());
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['payment_methods'] }),
+  });
+}
