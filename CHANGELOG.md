@@ -20,6 +20,7 @@ Each release below notes the schema version it needs.
 
 ### Changed
 
+- FlyonUI (`flyonui` 2.4.1, MIT) is added as a Tailwind plugin. The app's theme sets its colour and shape variables: a neutral palette with one blue accent, in light and dark. Dashboard totals use FlyonUI stats, sections use cards, spending uses progress bars, and the desktop sidebar uses the FlyonUI menu. No template sample data or logos are used.
 - Add Transaction: the close button is replaced by a Cancel button in the button row, which now sits on one line: Cancel, Save and add another, Save.
 - Selected chips use a light tint with a border instead of a solid dark fill, so Save stands out.
 - Content Security Policy allows WebAssembly (`'wasm-unsafe-eval'`) for PGlite.
