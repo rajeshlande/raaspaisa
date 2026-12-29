@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.8.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.9.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -394,3 +394,47 @@ create trigger transactions_transfer_accounts
   for each row execute function public.check_transfer_accounts();
 
 insert into public.schema_version (version) values ('0.8.0') on conflict do nothing;
+
+-- Two-level categories (0.9.0): a subcategory points at a main category.
+-- Only two levels: a main category has no parent, and a subcategory cannot have children.
+alter table public.categories add column if not exists parent_id uuid
+  references public.categories (id) on delete cascade;
+create index if not exists categories_parent_id_idx on public.categories (parent_id);
+
+create or replace function public.check_category_parent()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  parent_row public.categories%rowtype;
+begin
+  if new.parent_id is null then
+    return new;
+  end if;
+  if new.parent_id = new.id then
+    raise exception 'a category cannot be its own parent';
+  end if;
+  select * into parent_row from public.categories where id = new.parent_id;
+  if not found or parent_row.user_id <> new.user_id then
+    raise exception 'parent category must be one you own';
+  end if;
+  if parent_row.kind <> new.kind then
+    raise exception 'subcategory must be the same kind as its main category';
+  end if;
+  if parent_row.parent_id is not null then
+    raise exception 'categories have only two levels';
+  end if;
+  if exists (select 1 from public.categories c where c.parent_id = new.id) then
+    raise exception 'a category with subcategories cannot become a subcategory';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists categories_parent_check on public.categories;
+create trigger categories_parent_check
+  before insert or update on public.categories
+  for each row execute function public.check_category_parent();
+
+insert into public.schema_version (version) values ('0.9.0') on conflict do nothing;

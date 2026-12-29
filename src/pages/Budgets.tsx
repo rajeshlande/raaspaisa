@@ -42,8 +42,23 @@ export function Budgets() {
   }, [budgets.data]);
 
   const expenseCategories = (categories.data ?? []).filter((c) => c.kind === 'expense');
+  const nameOf = (id: string) => expenseCategories.find((c) => c.id === id)?.name ?? '';
+
+  // A main category's spend includes its subcategories. Each transaction still counts once in the total.
+  const rolledUp = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const c of expenseCategories) {
+      const own = spentByCategory.get(c.id) ?? 0;
+      const children = expenseCategories
+        .filter((k) => k.parent_id === c.id)
+        .reduce((s, k) => s + (spentByCategory.get(k.id) ?? 0), 0);
+      map.set(c.id, own + children);
+    }
+    return map;
+  }, [expenseCategories, spentByCategory]);
+
   const totalBudget = expenseCategories.reduce((s, c) => s + (budgetByCategory.get(c.id)?.amount ?? 0), 0);
-  const totalSpent = expenseCategories.reduce((s, c) => s + (spentByCategory.get(c.id) ?? 0), 0);
+  const totalSpent = [...spentByCategory.values()].reduce((s, v) => s + v, 0);
   const hasBudgets = totalBudget > 0;
 
   return (
@@ -69,11 +84,11 @@ export function Budgets() {
           <BudgetRow
             key={`${c.id}-${month}`}
             categoryId={c.id}
-            name={c.name}
+            name={c.parent_id ? `${nameOf(c.parent_id)} › ${c.name}` : c.name}
             month={month}
             budgetId={budgetByCategory.get(c.id)?.id ?? null}
             budget={budgetByCategory.get(c.id)?.amount ?? null}
-            spent={spentByCategory.get(c.id) ?? 0}
+            spent={rolledUp.get(c.id) ?? 0}
           />
         ))}
       </ul>

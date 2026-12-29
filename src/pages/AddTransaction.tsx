@@ -188,7 +188,7 @@ export function AddTransaction() {
                   <div role="group" aria-labelledby="category-label" className="flex flex-wrap gap-2">
                     <Chip selected={categoryId === ''} onClick={() => setCategoryId('')}>Uncategorised</Chip>
                     {kindCategories.map((c) => (
-                      <Chip key={c.id} selected={categoryId === c.id} onClick={() => setCategoryId(c.id)}>{c.name}</Chip>
+                      <Chip key={c.id} selected={categoryId === c.id} onClick={() => setCategoryId(c.id)}>{c.parent_id ? `${kindCategories.find((k) => k.id === c.parent_id)?.name ?? ''} › ${c.name}` : c.name}</Chip>
                     ))}
                   </div>
                 </div>

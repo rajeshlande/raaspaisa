@@ -7,7 +7,7 @@ export type TxKind = 'income' | 'expense';
 
 export interface Account { id: string; name: string; kind: AccountKind; opening_balance: number; credit_limit: number | null; billing_day: number | null; due_day: number | null }
 export interface Contact { id: string; name: string; phone: string | null; relation: Relation | null }
-export interface Category { id: string; name: string; kind: TxKind }
+export interface Category { id: string; name: string; kind: TxKind; parent_id: string | null }
 export interface Transaction {
   id: string;
   account_id: string;
@@ -44,7 +44,7 @@ export function useContacts() {
 export function useCategories() {
   return useQuery({
     queryKey: ['categories'],
-    queryFn: async () => unwrap<Category[]>(await supabase.from('categories').select('id,name,kind').order('name')),
+    queryFn: async () => unwrap<Category[]>(await supabase.from('categories').select('id,name,kind,parent_id').order('name')),
   });
 }
 
