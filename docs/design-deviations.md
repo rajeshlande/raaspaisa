@@ -14,7 +14,7 @@ Pending product approval. The dark values in `src/index.css` are provisional and
 
 ## Known gaps against DESIGN.md
 
-- `muted` (#737373) on `background` (#f7f7f5) is 4.42:1, and on `surface-muted` (#f2f4f6) it is 4.30:1. Both are below the WCAG AA 4.5:1 for body text. Muted text on these surfaces must not be used for small text until DESIGN.md is revised. This is not fixed by inventing a token.
+- `muted` (#737373) is 4.42:1 on `background` and 4.30:1 on `surface-muted`, below the WCAG AA 4.5:1 for body text. In the app, `muted` is used only for input placeholders on white fields (4.74:1, which passes). No text sits on a grey surface in `muted`. Keep it that way until DESIGN.md is revised. This is not fixed by inventing a token.
 - The `label-caps` tracked uppercase style is used on labels (DESIGN.md defines it).
 
 ## Contrast checks (WCAG AA, Calm Default light)
