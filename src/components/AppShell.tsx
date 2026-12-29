@@ -75,6 +75,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       return !c;
     });
   };
+  const email = user?.email ?? '';
+  const fullName = String(user?.user_metadata?.full_name ?? '').trim();
+  const displayName = fullName || email.split('@')[0] || 'My account';
+  const initial = (displayName[0] ?? '?').toUpperCase();
   const moreSections = MENU_SECTIONS
     .map((s) => ({ ...s, items: s.items.filter((m) => !BOTTOM.includes(m.to)) }))
     .filter((s) => s.items.length > 0);
@@ -117,7 +121,22 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           ))}
         </nav>
-        {!collapsed && <p className="truncate border-t border-gray-200 p-3 text-xs text-gray-600" title={user?.email ?? undefined}>{user?.email}</p>}
+        <div className="shrink-0 border-t border-gray-200 p-2">
+          <Link
+            to="/profile"
+            aria-label={`Account: ${displayName}${email ? `, ${email}` : ''}`}
+            title={collapsed ? `${displayName}${email ? ` (${email})` : ''}` : undefined}
+            className={`flex min-h-11 items-center gap-3 rounded-lg hover:bg-gray-50 ${collapsed ? 'justify-center' : 'px-2 py-1.5'}`}
+          >
+            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-gray-900 text-sm font-medium text-white">{initial}</span>
+            {!collapsed && (
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium text-gray-900">{displayName}</span>
+                {email && <span className="block truncate text-xs text-gray-600">{email}</span>}
+              </span>
+            )}
+          </Link>
+        </div>
       </aside>
 
       <div className={`transition-[padding] duration-200 ${collapsed ? 'md:pl-16' : 'md:pl-56'}`}>
