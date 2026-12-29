@@ -28,7 +28,6 @@ All notable changes to Raas Paisa are documented here. Versions follow CalVer
 - Mobile "More" tab listing Accounts, Networth, Credit cards, Lending, and Contacts.
 
 ### Changed
-- Preline UI (free, npm 5.1.0) added for Tailwind variants and form styles. Attribution in `NOTICE` and `licenses/PRELINE-LICENSE.txt`. Its theme is not used.
 - Redesign: card corner radius 10 px and desktop sidebar 218 px, per the Figma reference. Deviations from DESIGN.md are listed in `docs/design-deviations.md`.
 - Headings (h1 to h3) use Nunito from the Figma reference; body text stays Inter. Recorded in `docs/design-deviations.md`.
 - Database schema is now a single versioned, idempotent file: `db/schema.sql`

@@ -11,9 +11,3 @@ against the Figma reference ("Finance Management App (Community)") and is record
 
 Colors are not changed. Colors come from DESIGN.md (Calm Default), not from the Figma palette.
 Gradients, blurred glass, and colored or soft drop shadows from Figma are not adopted.
-
-## Third-party UI
-
-Preline UI (free, npm `preline` 5.1.0) is used for its Tailwind variants (`variants.css`) and
-build scanning. Its theme and colors are not used. The repo is GPL-3.0; Preline's MIT and
-Fair Use terms apply to the Preline code. Attribution is in `NOTICE` and `licenses/PRELINE-LICENSE.txt`.
