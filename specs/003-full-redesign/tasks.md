@@ -12,6 +12,8 @@
 - [x] T009 Signature applied: tabular numerals on the body, so every ₹ figure aligns (direction chosen by the user). D002 keep: three cards on Networth.
 - [x] T009b Character reviewed against every heading and empty state: copy is already plain and direct. No banned words in UI text. No copy changes needed
 - [x] T009a Skip to content link added to the app shell (keyboard focus order)
+- [x] T009b Static focus and label audit across all pages: no unlabelled inputs, no positive tabindex, no clickable non-buttons, one h1 per page, tables use scope. Appearance radios gained arrow-key navigation (roving tabindex)
+- [ ] T009c Browser check of focus order on signed-in pages (user testing)
 - [x] T009 Motion and accessibility pass (FR-008, SC-003): reduced motion keeps fades (existing); modal focus trap and return (existing); skip link (new)
 - [~] T010 Browser check (partial). User confirmed on 2026-12-29 that sign-in with email and password works against their Supabase project, so the login check is complete. Still open: sidebar, dialogs, and hide-values toggle on signed-in screens. Headless Chromium now runs from the @sparticuz/chromium npm package, with its bundled libraries (kept in /tmp, outside the repo). Verified on a 390 px viewport: /login renders in Calm Default, a protected route redirects to /login, and the 404 page renders with no page errors. NOT verified: signed-in screens, the sidebar, the dialogs, and the hide-values toggle. These need a Supabase project with a test user
 - [ ] T011 CHANGELOG line per step; design-deviations.md updated

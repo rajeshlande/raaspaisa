@@ -147,14 +147,25 @@ function AppearanceCard() {
         <p className="text-[14px] text-secondary">Choose light or dark. This is saved on this device.</p>
       </div>
       <div role="radiogroup" aria-label="Theme" className="grid grid-cols-1 gap-sm sm:grid-cols-3">
-        {THEME_OPTIONS.map((opt) => {
+        {THEME_OPTIONS.map((opt, idx) => {
           const selected = preference === opt.value;
           return (
             <button
               key={opt.value}
+              id={`theme-${opt.value}`}
               type="button"
               role="radio"
               aria-checked={selected}
+              // Roving tab stop: one Tab stop for the group, arrows move the selection (WAI-ARIA radio pattern).
+              tabIndex={selected ? 0 : -1}
+              onKeyDown={(e) => {
+                const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+                if (step === 0) return;
+                e.preventDefault();
+                const next = THEME_OPTIONS[(idx + step + THEME_OPTIONS.length) % THEME_OPTIONS.length];
+                setPreference(next.value);
+                document.getElementById(`theme-${next.value}`)?.focus();
+              }}
               onClick={() => setPreference(opt.value)}
               className={
                 "flex min-h-[44px] flex-col items-start gap-xs rounded-md px-md py-sm text-left transition-colors " +

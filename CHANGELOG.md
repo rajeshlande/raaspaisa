@@ -6,6 +6,8 @@ All notable changes to Raas Paisa are documented here. Versions follow CalVer
 ## [Unreleased]
 
 ### Added
+- Dark palette proposal for review (`docs/dark-palette-proposal.md`). Not applied.
+- Appearance options: arrow keys move the selection, with one Tab stop (WAI-ARIA radio pattern).
 - "Skip to content" link as the first focus stop in the app shell. The main region is focusable for it (accessibility, WCAG 2.4.1).
 
 ### Changed
