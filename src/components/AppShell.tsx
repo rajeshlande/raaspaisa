@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { NavLink, Link } from 'react-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { NavLink, Link, useLocation } from 'react-router';
 import {
   LayoutDashboard, ArrowLeftRight, PiggyBank, CreditCard, TrendingUp, HandCoins, Wallet, Users,
   BarChart3, Settings2, Settings, UserCircle, Ellipsis, Plus, PanelLeftClose, PanelLeftOpen, type LucideIcon,
@@ -56,11 +56,25 @@ function sideLinkClass(isActive: boolean, collapsed: boolean) {
   return `${base} ${layout} ${state}`;
 }
 
+function tabClass(active: boolean) {
+  return `flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs transition-colors ${active ? 'font-semibold text-gray-900' : 'text-gray-600 hover:text-gray-900'}`;
+}
+
+function tabIconClass(active: boolean) {
+  return `grid h-8 w-14 place-items-center rounded-full transition-colors ${active ? 'bg-gray-100' : ''}`;
+}
+
 function BottomTab({ to, label, icon: Icon, end }: { to: string; label: string; icon: LucideIcon; end?: boolean }) {
   return (
-    <NavLink to={to} end={end} className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs ${isActive ? 'font-semibold text-gray-900' : 'text-gray-600'}`}>
-      <Icon aria-hidden="true" size={22} strokeWidth={1.75} />
-      <span>{label}</span>
+    <NavLink to={to} end={end} className={({ isActive }) => tabClass(isActive)}>
+      {({ isActive }) => (
+        <>
+          <span className={tabIconClass(isActive)}>
+            <Icon aria-hidden="true" size={22} strokeWidth={isActive ? 2 : 1.75} />
+          </span>
+          <span>{label}</span>
+        </>
+      )}
     </NavLink>
   );
 }
@@ -79,6 +93,19 @@ export function AppShell({ children }: { children: ReactNode }) {
   const fullName = String(user?.user_metadata?.full_name ?? '').trim();
   const displayName = fullName || email.split('@')[0] || 'My account';
   const initial = (displayName[0] ?? '?').toUpperCase();
+  const location = useLocation();
+  const moreItems = MENU_SECTIONS.flatMap((s) => s.items).filter((m) => !BOTTOM.includes(m.to));
+  const moreActive = moreItems.some((m) => location.pathname === m.to || location.pathname.startsWith(`${m.to}/`));
+
+  // Close the More sheet with Escape, and when the route changes.
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMoreOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [moreOpen]);
+  useEffect(() => { setMoreOpen(false); }, [location.pathname]);
+
   const moreSections = MENU_SECTIONS
     .map((s) => ({ ...s, items: s.items.filter((m) => !BOTTOM.includes(m.to)) }))
     .filter((s) => s.items.length > 0);
@@ -147,12 +174,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="relative grid grid-cols-5 items-center">
           <BottomTab to="/" label="Home" icon={LayoutDashboard} end />
           <BottomTab to="/transactions" label="Transactions" icon={ArrowLeftRight} />
-          <Link to="/transactions/new" aria-label="Add transaction" className="-mt-6 justify-self-center grid h-14 w-14 place-items-center rounded-full bg-gray-900 text-white shadow-md">
+          <Link to="/transactions/new" aria-label="Add transaction" className="-mt-6 justify-self-center grid h-14 w-14 place-items-center rounded-full bg-gray-900 text-white shadow-md transition-transform active:scale-95">
             <Plus size={26} aria-hidden="true" />
           </Link>
           <BottomTab to="/settings" label="Settings" icon={Settings} />
-          <button onClick={() => setMoreOpen(true)} aria-haspopup="dialog" className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs text-gray-600">
-            <Ellipsis aria-hidden="true" size={22} strokeWidth={1.75} />
+          <button onClick={() => setMoreOpen(true)} aria-haspopup="dialog" aria-expanded={moreOpen} className={tabClass(moreActive || moreOpen)}>
+            <span className={tabIconClass(moreActive || moreOpen)}>
+              <Ellipsis aria-hidden="true" size={22} strokeWidth={moreActive || moreOpen ? 2 : 1.75} />
+            </span>
             <span>More</span>
           </button>
         </div>
