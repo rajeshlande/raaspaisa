@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.1.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.2.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -135,4 +135,48 @@ create trigger on_auth_user_created_categories
 create table if not exists public.schema_version (
   version text primary key
 );
+
+-- Lending (0.2.0): loans to or from a contact, and repayments against them.
+create table if not exists public.loans (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  contact_id uuid not null references public.contacts (id) on delete cascade,
+  direction text not null check (direction in ('lent', 'borrowed')),
+  principal numeric(14,2) not null check (principal > 0),
+  given_on date not null default current_date,
+  note text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.loan_payments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  loan_id uuid not null references public.loans (id) on delete cascade,
+  amount numeric(14,2) not null check (amount > 0),
+  paid_on date not null default current_date,
+  note text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists loans_user_id_idx on public.loans (user_id);
+create index if not exists loans_contact_id_idx on public.loans (contact_id);
+create index if not exists loan_payments_user_id_idx on public.loan_payments (user_id);
+create index if not exists loan_payments_loan_id_idx on public.loan_payments (loan_id);
+
+alter table public.loans enable row level security;
+alter table public.loan_payments enable row level security;
+
+drop policy if exists "owner loans" on public.loans;
+create policy "owner loans" on public.loans
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+drop policy if exists "owner loan payments" on public.loan_payments;
+create policy "owner loan payments" on public.loan_payments
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
 insert into public.schema_version (version) values ('0.1.0') on conflict do nothing;
+insert into public.schema_version (version) values ('0.2.0') on conflict do nothing;
