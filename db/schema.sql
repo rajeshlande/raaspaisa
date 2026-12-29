@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.9.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.10.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -438,3 +438,17 @@ create trigger categories_parent_check
   for each row execute function public.check_category_parent();
 
 insert into public.schema_version (version) values ('0.9.0') on conflict do nothing;
+
+-- Hardening (0.10.0), following the Supabase Postgres best practices.
+-- Security-definer seed functions are trigger-only; they must not be callable through the API.
+revoke execute on function public.seed_default_categories() from public, anon, authenticated;
+revoke execute on function public.seed_default_payment_methods() from public, anon, authenticated;
+
+-- Budget screens filter by user and month, so index that pair.
+create index if not exists budgets_user_id_month_idx on public.budgets (user_id, month);
+
+-- Anonymous visitors never read or write user data. Policies only allow authenticated users.
+revoke all on public.accounts, public.contacts, public.categories, public.transactions,
+  public.payment_methods, public.loans, public.loan_payments, public.budgets from anon;
+
+insert into public.schema_version (version) values ('0.10.0') on conflict do nothing;
