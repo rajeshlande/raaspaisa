@@ -29,12 +29,21 @@ export function Transactions() {
           {txs.data?.map((t) => (
             <li key={t.id} className="flex items-center justify-between gap-3 p-4 text-sm">
               <div className="min-w-0">
-                <p className="truncate font-medium">{t.note || catName(t.category_id)}</p>
-                <p className="text-gray-600">{t.occurred_on} · {accName(t.account_id)} · {catName(t.category_id)}</p>
+                {t.kind === 'transfer' ? (
+                  <>
+                    <p className="truncate font-medium">{t.note || 'Transfer'}</p>
+                    <p className="text-gray-600">{t.occurred_on} · {accName(t.account_id)} → {accName(t.to_account_id ?? '')}</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="truncate font-medium">{t.note || catName(t.category_id)}</p>
+                    <p className="text-gray-600">{t.occurred_on} · {accName(t.account_id)} · {catName(t.category_id)}</p>
+                  </>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <span className={t.kind === 'income' ? 'font-medium text-green-700' : 'font-medium'}>
-                  {t.kind === 'income' ? '+' : '−'}{formatINR(t.amount)}
+                  {t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatINR(t.amount)}
                 </span>
                 <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => del.mutate(t.id)} aria-label={`Delete ${t.note || 'transaction'}`}>
                   <Trash2 size={18} aria-hidden="true" />

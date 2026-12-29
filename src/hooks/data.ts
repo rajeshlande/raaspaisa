@@ -11,9 +11,10 @@ export interface Category { id: string; name: string; kind: TxKind }
 export interface Transaction {
   id: string;
   account_id: string;
+  to_account_id: string | null;
   category_id: string | null;
   payment_method_id: string | null;
-  kind: TxKind;
+  kind: TxKind | 'transfer';
   amount: number;
   occurred_on: string;
   note: string | null;
@@ -54,7 +55,7 @@ export function useTransactions() {
       unwrap<Transaction[]>(
         await supabase
           .from('transactions')
-          .select('id,account_id,category_id,payment_method_id,kind,amount,occurred_on,note')
+          .select('id,account_id,to_account_id,category_id,payment_method_id,kind,amount,occurred_on,note')
           .order('occurred_on', { ascending: false })
           .order('created_at', { ascending: false })
           .limit(200),
@@ -91,7 +92,7 @@ export function useTransactionsSince(fromDate: string) {
       unwrap<Transaction[]>(
         await supabase
           .from('transactions')
-          .select('id,account_id,category_id,payment_method_id,kind,amount,occurred_on,note')
+          .select('id,account_id,to_account_id,category_id,payment_method_id,kind,amount,occurred_on,note')
           .gte('occurred_on', fromDate)
           .order('occurred_on', { ascending: false })
           .limit(5000),
@@ -119,7 +120,7 @@ export function useLoanPayments() {
   });
 }
 
-export interface TxSummaryRow { account_id: string; kind: TxKind; amount: number; occurred_on: string }
+export interface TxSummaryRow { account_id: string; to_account_id: string | null; kind: TxKind | 'transfer'; amount: number; occurred_on: string }
 
 /** Every transaction's account, kind and amount, fetched in pages (PostgREST returns at most 1000 rows per request). */
 export function useAccountTotals() {
@@ -130,7 +131,7 @@ export function useAccountTotals() {
       const rows: TxSummaryRow[] = [];
       for (let from = 0; ; from += page) {
         const batch = unwrap<TxSummaryRow[]>(
-          await supabase.from('transactions').select('account_id,kind,amount,occurred_on').order('id').range(from, from + page - 1),
+          await supabase.from('transactions').select('account_id,to_account_id,kind,amount,occurred_on').order('id').range(from, from + page - 1),
         );
         rows.push(...batch.map((r) => ({ ...r, amount: Number(r.amount) })));
         if (batch.length < page) break;

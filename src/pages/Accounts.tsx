@@ -5,6 +5,7 @@ import {
   type Account, type AccountKind,
 } from '../hooks/data';
 import { formatINR } from '../lib/format';
+import { balanceDelta } from '../lib/finance';
 import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page } from '../components/ui';
 
 const KINDS: { value: AccountKind; label: string; icon: LucideIcon }[] = [
@@ -29,10 +30,13 @@ export function Accounts() {
   const balances = useMemo(() => {
     const map = new Map<string, { balance: number; count: number }>();
     for (const r of totals.data ?? []) {
-      const cur = map.get(r.account_id) ?? { balance: 0, count: 0 };
-      cur.balance += r.kind === 'income' ? r.amount : -r.amount;
-      cur.count += 1;
-      map.set(r.account_id, cur);
+      for (const id of [r.account_id, r.to_account_id]) {
+        if (!id) continue;
+        const cur = map.get(id) ?? { balance: 0, count: 0 };
+        cur.balance += balanceDelta(r, id);
+        cur.count += 1;
+        map.set(id, cur);
+      }
     }
     return map;
   }, [totals.data]);

@@ -3,6 +3,7 @@ import { CreditCard, Pencil, Plus, X } from 'lucide-react';
 import { useAccountTotals, useAccounts, useCreateMutation, useUpdateMutation, type Account } from '../hooks/data';
 import { daysBetween, dueDates } from '../lib/cards';
 import { formatINR } from '../lib/format';
+import { balanceDelta } from '../lib/finance';
 import { todayISO } from '../lib/dates';
 import { Button, Card, Empty, ErrorText, Field, Input, Page } from '../components/ui';
 
@@ -21,10 +22,15 @@ export function CreditCards() {
   const perCard = useMemo(() => {
     const map = new Map<string, { balance: number; payments: string[] }>();
     for (const r of totals.data ?? []) {
-      const cur = map.get(r.account_id) ?? { balance: 0, payments: [] };
-      cur.balance += r.kind === 'income' ? r.amount : -r.amount;
-      if (r.kind === 'income') cur.payments.push(r.occurred_on);
-      map.set(r.account_id, cur);
+      for (const id of [r.account_id, r.to_account_id]) {
+        if (!id) continue;
+        const cur = map.get(id) ?? { balance: 0, payments: [] };
+        const delta = balanceDelta(r, id);
+        cur.balance += delta;
+        // Money coming into a card (income or a transfer in) is a payment towards it.
+        if (delta > 0) cur.payments.push(r.occurred_on);
+        map.set(id, cur);
+      }
     }
     return map;
   }, [totals.data]);
@@ -102,7 +108,7 @@ export function CreditCards() {
         {rows.map((r) => <CardRow key={r.card.id} {...r} />)}
       </ul>
 
-      <p className="text-xs text-gray-600">Card payments are recorded as income into the card account until transfers are added, so they also count in income totals for now.</p>
+      <p className="text-xs text-gray-600">A card payment counts as a payment when money moves into the card, either as income into the card or as a transfer from another account.</p>
     </Page>
   );
 }

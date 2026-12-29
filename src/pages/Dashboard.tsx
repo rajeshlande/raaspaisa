@@ -12,7 +12,7 @@ export function Dashboard() {
   const income = thisMonth.filter((t) => t.kind === 'income').reduce((s, t) => s + t.amount, 0);
   const expense = thisMonth.filter((t) => t.kind === 'expense').reduce((s, t) => s + t.amount, 0);
   const openingTotal = (accounts.data ?? []).reduce((s, a) => s + Number(a.opening_balance), 0);
-  const balance = openingTotal + (txs.data ?? []).reduce((s, t) => s + (t.kind === 'income' ? t.amount : -t.amount), 0);
+  const balance = openingTotal + (txs.data ?? []).reduce((s, t) => s + (t.kind === 'transfer' ? 0 : t.kind === 'income' ? t.amount : -t.amount), 0);
 
   return (
     <Page title="Dashboard">
@@ -26,7 +26,7 @@ export function Dashboard() {
         {(txs.data ?? []).length === 0 ? <Empty>No transactions yet. Use the + button to add one.</Empty> : (
           <ul className="divide-y divide-gray-100">
             {(txs.data ?? []).slice(0, 5).map((t) => (
-              <li key={t.id} className="flex justify-between py-2 text-sm"><span>{t.note || t.occurred_on}</span><span className={t.kind === 'income' ? 'text-green-700' : 'text-gray-900'}>{t.kind === 'income' ? '+' : '−'}{formatINR(t.amount)}</span></li>
+              <li key={t.id} className="flex justify-between py-2 text-sm"><span>{t.note || t.occurred_on}</span><span className={t.kind === 'income' ? 'text-green-700' : 'text-gray-900'}>{t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatINR(t.amount)}</span></li>
             ))}
           </ul>
         )}

@@ -1,11 +1,19 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { X } from 'lucide-react';
 import { useAccounts, useCategories, useCreateMutation, usePaymentMethods, type TxKind } from '../hooks/data';
 import { PREF_KEYS, readPref } from '../hooks/prefs';
 import { todayISO } from '../lib/dates';
 import { formatINR } from '../lib/format';
-import { Button, Chip, ErrorText, Field, Input } from '../components/ui';
+import { Button, Chip, ErrorText, Field, Input, Segmented } from '../components/ui';
+
+type EntryKind = TxKind | 'transfer';
+
+const TYPE_OPTIONS: { value: EntryKind; label: string }[] = [
+  { value: 'expense', label: 'Expense' },
+  { value: 'income', label: 'Income' },
+  { value: 'transfer', label: 'Transfer' },
+];
 
 function shiftISO(iso: string, days: number): string {
   const [y, m, d] = iso.split('-').map(Number);
@@ -18,10 +26,11 @@ export function AddTransaction() {
   const accounts = useAccounts();
   const categories = useCategories();
   const paymentMethods = usePaymentMethods();
-  const create = useCreateMutation<Record<string, unknown>>('transactions', ['transactions']);
+  const create = useCreateMutation<Record<string, unknown>>('transactions', ['transactions', 'accounts']);
 
-  const [kind, setKind] = useState<TxKind>('expense');
+  const [kind, setKind] = useState<EntryKind>('expense');
   const [accountId, setAccountId] = useState<string>(() => readPref(PREF_KEYS.defaultAccount) ?? '');
+  const [toAccountId, setToAccountId] = useState<string>('');
   const [categoryId, setCategoryId] = useState<string>('');
   const [paymentMethodId, setPaymentMethodId] = useState<string>('');
   const [amount, setAmount] = useState<string>('');
@@ -30,15 +39,18 @@ export function AddTransaction() {
   const [formError, setFormError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
 
+  const isTransfer = kind === 'transfer';
   const kindCategories = categories.data?.filter((c) => c.kind === kind) ?? [];
   const noAccounts = accounts.data?.length === 0;
+  const needTwoAccounts = isTransfer && (accounts.data?.length ?? 0) < 2;
   const today = todayISO();
   const yesterday = shiftISO(today, -1);
   const value = Number(amount);
 
-  function chooseKind(next: TxKind) {
+  function chooseKind(next: EntryKind) {
     setKind(next);
     setCategoryId(''); // a category belongs to one kind
+    if (next !== 'transfer') setToAccountId('');
   }
 
   function resetForAnother() {
@@ -54,7 +66,15 @@ export function AddTransaction() {
       return;
     }
     if (!accountId) {
-      setFormError('Choose an account.');
+      setFormError(isTransfer ? 'Choose the account the money leaves.' : 'Choose an account.');
+      return;
+    }
+    if (isTransfer && !toAccountId) {
+      setFormError('Choose the account the money goes to.');
+      return;
+    }
+    if (isTransfer && toAccountId === accountId) {
+      setFormError('Choose two different accounts for a transfer.');
       return;
     }
     if (!date) {
@@ -63,20 +83,33 @@ export function AddTransaction() {
     }
     setFormError(null);
     setSaved(null);
+    const rounded = Math.round(value * 100) / 100;
     create.mutate(
-      {
-        kind,
-        account_id: accountId,
-        category_id: categoryId || null,
-        payment_method_id: paymentMethodId || null,
-        amount: Math.round(value * 100) / 100,
-        occurred_on: date,
-        note: note.trim() || null,
-      },
+      isTransfer
+        ? {
+            kind: 'transfer',
+            account_id: accountId,
+            to_account_id: toAccountId,
+            category_id: null,
+            payment_method_id: null,
+            amount: rounded,
+            occurred_on: date,
+            note: note.trim() || null,
+          }
+        : {
+            kind,
+            account_id: accountId,
+            to_account_id: null,
+            category_id: categoryId || null,
+            payment_method_id: paymentMethodId || null,
+            amount: rounded,
+            occurred_on: date,
+            note: note.trim() || null,
+          },
       {
         onSuccess: () => {
           if (another) {
-            setSaved(`Saved ${formatINR(Math.round(value * 100) / 100)}. Add another below.`);
+            setSaved(`Saved ${formatINR(rounded)}${isTransfer ? ' transfer' : ''}. Add another below.`);
             resetForAnother();
           } else {
             navigate('/transactions');
@@ -103,21 +136,8 @@ export function AddTransaction() {
             Add an account first, on the <Link className="underline" to="/accounts">Accounts</Link> page.
           </p>
         ) : (
-          <form onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); submit(false); }} className="grid gap-6" noValidate>
-            <div role="radiogroup" aria-label="Type" className="grid grid-cols-2 gap-2 rounded-xl bg-gray-100 p-1">
-              {(['expense', 'income'] as const).map((k) => (
-                <button
-                  type="button"
-                  key={k}
-                  role="radio"
-                  aria-checked={kind === k}
-                  onClick={() => chooseKind(k)}
-                  className={`min-h-11 rounded-lg text-sm font-medium ${kind === k ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600'}`}
-                >
-                  {k === 'expense' ? 'Expense' : 'Income'}
-                </button>
-              ))}
-            </div>
+          <form onSubmit={(e) => { e.preventDefault(); submit(false); }} className="grid gap-6" noValidate>
+            <Segmented<EntryKind> label="Type" options={TYPE_OPTIONS} value={kind} onChange={chooseKind} />
 
             <div className="space-y-1">
               <label htmlFor="amount" className="text-sm font-medium text-gray-800">Amount</label>
@@ -140,7 +160,7 @@ export function AddTransaction() {
             </div>
 
             <div className="space-y-2">
-              <p className="text-sm font-medium text-gray-800" id="account-label">Account</p>
+              <p className="text-sm font-medium text-gray-800" id="account-label">{isTransfer ? 'From account' : 'Account'}</p>
               <div role="group" aria-labelledby="account-label" className="flex flex-wrap gap-2">
                 {accounts.data?.map((a) => (
                   <Chip key={a.id} selected={accountId === a.id} onClick={() => setAccountId(a.id)}>{a.name}</Chip>
@@ -148,26 +168,43 @@ export function AddTransaction() {
               </div>
             </div>
 
-            <div className="space-y-2">
-              <p className="text-sm font-medium text-gray-800" id="category-label">Category</p>
-              <div role="group" aria-labelledby="category-label" className="flex flex-wrap gap-2">
-                <Chip selected={categoryId === ''} onClick={() => setCategoryId('')}>Uncategorised</Chip>
-                {kindCategories.map((c) => (
-                  <Chip key={c.id} selected={categoryId === c.id} onClick={() => setCategoryId(c.id)}>{c.name}</Chip>
-                ))}
-              </div>
-            </div>
-
-            {paymentMethods.data && paymentMethods.data.length > 0 && (
+            {isTransfer ? (
               <div className="space-y-2">
-                <p className="text-sm font-medium text-gray-800" id="method-label">Payment method</p>
-                <div role="group" aria-labelledby="method-label" className="flex flex-wrap gap-2">
-                  <Chip selected={paymentMethodId === ''} onClick={() => setPaymentMethodId('')}>Not set</Chip>
-                  {paymentMethods.data.map((m) => (
-                    <Chip key={m.id} selected={paymentMethodId === m.id} onClick={() => setPaymentMethodId(m.id)}>{m.name}</Chip>
-                  ))}
-                </div>
+                <p className="text-sm font-medium text-gray-800" id="to-label">To account</p>
+                {needTwoAccounts ? (
+                  <p className="text-sm text-gray-700">A transfer needs two accounts. Add another on the <Link className="underline" to="/accounts">Accounts</Link> page.</p>
+                ) : (
+                  <div role="group" aria-labelledby="to-label" className="flex flex-wrap gap-2">
+                    {accounts.data?.filter((a) => a.id !== accountId).map((a) => (
+                      <Chip key={a.id} selected={toAccountId === a.id} onClick={() => setToAccountId(a.id)}>{a.name}</Chip>
+                    ))}
+                  </div>
+                )}
               </div>
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-gray-800" id="category-label">Category</p>
+                  <div role="group" aria-labelledby="category-label" className="flex flex-wrap gap-2">
+                    <Chip selected={categoryId === ''} onClick={() => setCategoryId('')}>Uncategorised</Chip>
+                    {kindCategories.map((c) => (
+                      <Chip key={c.id} selected={categoryId === c.id} onClick={() => setCategoryId(c.id)}>{c.name}</Chip>
+                    ))}
+                  </div>
+                </div>
+
+                {paymentMethods.data && paymentMethods.data.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium text-gray-800" id="method-label">Payment method</p>
+                    <div role="group" aria-labelledby="method-label" className="flex flex-wrap gap-2">
+                      <Chip selected={paymentMethodId === ''} onClick={() => setPaymentMethodId('')}>Not set</Chip>
+                      {paymentMethods.data.map((m) => (
+                        <Chip key={m.id} selected={paymentMethodId === m.id} onClick={() => setPaymentMethodId(m.id)}>{m.name}</Chip>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
             )}
 
             <div className="space-y-2">
@@ -180,15 +217,15 @@ export function AddTransaction() {
             </div>
 
             <Field label="Note">
-              <Input name="note" maxLength={200} placeholder="Optional, for example: milk and bread" value={note} onChange={(e) => setNote(e.target.value)} />
+              <Input name="note" maxLength={200} placeholder={isTransfer ? 'Optional, for example: card bill' : 'Optional, for example: milk and bread'} value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>
 
             <ErrorText error={formError ? new Error(formError) : create.error} />
             {saved && !formError && <p role="status" className="text-sm text-green-700">{saved}</p>}
 
             <div className="grid gap-2 sm:grid-cols-2">
-              <Button type="submit" disabled={create.isPending}>{create.isPending ? 'Saving…' : 'Save'}</Button>
-              <Button type="button" variant="ghost" disabled={create.isPending} onClick={() => submit(true)}>Save and add another</Button>
+              <Button type="submit" disabled={create.isPending || needTwoAccounts}>{create.isPending ? 'Saving…' : 'Save'}</Button>
+              <Button type="button" variant="ghost" disabled={create.isPending || needTwoAccounts} onClick={() => submit(true)}>Save and add another</Button>
             </div>
           </form>
         )}

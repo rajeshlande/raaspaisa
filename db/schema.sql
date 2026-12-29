@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.7.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.8.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -352,3 +352,45 @@ create trigger budgets_category_check
   for each row execute function public.check_budget_category();
 
 insert into public.schema_version (version) values ('0.7.0') on conflict do nothing;
+
+-- Transfers (0.8.0): money moved between two accounts of the same user.
+-- A transfer row has account_id (from) and to_account_id (to). It is not income or expense.
+alter table public.transactions add column if not exists to_account_id uuid
+  references public.accounts (id) on delete cascade;
+
+alter table public.transactions drop constraint if exists transactions_kind_check;
+alter table public.transactions add constraint transactions_kind_check
+  check (kind in ('income', 'expense', 'transfer'));
+
+alter table public.transactions drop constraint if exists transactions_transfer_check;
+alter table public.transactions add constraint transactions_transfer_check
+  check (
+    (kind = 'transfer' and to_account_id is not null and to_account_id <> account_id)
+    or (kind <> 'transfer' and to_account_id is null)
+  );
+
+create index if not exists transactions_to_account_id_idx on public.transactions (to_account_id);
+
+-- Both accounts of a transfer must belong to the same user as the transaction.
+create or replace function public.check_transfer_accounts()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.kind = 'transfer' and not exists (
+    select 1 from public.accounts a
+    where a.id = new.to_account_id and a.user_id = new.user_id
+  ) then
+    raise exception 'transfer destination must be an account you own';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists transactions_transfer_accounts on public.transactions;
+create trigger transactions_transfer_accounts
+  before insert or update on public.transactions
+  for each row execute function public.check_transfer_accounts();
+
+insert into public.schema_version (version) values ('0.8.0') on conflict do nothing;

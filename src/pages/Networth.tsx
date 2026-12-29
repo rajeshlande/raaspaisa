@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { useAccountTotals, useAccounts, useContacts, useLoanPayments, useLoans, type Account } from '../hooks/data';
 import { loanState } from '../lib/lending';
+import { balanceDelta } from '../lib/finance';
 import { formatINR } from '../lib/format';
 import { Card, Empty, Page } from '../components/ui';
 
@@ -17,7 +18,10 @@ export function Networth() {
   const balanceByAccount = useMemo(() => {
     const map = new Map<string, number>();
     for (const r of totals.data ?? []) {
-      map.set(r.account_id, (map.get(r.account_id) ?? 0) + (r.kind === 'income' ? r.amount : -r.amount));
+      for (const id of [r.account_id, r.to_account_id]) {
+        if (!id) continue;
+        map.set(id, (map.get(id) ?? 0) + balanceDelta(r, id));
+      }
     }
     return map;
   }, [totals.data]);
