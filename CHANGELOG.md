@@ -28,6 +28,8 @@ All notable changes to Raas Paisa are documented here. Versions follow CalVer
 - Mobile "More" tab listing Accounts, Networth, Credit cards, Lending, and Contacts.
 
 ### Changed
+- Redesign: card corner radius 10 px and desktop sidebar 218 px, per the Figma reference. Deviations from DESIGN.md are listed in `docs/design-deviations.md`.
+- Headings (h1 to h3) use Nunito from the Figma reference; body text stays Inter. Recorded in `docs/design-deviations.md`.
 - Database schema is now a single versioned, idempotent file: `db/schema.sql`
   (schema version 1.0.0). It replaces `supabase/migrations/0001_init.sql`.
 - Removed the Drizzle migration scripts (`db:generate`, `db:push`). Drizzle is

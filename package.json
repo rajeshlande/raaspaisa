@@ -3,7 +3,7 @@
   "version": "2026.12.29",
   "private": true,
   "type": "module",
-  "description": "Raas Paisa \u2014 Indian personal finance PWA (income/expense, networth, credit cards, friends & family lending).",
+  "description": "Raas Paisa — Indian personal finance PWA (income/expense, networth, credit cards, friends & family lending).",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -11,6 +11,7 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource-variable/nunito": "^6.0.1",
     "@supabase/supabase-js": "^2.47.10",
     "@tanstack/react-query": "^5.62.7",
     "class-variance-authority": "^0.7.1",
