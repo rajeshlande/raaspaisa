@@ -100,7 +100,7 @@ export function useTransactionsSince(fromDate: string) {
 
 export type LoanDirection = 'lent' | 'borrowed';
 export interface Loan { id: string; contact_id: string; direction: LoanDirection; principal: number; given_on: string; due_on: string | null; note: string | null }
-export interface LoanPayment { id: string; loan_id: string; amount: number; paid_on: string }
+export interface LoanPayment { id: string; loan_id: string; amount: number; paid_on: string; kind: 'repayment' | 'settlement' }
 
 export function useLoans() {
   return useQuery({
@@ -114,6 +114,6 @@ export function useLoanPayments() {
   return useQuery({
     queryKey: ['loan_payments'],
     queryFn: async () =>
-      unwrap<LoanPayment[]>(await supabase.from('loan_payments').select('id,loan_id,amount,paid_on').order('paid_on', { ascending: false })),
+      unwrap<LoanPayment[]>(await supabase.from('loan_payments').select('id,loan_id,amount,paid_on,kind').order('paid_on', { ascending: false })),
   });
 }

@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.3.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.4.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -185,3 +185,45 @@ insert into public.schema_version (version) values ('0.2.0') on conflict do noth
 alter table public.loans add column if not exists due_on date;
 
 insert into public.schema_version (version) values ('0.3.0') on conflict do nothing;
+
+-- Settlements (0.4.0): a loan can be closed for less than the amount owed.
+-- A settlement row records the amount actually received; the rest is written off.
+alter table public.loan_payments add column if not exists kind text not null default 'repayment';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'loan_payments_kind_check') then
+    alter table public.loan_payments add constraint loan_payments_kind_check check (kind in ('repayment', 'settlement'));
+  end if;
+end;
+$$;
+
+create unique index if not exists loan_payments_one_settlement
+  on public.loan_payments (loan_id) where kind = 'settlement';
+
+create or replace function public.check_loan_payment()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  principal_amount numeric;
+  already_paid numeric;
+begin
+  select l.principal into principal_amount from public.loans l where l.id = new.loan_id;
+  if exists (select 1 from public.loan_payments p where p.loan_id = new.loan_id and p.kind = 'settlement') then
+    raise exception 'loan is already settled';
+  end if;
+  select coalesce(sum(p.amount), 0) into already_paid from public.loan_payments p where p.loan_id = new.loan_id;
+  if already_paid + new.amount > principal_amount then
+    raise exception 'payment exceeds the amount still owed';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists loan_payments_check on public.loan_payments;
+create trigger loan_payments_check
+  before insert on public.loan_payments
+  for each row execute function public.check_loan_payment();
+
+insert into public.schema_version (version) values ('0.4.0') on conflict do nothing;

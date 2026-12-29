@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useContacts, useLoanPayments, useLoans, type Loan } from '../hooks/data';
 import { formatINR } from '../lib/format';
+import { loanState } from '../lib/lending';
 import { Card, Empty, Page } from '../components/ui';
 
 export function Lending() {
@@ -11,12 +12,9 @@ export function Lending() {
   const [showSettled, setShowSettled] = useState(false);
 
   const { rows, lentOut, borrowed } = useMemo(() => {
-    const paid = new Map<string, number>();
-    for (const p of payments.data ?? []) paid.set(p.loan_id, (paid.get(p.loan_id) ?? 0) + Number(p.amount));
     const rows = (loans.data ?? []).map((l) => {
-      const principal = Number(l.principal);
-      const left = Math.max(0, principal - (paid.get(l.id) ?? 0));
-      return { loan: l, principal, left, repaid: principal - left };
+      const st = loanState(l, payments.data ?? []);
+      return { loan: l, principal: st.principal, left: st.left, repaid: st.repaid, settlement: st.settlement, writtenOff: st.writtenOff, settled: st.settled };
     });
     const lentOut = rows.filter((r) => r.loan.direction === 'lent').reduce((s, r) => s + r.left, 0);
     const borrowed = rows.filter((r) => r.loan.direction === 'borrowed').reduce((s, r) => s + r.left, 0);
@@ -24,10 +22,10 @@ export function Lending() {
   }, [loans.data, payments.data]);
 
   const name = (id: string) => contacts.data?.find((c) => c.id === id)?.name ?? 'Unknown contact';
-  const outstanding = rows.filter((r) => r.left > 0);
+  const outstanding = rows.filter((r) => !r.settled && r.left > 0);
   const today = new Date().toISOString().slice(0, 10);
   const overdue = outstanding.filter((r) => r.loan.due_on && r.loan.due_on < today);
-  const settled = rows.filter((r) => r.left === 0);
+  const settled = rows.filter((r) => r.settled || r.left === 0);
   const isLoading = loans.isLoading || payments.isLoading;
 
   return (
@@ -65,7 +63,9 @@ export function Lending() {
   );
 }
 
-function LoanGroup({ title, items, name, empty }: { title: string; items: { loan: Loan; principal: number; left: number; repaid: number }[]; name: (id: string) => string; empty: string }) {
+type Row = { loan: Loan; principal: number; left: number; repaid: number; settlement: number | null; writtenOff: number; settled: boolean };
+
+function LoanGroup({ title, items, name, empty }: { title: string; items: Row[]; name: (id: string) => string; empty: string }) {
   return (
     <Card className="space-y-3">
       <h2 className="font-medium">{title}</h2>
@@ -74,17 +74,21 @@ function LoanGroup({ title, items, name, empty }: { title: string; items: { loan
   );
 }
 
-function LoanList({ items, name }: { items: { loan: Loan; principal: number; left: number; repaid: number }[]; name: (id: string) => string }) {
+function LoanList({ items, name }: { items: Row[]; name: (id: string) => string }) {
   return (
     <ul className="divide-y divide-gray-100">
-      {items.map(({ loan, principal, left, repaid }) => (
+      {items.map(({ loan, principal, left, repaid, settlement, writtenOff, settled }) => (
         <li key={loan.id} className="flex items-start justify-between gap-3 py-3 text-sm">
           <div className="min-w-0">
             <p className="truncate font-medium">{name(loan.contact_id)}</p>
             <p className="text-gray-600">Given {loan.given_on}{loan.due_on ? ` · Due ${loan.due_on}` : ''}{loan.note ? ` · ${loan.note}` : ''}</p>
-            <p className="text-gray-600">Repaid {formatINR(repaid)} of {formatINR(principal)}</p>
+            {settled ? (
+              <p className="text-gray-600">Settled for {formatINR(settlement ?? 0)}{writtenOff > 0 ? `, ${formatINR(writtenOff)} written off` : ''}</p>
+            ) : (
+              <p className="text-gray-600">Repaid {formatINR(repaid)} of {formatINR(principal)}</p>
+            )}
           </div>
-          <p className="shrink-0 font-semibold">{left > 0 ? formatINR(left) : 'Settled'}</p>
+          <p className="shrink-0 font-semibold">{settled ? 'Settled' : formatINR(left)}</p>
         </li>
       ))}
     </ul>
