@@ -6,6 +6,7 @@ All notable changes to Raas Paisa are documented here. Versions follow CalVer
 ## [Unreleased]
 
 ### Changed
+- Transactions list is paged: 50 rows at a time with Load more, and the filters run on the server. The In and Out totals now cover the whole selected month, so they no longer narrow with the type or account filter. Transfers stay out of the totals.
 - Redesign signature: all numerals are tabular, so rupee amounts align in columns on every screen (`src/index.css`).
 - Theme reverted to Calm Default (DESIGN.md) for light colors. Body text is Inter and headings are Nunito, self-hosted. The Dusk palette and Wix Madefor fonts are removed. The dark palette is provisional and pending approval. See `docs/design-deviations.md`.
 - Constitution Principle III restored to Calm Default, with Nunito headings as a product decision.

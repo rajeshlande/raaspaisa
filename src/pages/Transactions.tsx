@@ -1,8 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Badge, Button, Card, EmptyState, Field, Input, LoadingBlock, Modal, Select, Textarea } from "@/components/ui";
-import { useAccounts, useCategories, useHiddenItems, usePaymentMethods, useTableWrite, useTransactions } from "@/hooks/data";
+import { useAccounts, useCategories, useHiddenItems, useMonthTotals, usePaymentMethods, useTableWrite, useTransactionPage } from "@/hooks/data";
 import { monthKey, fmtDate, inrPrecise, parseAmount, todayISO } from "@/lib/format";
-import { monthTotals } from "@/lib/finance";
 import { inr } from "@/lib/format";
 import type { Account, Category, Transaction, TxType } from "@/lib/types";
 import { errorMessage } from "@/lib/utils";
@@ -10,7 +9,6 @@ import { errorMessage } from "@/lib/utils";
 const TYPE_LABEL: Record<TxType, string> = { income: "Income", expense: "Expense", transfer: "Transfer" };
 
 export function Transactions() {
-  const txs = useTransactions();
   const accounts = useAccounts();
   const categories = useCategories();
   const [typeFilter, setTypeFilter] = useState<"all" | TxType>("all");
@@ -23,14 +21,13 @@ export function Transactions() {
   const catName = useMemo(() => new Map((categories.data ?? []).map((c) => [c.id, c.name])), [categories.data]);
   const pmName = useMemo(() => new Map((paymentMethods.data ?? []).map((p) => [p.id, p.name])), [paymentMethods.data]);
 
-  const rows = (txs.data ?? []).filter(
-    (t) =>
-      t.occurred_on.startsWith(month) &&
-      (typeFilter === "all" || t.type === typeFilter) &&
-      (accountFilter === "all" || t.account_id === accountFilter || t.to_account_id === accountFilter),
-  );
-  const totals = monthTotals(rows, month);
-  const loading = txs.isLoading || accounts.isLoading;
+  // The list is paged and filtered on the server; totals cover the whole month.
+  const page = useTransactionPage({ month, type: typeFilter, accountId: accountFilter });
+  const totalsQuery = useMonthTotals(month);
+  const rows = useMemo(() => (page.data?.pages ?? []).flatMap((p) => p.rows), [page.data]);
+  const matching = page.data?.pages[0]?.count ?? 0;
+  const totals = totalsQuery.data ?? { income: 0, expense: 0, net: 0 };
+  const loading = page.isLoading || accounts.isLoading;
   const hasAccounts = (accounts.data ?? []).length > 0;
 
   return (
@@ -74,7 +71,7 @@ export function Transactions() {
       </Card>
 
       {loading && <LoadingBlock label="Loading transactions" />}
-      {txs.error && <p role="alert" className="text-[14px]">{errorMessage(txs.error)}</p>}
+      {page.error && <p role="alert" className="text-[14px]">{errorMessage(page.error)}</p>}
       {!loading && rows.length === 0 && hasAccounts && (
         <EmptyState title="Nothing matches these filters" body="Try another month or clear the type and account filters." />
       )}
@@ -109,6 +106,17 @@ export function Transactions() {
             </li>
           ))}
         </ul>
+      )}
+
+      {rows.length > 0 && (
+        <div className="flex flex-col items-start gap-sm">
+          <p className="text-[12px] text-secondary">Showing {rows.length} of {matching}</p>
+          {page.hasNextPage && (
+            <Button variant="secondary" onClick={() => void page.fetchNextPage()} disabled={page.isFetchingNextPage}>
+              {page.isFetchingNextPage ? "Loading more" : "Load more"}
+            </Button>
+          )}
+        </div>
       )}
 
       <Modal

@@ -3,7 +3,7 @@
  * supabase-js; RLS scopes every row to the signed-in user.
  * (Consolidated into one module instead of one file per module — see plan.md.)
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import type {
   Account,
@@ -17,6 +17,7 @@ import type {
   NetworthSnapshot,
   PaymentMethod,
   Transaction,
+  TxType,
 } from "@/lib/types";
 
 // PostgREST returns `numeric` as strings; normalise to numbers at the edge.
@@ -80,6 +81,92 @@ export function useTransactions() {
       (await must(
         supabase.from("transactions").select("*").order("occurred_on", { ascending: false }).order("created_at", { ascending: false }),
       )).map((r: Row): Transaction => ({ ...r, amount: num(r.amount) })),
+  });
+}
+
+/* ----------------------- Transactions: paged list ---------------------- */
+
+export const PAGE_SIZE = 50;
+
+export interface TxFilters {
+  month: string; // YYYY-MM, or "" for every month
+  type: "all" | TxType;
+  accountId: string; // "all" or an account id (matches from and to)
+}
+
+/** [start, next) bounds of a YYYY-MM month, as ISO dates. */
+function monthBounds(month: string) {
+  const [y, m] = month.split("-").map(Number);
+  const start = `${month}-01`;
+  const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+  return { start, next };
+}
+
+interface TxPage {
+  rows: Transaction[];
+  count: number;
+  offset: number;
+}
+
+/** One page of transactions, newest first, filtered on the server. */
+export function useTransactionPage(f: TxFilters) {
+  return useInfiniteQuery({
+    queryKey: [...qk.transactions, "page", f] as const,
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }): Promise<TxPage> => {
+      let q = supabase
+        .from("transactions")
+        .select("*", { count: "exact" })
+        .order("occurred_on", { ascending: false })
+        .order("created_at", { ascending: false })
+        .range(pageParam, pageParam + PAGE_SIZE - 1);
+      if (f.month) {
+        const b = monthBounds(f.month);
+        q = q.gte("occurred_on", b.start).lt("occurred_on", b.next);
+      }
+      if (f.type !== "all") q = q.eq("type", f.type);
+      if (f.accountId !== "all") q = q.or(`account_id.eq.${f.accountId},to_account_id.eq.${f.accountId}`);
+      const { data, error, count } = (await q) as { data: Row; error: { message: string } | null; count: number | null };
+      if (error) throw new Error(error.message);
+      const rows = (data ?? []).map((r: Row): Transaction => ({ ...r, amount: num(r.amount) }));
+      return { rows, count: count ?? 0, offset: pageParam };
+    },
+    getNextPageParam: (last) =>
+      last.offset + last.rows.length < last.count ? last.offset + PAGE_SIZE : undefined,
+  });
+}
+
+/**
+ * Income and expense totals for a whole month, ignoring the list filters and
+ * transfers. Reads in chunks of 1,000 (PostgREST's default row cap) until done.
+ */
+export function useMonthTotals(month: string) {
+  return useQuery({
+    queryKey: [...qk.transactions, "totals", month],
+    enabled: month !== "",
+    queryFn: async () => {
+      const b = monthBounds(month);
+      const sum = async (type: "income" | "expense") => {
+        let total = 0;
+        for (let from = 0; ; from += 1000) {
+          const { data, error } = await supabase
+            .from("transactions")
+            .select("id, amount")
+            .eq("type", type)
+            .gte("occurred_on", b.start)
+            .lt("occurred_on", b.next)
+            .order("id")
+            .range(from, from + 999);
+          if (error) throw new Error(error.message);
+          const rows: Row[] = data ?? [];
+          for (const r of rows) total += num(r.amount);
+          if (rows.length < 1000) break;
+        }
+        return total;
+      };
+      const [income, expense] = await Promise.all([sum("income"), sum("expense")]);
+      return { income, expense, net: income - expense };
+    },
   });
 }
 
