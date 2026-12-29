@@ -4,7 +4,7 @@ import { Plus } from 'lucide-react';
 import { useAccounts, useCategories, useTransactionsSince } from '../hooks/data';
 import { formatINR } from '../lib/format';
 import { todayISO } from '../lib/dates';
-import { Card, Empty, ErrorText, Field, Input, Segmented, ListSkeleton, Skeleton } from '../components/ui';
+import { Empty, ErrorText, Field, Input, Segmented, ListSkeleton, Skeleton } from '../components/ui';
 
 type PeriodMode = 'month' | 'range';
 
@@ -105,114 +105,125 @@ export function Dashboard() {
     <section className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-8">
       <header className="flex items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-gray-600">{now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-          <h1 className="text-2xl font-semibold text-gray-900">{greeting(now.getHours())}</h1>
+          <p className="text-sm text-base-content/70">{now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <h1 className="text-2xl font-medium">{greeting(now.getHours())}</h1>
         </div>
-        <Link to="/transactions/new" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-gray-900 px-4 text-sm font-medium text-white hover:bg-gray-800 md:hidden">
+        <Link to="/transactions/new" className="btn btn-primary btn-md shrink-0 md:hidden">
           <Plus size={18} aria-hidden="true" />Add
         </Link>
       </header>
 
-      <Card className="space-y-4">
-        <Segmented<PeriodMode>
-          label="Period"
-          value={mode}
-          onChange={setMode}
-          options={[{ value: 'month', label: 'Month' }, { value: 'range', label: 'Date range' }]}
-        />
-        {mode === 'month' ? (
-          <Field label="Month">
-            <Input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
-          </Field>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="From">
-              <Input type="date" value={rangeFrom} max={rangeTo} onChange={(e) => e.target.value && setRangeFrom(e.target.value)} />
+      <div className="card bg-base-100 border border-base-300 shadow-none">
+        <div className="card-body gap-4 p-5">
+          <Segmented<PeriodMode>
+            label="Period"
+            value={mode}
+            onChange={setMode}
+            options={[{ value: 'month', label: 'Month' }, { value: 'range', label: 'Date range' }]}
+          />
+          {mode === 'month' ? (
+            <Field label="Month">
+              <Input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
             </Field>
-            <Field label="To">
-              <Input type="date" value={rangeTo} min={rangeFrom} onChange={(e) => e.target.value && setRangeTo(e.target.value)} />
-            </Field>
-          </div>
-        )}
-        <ErrorText error={rangeError ? new Error(rangeError) : null} />
-        <p className="text-sm text-gray-600">Showing <span className="font-medium text-gray-900">{periodLabel}</span></p>
-      </Card>
-
-      <Card className="p-5">
-        <p className="text-sm text-gray-600">Total balance</p>
-        <p className="mt-1 text-3xl font-semibold tabular-nums text-gray-900">{loaded ? formatINR(balance) : <Skeleton className="h-9 w-40" />}</p>
-        <p className="mt-2 text-xs text-gray-600">All accounts, all dates. Transfers do not change this total.</p>
-      </Card>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Card className="p-4">
-          <p className="text-sm text-gray-600">Income</p>
-          <p className="mt-1 text-xl font-semibold tabular-nums text-gray-900">{loaded ? formatINR(income) : <Skeleton className="h-7 w-24" />}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-sm text-gray-600">Spent</p>
-          <p className="mt-1 text-xl font-semibold tabular-nums text-gray-900">{loaded ? formatINR(expense) : <Skeleton className="h-7 w-24" />}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-sm text-gray-600">Net</p>
-          <p className={`mt-1 text-xl font-semibold tabular-nums ${net >= 0 ? 'text-green-700' : 'text-red-700'}`}>{loaded ? <>{net >= 0 ? '+' : '−'}{formatINR(Math.abs(net))}</> : <Skeleton className="h-7 w-24" />}</p>
-        </Card>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="From">
+                <Input type="date" value={rangeFrom} max={rangeTo} onChange={(e) => e.target.value && setRangeFrom(e.target.value)} />
+              </Field>
+              <Field label="To">
+                <Input type="date" value={rangeTo} min={rangeFrom} onChange={(e) => e.target.value && setRangeTo(e.target.value)} />
+              </Field>
+            </div>
+          )}
+          <ErrorText error={rangeError ? new Error(rangeError) : null} />
+          <p className="text-sm text-base-content/70">Showing <span className="font-medium text-base-content">{periodLabel}</span></p>
+        </div>
       </div>
 
-      <Card>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-medium">Where the money went</h2>
-          <Link className="text-sm text-gray-700 underline" to="/reports">Reports</Link>
+      <div className="stats stats-vertical w-full border border-base-300 bg-base-100 shadow-none sm:stats-horizontal">
+        <div className="stat">
+          <p className="stat-title">Total balance</p>
+          <p className="stat-value text-3xl tabular-nums">{loaded ? formatINR(balance) : <Skeleton className="h-9 w-40" />}</p>
+          <p className="stat-desc whitespace-normal">All accounts, all dates. Transfers do not change this total.</p>
         </div>
-        {!loaded ? (
-          <ListSkeleton rows={3} label="Loading spending" />
-        ) : topSpend.length === 0 ? (
-          <p className="text-sm text-gray-600">No spending in this period.</p>
-        ) : (
-          <ul className="grid gap-3">
-            {topSpend.map((row) => (
-              <li key={row.name}>
-                <div className="mb-1 flex justify-between text-sm">
-                  <span className="truncate pr-3 text-gray-800">{row.name}</span>
-                  <span className="shrink-0 tabular-nums text-gray-900">{formatINR(row.total)}</span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-gray-100" role="presentation">
-                  <div className="h-full rounded-full bg-blue-600" style={{ width: `${Math.max(4, (row.total / topMax) * 100)}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+        <div className="stat">
+          <p className="stat-title">Income</p>
+          <p className="stat-value text-xl tabular-nums">{loaded ? formatINR(income) : <Skeleton className="h-7 w-24" />}</p>
+        </div>
+        <div className="stat">
+          <p className="stat-title">Spent</p>
+          <p className="stat-value text-xl tabular-nums">{loaded ? formatINR(expense) : <Skeleton className="h-7 w-24" />}</p>
+        </div>
+        <div className="stat">
+          <p className="stat-title">Net</p>
+          <p className={`stat-value text-xl tabular-nums ${net >= 0 ? 'text-success' : 'text-error'}`}>{loaded ? <>{net >= 0 ? '+' : '−'}{formatINR(Math.abs(net))}</> : <Skeleton className="h-7 w-24" />}</p>
+        </div>
+      </div>
 
-      <Card>
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="font-medium">Recent transactions</h2>
-          <Link className="text-sm text-gray-700 underline" to="/transactions">View all</Link>
-        </div>
-        {!loaded ? (
-          <ListSkeleton rows={4} label="Loading transactions" />
-        ) : !hasData ? (
-          <Empty>No transactions in this period. Try another month or range, or add one with +.</Empty>
-        ) : (
-          <ul className="divide-y divide-gray-100">
-            {recent.map((t) => {
-              const cat = t.category_id ? catById.get(t.category_id) : undefined;
-              const label = t.kind === 'transfer' ? 'Transfer' : cat?.name ?? (t.kind === 'income' ? 'Income' : 'Expense');
-              const sign = t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−';
-              return (
-                <li key={t.id} className="flex items-center justify-between gap-3 py-3 text-sm">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-gray-900">{t.note || label}</p>
-                    <p className="truncate text-xs text-gray-600">{label} · {shortDate(t.occurred_on)}</p>
+      <div className="card bg-base-100 border border-base-300 shadow-none">
+        <div className="card-body p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="card-title text-base font-medium">Where the money went</h2>
+            <Link className="link link-hover text-sm" to="/reports">Reports</Link>
+          </div>
+          {!loaded ? (
+            <ListSkeleton rows={3} label="Loading spending" />
+          ) : topSpend.length === 0 ? (
+            <p className="text-sm text-base-content/70">No spending in this period.</p>
+          ) : (
+            <ul className="grid gap-4">
+              {topSpend.map((row) => (
+                <li key={row.name}>
+                  <div className="mb-1 flex justify-between text-sm">
+                    <span className="truncate pr-3">{row.name}</span>
+                    <span className="shrink-0 tabular-nums">{formatINR(row.total)}</span>
                   </div>
-                  <span className={`shrink-0 tabular-nums ${t.kind === 'income' ? 'text-green-700' : 'text-gray-900'}`}>{sign}{formatINR(t.amount)}</span>
+                  <div
+                    className="progress h-2"
+                    role="presentation"
+                  >
+                    <div
+                      className="progress-bar progress-primary"
+                      style={{ width: `${Math.max(4, (row.total / topMax) * 100)}%` }}
+                    />
+                  </div>
                 </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+
+      <div className="card bg-base-100 border border-base-300 shadow-none">
+        <div className="card-body p-5">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="card-title text-base font-medium">Recent transactions</h2>
+            <Link className="link link-hover text-sm" to="/transactions">View all</Link>
+          </div>
+          {!loaded ? (
+            <ListSkeleton rows={4} label="Loading transactions" />
+          ) : !hasData ? (
+            <Empty>No transactions in this period. Try another month or range, or add one with +.</Empty>
+          ) : (
+            <ul className="divide-y divide-base-300">
+              {recent.map((t) => {
+                const cat = t.category_id ? catById.get(t.category_id) : undefined;
+                const label = t.kind === 'transfer' ? 'Transfer' : cat?.name ?? (t.kind === 'income' ? 'Income' : 'Expense');
+                const sign = t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−';
+                return (
+                  <li key={t.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{t.note || label}</p>
+                      <p className="truncate text-xs text-base-content/70">{label} · {shortDate(t.occurred_on)}</p>
+                    </div>
+                    <span className={`shrink-0 tabular-nums ${t.kind === 'income' ? 'text-success' : ''}`}>{sign}{formatINR(t.amount)}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
     </section>
   );
 }

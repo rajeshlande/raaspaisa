@@ -32,9 +32,9 @@ export function Lending() {
   return (
     <Page title="Lending / Borrowing">
       <div className="grid gap-4 sm:grid-cols-3">
-        <Card><p className="text-sm text-gray-600">Owed to you</p><p className="text-2xl font-semibold">{formatINR(lentOut)}</p></Card>
-        <Card><p className="text-sm text-gray-600">You owe</p><p className="text-2xl font-semibold">{formatINR(borrowed)}</p></Card>
-        <Card><p className="text-sm text-gray-600">Net position</p><p className="text-2xl font-semibold">{formatINR(lentOut - borrowed)}</p></Card>
+        <Card><p className="text-sm text-gray-600">Owed to you</p><p className="text-2xl font-medium">{formatINR(lentOut)}</p></Card>
+        <Card><p className="text-sm text-gray-600">You owe</p><p className="text-2xl font-medium">{formatINR(borrowed)}</p></Card>
+        <Card><p className="text-sm text-gray-600">Net position</p><p className="text-2xl font-medium">{formatINR(lentOut - borrowed)}</p></Card>
       </div>
 
       {isLoading && <ListSkeleton rows={4} label="Loading loans" />}
@@ -89,7 +89,7 @@ function LoanList({ items, name }: { items: Row[]; name: (id: string) => string 
               <p className="text-gray-600">Repaid {formatINR(repaid)} of {formatINR(principal)}</p>
             )}
           </div>
-          <p className="shrink-0 font-semibold">{settled ? 'Settled' : formatINR(left)}</p>
+          <p className="shrink-0 font-medium">{settled ? 'Settled' : formatINR(left)}</p>
         </li>
       ))}
     </ul>

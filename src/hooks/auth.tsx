@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { clearUsageForUser } from '../lib/usage';
 
 interface AuthState {
   session: Session | null;
@@ -29,6 +30,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user: session?.user ?? null,
     loading,
     signOut: async () => {
+      const userId = session?.user.id;
+      if (userId) {
+        try {
+          await clearUsageForUser(userId);
+        } catch (err) {
+          // Sign-out must still complete if the on-device data cannot be cleared.
+          console.warn('Could not clear on-device usage data', err);
+        }
+      }
       await supabase.auth.signOut();
     },
   };

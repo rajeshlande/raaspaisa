@@ -152,13 +152,13 @@ export function AddTransaction() {
     <main className="min-h-dvh bg-white p-4 md:p-8">
       <div className="mx-auto max-w-lg space-y-6">
         <header>
-          <h1 className="text-2xl font-semibold">Add transaction</h1>
+          <h1 className="text-2xl font-medium">Add transaction</h1>
         </header>
 
         {accounts.isLoading && <ListSkeleton rows={2} label="Loading accounts" />}
 
         {noAccounts ? (
-          <p className="text-sm text-gray-700">
+          <p className="text-sm text-gray-900">
             Add an account first, on the <Link className="underline" to="/accounts">Accounts</Link> page.
           </p>
         ) : (
@@ -166,9 +166,9 @@ export function AddTransaction() {
             <Segmented<EntryKind> label="Type" options={TYPE_OPTIONS} value={kind} onChange={chooseKind} />
 
             <div className="space-y-1">
-              <label htmlFor="amount" className="text-sm font-medium text-gray-800">Amount</label>
+              <label htmlFor="amount" className="text-sm font-medium text-gray-900">Amount</label>
               <div className="flex items-center gap-2 border-b-2 border-gray-300 focus-within:border-gray-900">
-                <span aria-hidden="true" className="text-3xl font-semibold text-gray-500">₹</span>
+                <span aria-hidden="true" className="text-3xl font-medium text-gray-500">₹</span>
                 <input
                   id="amount"
                   name="amount"
@@ -180,13 +180,13 @@ export function AddTransaction() {
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   autoFocus
-                  className="min-h-14 w-full bg-transparent text-4xl font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none"
+                  className="min-h-14 w-full bg-transparent text-4xl font-medium text-gray-900 placeholder:text-gray-500 focus:outline-none"
                 />
               </div>
             </div>
 
             <div className="space-y-2">
-              <p className="text-sm font-medium text-gray-800" id="account-label">{isTransfer ? 'From account' : 'Account'}</p>
+              <p className="text-sm font-medium text-gray-900" id="account-label">{isTransfer ? 'From account' : 'Account'}</p>
               <div role="group" aria-labelledby="account-label" className="flex flex-wrap gap-2">
                 {sortedAccounts.map((a) => (
                   <Chip key={a.id} selected={accountId === a.id} onClick={() => setAccountId(a.id)}>{a.name}</Chip>
@@ -196,9 +196,9 @@ export function AddTransaction() {
 
             {isTransfer ? (
               <div className="space-y-2">
-                <p className="text-sm font-medium text-gray-800" id="to-label">To account</p>
+                <p className="text-sm font-medium text-gray-900" id="to-label">To account</p>
                 {needTwoAccounts ? (
-                  <p className="text-sm text-gray-700">A transfer needs two accounts. Add another on the <Link className="underline" to="/accounts">Accounts</Link> page.</p>
+                  <p className="text-sm text-gray-900">A transfer needs two accounts. Add another on the <Link className="underline" to="/accounts">Accounts</Link> page.</p>
                 ) : (
                   <div role="group" aria-labelledby="to-label" className="flex flex-wrap gap-2">
                     {sortedToAccounts.filter((a) => a.id !== accountId).map((a) => (
@@ -210,7 +210,7 @@ export function AddTransaction() {
             ) : (
               <>
                 <div className="space-y-2">
-                  <p className="text-sm font-medium text-gray-800" id="category-label">Category</p>
+                  <p className="text-sm font-medium text-gray-900" id="category-label">Category</p>
                   <div role="group" aria-labelledby="category-label" className="flex flex-wrap gap-2">
                     <Chip selected={categoryId === ''} onClick={() => setCategoryId('')}>Uncategorised</Chip>
                     {sortedCategories.map((c) => (
@@ -221,7 +221,7 @@ export function AddTransaction() {
 
                 {paymentMethods.data && paymentMethods.data.length > 0 && (
                   <div className="space-y-2">
-                    <p className="text-sm font-medium text-gray-800" id="method-label">Payment method</p>
+                    <p className="text-sm font-medium text-gray-900" id="method-label">Payment method</p>
                     <div role="group" aria-labelledby="method-label" className="flex flex-wrap gap-2">
                       <Chip selected={paymentMethodId === ''} onClick={() => setPaymentMethodId('')}>Not set</Chip>
                       {sortedMethods.map((m) => (
@@ -234,7 +234,7 @@ export function AddTransaction() {
             )}
 
             <div className="space-y-2">
-              <p className="text-sm font-medium text-gray-800" id="date-label">Date</p>
+              <p className="text-sm font-medium text-gray-900" id="date-label">Date</p>
               <div role="group" aria-labelledby="date-label" className="flex flex-wrap items-center gap-2">
                 <Chip selected={date === today} onClick={() => setDate(today)}>Today</Chip>
                 <Chip selected={date === yesterday} onClick={() => setDate(yesterday)}>Yesterday</Chip>
@@ -243,7 +243,7 @@ export function AddTransaction() {
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="note" className="text-sm font-medium text-gray-800">Note</label>
+              <label htmlFor="note" className="text-sm font-medium text-gray-900">Note</label>
               <Input
                 id="note"
                 name="note"

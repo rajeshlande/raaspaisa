@@ -72,7 +72,7 @@ export function Networth() {
         <>
           <Card>
             <p className="text-sm text-gray-600">Net worth</p>
-            <p className={`text-3xl font-semibold ${net < 0 ? 'text-red-700' : ''}`}>{formatINR(net)}</p>
+            <p className={`text-3xl font-medium ${net < 0 ? 'text-red-700' : ''}`}>{formatINR(net)}</p>
             <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
               <div><p className="text-gray-600">Assets</p><p className="font-medium">{formatINR(assets)}</p></div>
               <div><p className="text-gray-600">Liabilities</p><p className="font-medium">{formatINR(liabilities)}</p></div>

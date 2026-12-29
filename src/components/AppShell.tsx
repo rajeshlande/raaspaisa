@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Link, useLocation } from 'react-router';
+import { Drawer } from '@base-ui/react/drawer';
 import {
   LayoutDashboard, ArrowLeftRight, PiggyBank, CreditCard, TrendingUp, HandCoins, Wallet, Users,
   BarChart3, Settings2, Settings, UserCircle, Ellipsis, Plus, PanelLeftClose, PanelLeftOpen, type LucideIcon,
@@ -52,16 +53,16 @@ function sideLinkClass(isActive: boolean, collapsed: boolean) {
   const layout = collapsed ? 'justify-center' : 'px-3';
   const state = isActive
     ? 'bg-gray-100 font-medium text-gray-900 shadow-[inset_3px_0_0_var(--color-blue-600)]'
-    : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900';
+    : 'text-gray-900 hover:bg-gray-50 hover:text-gray-900';
   return `${base} ${layout} ${state}`;
 }
 
 function tabClass(active: boolean) {
-  return `flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs transition-colors ${active ? 'font-semibold text-gray-900' : 'text-gray-600 hover:text-gray-900'}`;
+  return `flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs transition-colors ${active ? 'font-medium text-gray-900' : 'text-gray-600 hover:text-gray-900'}`;
 }
 
 function tabIconClass(active: boolean) {
-  return `grid h-8 w-14 place-items-center rounded-full transition-colors ${active ? 'bg-gray-100' : ''}`;
+  return `grid h-8 w-14 place-items-center rounded-lg transition-colors ${active ? 'bg-gray-100' : ''}`;
 }
 
 function BottomTab({ to, label, icon: Icon, end }: { to: string; label: string; icon: LucideIcon; end?: boolean }) {
@@ -97,13 +98,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const moreItems = MENU_SECTIONS.flatMap((s) => s.items).filter((m) => !BOTTOM.includes(m.to));
   const moreActive = moreItems.some((m) => location.pathname === m.to || location.pathname.startsWith(`${m.to}/`));
 
-  // Close the More sheet with Escape, and when the route changes.
-  useEffect(() => {
-    if (!moreOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMoreOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [moreOpen]);
+  // Close the More sheet when the route changes. Escape, focus and scroll lock come from the Drawer.
   useEffect(() => { setMoreOpen(false); }, [location.pathname]);
 
   const moreSections = MENU_SECTIONS
@@ -112,13 +107,14 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh bg-gray-50 text-gray-900">
+      <Drawer.Root open={moreOpen} onOpenChange={setMoreOpen} swipeDirection="down">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:p-2">Skip to content</a>
 
       <aside className={`fixed inset-y-0 left-0 hidden border-r border-gray-200 bg-white transition-[width] duration-200 md:flex md:flex-col ${collapsed ? 'md:w-16' : 'md:w-56'}`}>
         <div className={`flex h-14 shrink-0 items-center px-3 ${collapsed ? 'justify-center' : 'justify-between'}`}>
           <span className="flex min-w-0 items-center gap-2">
             <img src="/app-icon-white.png" alt={collapsed ? 'Raas Paisa' : ''} aria-hidden={collapsed ? undefined : true} className="size-8 shrink-0 rounded-lg" />
-            {!collapsed && <span className="truncate font-semibold">Raas Paisa</span>}
+            {!collapsed && <span className="truncate font-medium">Raas Paisa</span>}
           </span>
           {!collapsed && (
             <button onClick={toggle} aria-expanded={true} aria-label="Collapse sidebar" title="Collapse sidebar" className="grid min-h-11 min-w-11 place-items-center rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900">
@@ -137,14 +133,18 @@ export function AppShell({ children }: { children: ReactNode }) {
               {collapsed ? (
                 i > 0 && <hr className="mx-2 mb-1 border-gray-200" />
               ) : (
-                <h2 className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-gray-500">{section.title}</h2>
+                <h2 className="px-3 pb-1 text-xs font-medium text-gray-500">{section.title}</h2>
               )}
-              {section.items.map(({ to, label, icon: Icon }) => (
-                <NavLink key={to} to={to} end={to === '/'} title={collapsed ? label : undefined} aria-label={collapsed ? label : undefined} className={({ isActive }) => sideLinkClass(isActive, collapsed)}>
-                  <Icon aria-hidden="true" size={20} strokeWidth={1.75} className="shrink-0" />
-                  {!collapsed && <span className="truncate">{label}</span>}
-                </NavLink>
-              ))}
+              <ul className="menu w-full p-0">
+                {section.items.map(({ to, label, icon: Icon }) => (
+                  <li key={to}>
+                    <NavLink to={to} end={to === '/'} title={collapsed ? label : undefined} aria-label={collapsed ? label : undefined} className={({ isActive }) => `${sideLinkClass(isActive, collapsed)}${isActive ? ' menu-active' : ''}`}>
+                      <Icon aria-hidden="true" size={20} strokeWidth={1.75} className="shrink-0" />
+                      {!collapsed && <span className="truncate">{label}</span>}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
             </div>
           ))}
         </nav>
@@ -178,39 +178,43 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Plus size={26} aria-hidden="true" />
           </Link>
           <BottomTab to="/settings" label="Settings" icon={Settings} />
-          <button onClick={() => setMoreOpen(true)} aria-haspopup="dialog" aria-expanded={moreOpen} className={tabClass(moreActive || moreOpen)}>
+          <Drawer.Trigger className={tabClass(moreActive || moreOpen)}>
             <span className={tabIconClass(moreActive || moreOpen)}>
               <Ellipsis aria-hidden="true" size={22} strokeWidth={moreActive || moreOpen ? 2 : 1.75} />
             </span>
             <span>More</span>
-          </button>
+          </Drawer.Trigger>
         </div>
       </nav>
 
-      {moreOpen && (
-        <div role="dialog" aria-modal="true" aria-label="More" className="fixed inset-0 z-40 flex items-end bg-black/30 md:hidden" onClick={() => setMoreOpen(false)}>
-          <div className="max-h-[80dvh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-2 flex items-center justify-between">
-              <span className="font-medium">More</span>
-              <button onClick={() => setMoreOpen(false)} className="min-h-11 px-3 text-gray-700">Close</button>
-            </div>
-            {moreSections.map((section) => (
-              <div key={section.title} className="mt-3">
-                <h2 className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-gray-500">{section.title}</h2>
-                <ul className="grid gap-1">
-                  {section.items.map(({ to, label, icon: Icon }) => (
-                    <li key={to}>
-                      <NavLink to={to} onClick={() => setMoreOpen(false)} className={({ isActive }) => sideLinkClass(isActive, false)}>
-                        <Icon aria-hidden="true" size={20} strokeWidth={1.75} />{label}
-                      </NavLink>
-                    </li>
-                  ))}
-                </ul>
+      <Drawer.Portal>
+        <Drawer.Backdrop className="fixed inset-0 z-40 bg-black/30 opacity-100 transition-opacity duration-[200ms] ease-out-strong data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 md:hidden" />
+        <Drawer.Viewport className="fixed inset-0 z-50 flex items-end md:hidden">
+          <Drawer.Popup className="max-h-[80dvh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] transition-[translate,opacity] duration-[250ms] ease-out-strong [transform:translateY(var(--drawer-swipe-movement-y))] data-[ending-style]:duration-[200ms] data-[starting-style]:translate-y-full data-[ending-style]:translate-y-full motion-reduce:translate-none motion-reduce:data-[starting-style]:translate-none motion-reduce:data-[ending-style]:translate-none">
+            <Drawer.Content>
+              <div className="mb-2 flex items-center justify-between">
+                <Drawer.Title className="font-medium">More</Drawer.Title>
+                <Drawer.Close className="min-h-11 px-3 text-gray-900">Close</Drawer.Close>
               </div>
-            ))}
-          </div>
-        </div>
-      )}
+              {moreSections.map((section) => (
+                <div key={section.title} className="mt-3">
+                  <h2 className="px-3 pb-1 text-xs font-medium text-gray-500">{section.title}</h2>
+                  <ul className="grid gap-1">
+                    {section.items.map(({ to, label, icon: Icon }) => (
+                      <li key={to}>
+                        <NavLink to={to} onClick={() => setMoreOpen(false)} className={({ isActive }) => sideLinkClass(isActive, false)}>
+                          <Icon aria-hidden="true" size={20} strokeWidth={1.75} />{label}
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </Drawer.Content>
+          </Drawer.Popup>
+        </Drawer.Viewport>
+      </Drawer.Portal>
+      </Drawer.Root>
     </div>
   );
 }

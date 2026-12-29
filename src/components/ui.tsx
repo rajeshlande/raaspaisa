@@ -4,7 +4,7 @@ export function Page({ title, action, children }: { title: string; action?: Reac
   return (
     <section className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-8">
       <header className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold text-gray-900">{title}</h1>
+        <h1 className="text-2xl font-medium text-gray-900">{title}</h1>
         {action}
       </header>
       {children}
@@ -24,7 +24,7 @@ export function Button({ variant = 'primary', className = '', ...props }: Button
   }[variant];
   return (
     <button
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${styles} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-[transform,background-color,color,border-color] duration-[160ms] ease-out-strong active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${styles} ${className}`}
       {...props}
     />
   );
@@ -32,7 +32,7 @@ export function Button({ variant = 'primary', className = '', ...props }: Button
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="grid gap-1.5 text-sm font-medium text-gray-800">
+    <label className="grid gap-1.5 text-sm font-medium text-gray-900">
       {label}
       {children}
     </label>
@@ -65,7 +65,7 @@ export function Chip({ selected, onClick, children }: { selected: boolean; onCli
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`min-h-11 shrink-0 rounded-full border px-4 text-sm font-medium transition-colors ${selected ? 'border-gray-500 bg-gray-100 text-gray-900' : 'border-gray-300 bg-white text-gray-800 hover:bg-gray-50'}`}
+      className={`min-h-11 shrink-0 rounded-lg border px-4 text-sm font-medium transition-[transform,background-color,color,border-color] duration-[160ms] ease-out-strong active:scale-[0.97] motion-reduce:active:scale-100 ${selected ? 'border-gray-500 bg-gray-100 text-gray-900' : 'border-gray-300 bg-white text-gray-900 hover:bg-gray-50'}`}
     >
       {children}
     </button>
@@ -79,7 +79,7 @@ export function ChipGroup<T extends string>({ label, options, value, onChange }:
   const id = `chips-${label.replace(/\s+/g, '-').toLowerCase()}`;
   return (
     <div className="space-y-2">
-      <p className="text-sm font-medium text-gray-800" id={id}>{label}</p>
+      <p className="text-sm font-medium text-gray-900" id={id}>{label}</p>
       <div role="group" aria-labelledby={id} className="flex flex-wrap gap-2">
         {options.map((o) => (
           <Chip key={o.value} selected={value === o.value} onClick={() => onChange(o.value)}>{o.label}</Chip>
@@ -113,7 +113,7 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
 
 /** A grey placeholder block shown while data loads. Still for reduced-motion users. */
 export function Skeleton({ className = '' }: { className?: string }) {
-  return <span aria-hidden="true" className={`block animate-pulse rounded-md bg-gray-200 motion-reduce:animate-none ${className}`} />;
+  return <span aria-hidden="true" className={`block rounded-md bg-gray-200 ${className}`} />;
 }
 
 /** Placeholder rows for a list. Announced to screen readers as a loading status. */
