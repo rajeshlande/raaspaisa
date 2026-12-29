@@ -1,5 +1,5 @@
-import { NavLink, Navigate, Outlet, useLocation } from "react-router";
-import type { ReactNode } from "react";
+import { NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
+import { useCallback, useState, type ReactNode } from "react";
 import {
   ArrowLeftRight,
   CreditCard,
@@ -7,12 +7,15 @@ import {
   HandCoins,
   Landmark,
   LineChart,
+  Plus,
   Settings,
   Users,
 } from "lucide-react";
 import { useAuth } from "@/hooks/auth";
+import { useAccounts, useCategories, useTransactions } from "@/hooks/data";
 import { cn } from "@/lib/utils";
-import { LoadingBlock } from "@/components/ui";
+import { Button, LoadingBlock, Modal } from "@/components/ui";
+import { TransactionForm } from "@/pages/Transactions";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: Home, end: true },
@@ -25,10 +28,9 @@ const NAV = [
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 
-// Bottom tab bar on mobile shows the five most-used destinations.
-const MOBILE_NAV = NAV.filter((n) =>
-  ["/", "/transactions", "/cards", "/lending", "/accounts"].includes(n.to),
-);
+// Mobile bottom bar: exactly these three tabs. Everything else is reachable
+// from the desktop sidebar or the Settings page.
+const MOBILE_NAV = NAV.filter((n) => ["/", "/transactions", "/settings"].includes(n.to));
 
 /** Redirects anonymous visitors to /login, preserving where they were headed. */
 export function RequireAuth({ children }: { children: ReactNode }) {
@@ -48,6 +50,20 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 export function AppShell() {
   const { session, signOut } = useAuth();
   const email = session?.user.email ?? "";
+  const navigate = useNavigate();
+  const accounts = useAccounts();
+  const categories = useCategories();
+  const transactions = useTransactions();
+  const [adding, setAdding] = useState(false);
+  const closeAdd = useCallback(() => setAdding(false), []);
+  const hasAccounts = (accounts.data ?? []).length > 0;
+
+  // Need an account before a transaction can be saved. Send the user to create one.
+  const onAdd = () => {
+    if (accounts.isLoading || categories.isLoading || transactions.isLoading) return;
+    if (!hasAccounts) return navigate("/accounts");
+    setAdding(true);
+  };
 
   return (
     <div className="min-h-dvh bg-background md:flex">
@@ -95,6 +111,26 @@ export function AppShell() {
           <Outlet />
         </div>
       </main>
+
+      {/* Mobile floating action button: the one primary action on phones. */}
+      <Button
+        type="button"
+        onClick={onAdd}
+        aria-label="Add transaction"
+        className="fixed right-md z-[100] h-[56px] w-[56px] rounded-full px-0 shadow-float md:hidden bottom-[calc(72px+env(safe-area-inset-bottom)+8px)]"
+      >
+        <Plus size={24} aria-hidden="true" />
+      </Button>
+
+      <Modal open={adding} title="Add transaction" onClose={closeAdd}>
+        {adding && (
+          <TransactionForm
+            initial={null}
+            accounts={accounts.data ?? []}
+            onDone={closeAdd}
+          />
+        )}
+      </Modal>
 
       {/* Mobile bottom tab bar */}
       <nav

@@ -35,6 +35,9 @@
 
   --tracking-caps: 0.04em;
 
+  /* Floating elements only (DESIGN.md elevation rule). */
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.06);
+
   --ease-calm: cubic-bezier(0.2, 0.8, 0.2, 1);
   --duration-enter: 220ms;
   --duration-exit: 140ms;
