@@ -1,5 +1,5 @@
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
-import { useCallback, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ArrowLeftRight,
   CreditCard,
@@ -13,10 +13,9 @@ import {
   Users,
 } from "lucide-react";
 import { useAuth } from "@/hooks/auth";
-import { useAccounts, useCategories, useTransactions } from "@/hooks/data";
+import { useAccounts } from "@/hooks/data";
 import { cn } from "@/lib/utils";
 import { Button, LoadingBlock, Modal } from "@/components/ui";
-import { TransactionForm } from "@/pages/Transactions";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: Home, end: true },
@@ -55,21 +54,14 @@ export function AppShell() {
   const email = session?.user.email ?? "";
   const navigate = useNavigate();
   const accounts = useAccounts();
-  const categories = useCategories();
-  const transactions = useTransactions();
-  const [adding, setAdding] = useState(false);
+  // The mobile Add button opens the full-screen Add Transaction page.
+  const onAdd = () => {
+    if (accounts.isLoading) return;
+    navigate((accounts.data ?? []).length > 0 ? "/transactions/new" : "/accounts");
+  };
   const [moreOpen, setMoreOpen] = useState(false);
   const location = useLocation();
   const moreActive = MORE_NAV.some((n) => location.pathname.startsWith(n.to));
-  const closeAdd = useCallback(() => setAdding(false), []);
-  const hasAccounts = (accounts.data ?? []).length > 0;
-
-  // Need an account before a transaction can be saved. Send the user to create one.
-  const onAdd = () => {
-    if (accounts.isLoading || categories.isLoading || transactions.isLoading) return;
-    if (!hasAccounts) return navigate("/accounts");
-    setAdding(true);
-  };
 
   return (
     <div className="min-h-dvh bg-background md:flex">
@@ -150,16 +142,6 @@ export function AppShell() {
             ))}
           </ul>
         </nav>
-      </Modal>
-
-      <Modal open={adding} title="Add transaction" onClose={closeAdd}>
-        {adding && (
-          <TransactionForm
-            initial={null}
-            accounts={accounts.data ?? []}
-            onDone={closeAdd}
-          />
-        )}
       </Modal>
 
       {/* Mobile bottom tab bar */}
