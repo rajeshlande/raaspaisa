@@ -135,12 +135,16 @@ export function AppShell({ children }: { children: ReactNode }) {
               ) : (
                 <h2 className="px-3 pb-1 text-xs font-medium text-gray-500">{section.title}</h2>
               )}
-              {section.items.map(({ to, label, icon: Icon }) => (
-                <NavLink key={to} to={to} end={to === '/'} title={collapsed ? label : undefined} aria-label={collapsed ? label : undefined} className={({ isActive }) => sideLinkClass(isActive, collapsed)}>
-                  <Icon aria-hidden="true" size={20} strokeWidth={1.75} className="shrink-0" />
-                  {!collapsed && <span className="truncate">{label}</span>}
-                </NavLink>
-              ))}
+              <ul className="menu w-full p-0">
+                {section.items.map(({ to, label, icon: Icon }) => (
+                  <li key={to}>
+                    <NavLink to={to} end={to === '/'} title={collapsed ? label : undefined} aria-label={collapsed ? label : undefined} className={({ isActive }) => `${sideLinkClass(isActive, collapsed)}${isActive ? ' menu-active' : ''}`}>
+                      <Icon aria-hidden="true" size={20} strokeWidth={1.75} className="shrink-0" />
+                      {!collapsed && <span className="truncate">{label}</span>}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
             </div>
           ))}
         </nav>
