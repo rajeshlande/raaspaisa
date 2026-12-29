@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useContacts, useLoanPayments, useLoans, type Loan } from '../hooks/data';
 import { formatINR } from '../lib/format';
+import { todayISO } from '../lib/dates';
 import { loanState } from '../lib/lending';
 import { Card, Empty, Page } from '../components/ui';
 
@@ -23,7 +24,7 @@ export function Lending() {
 
   const name = (id: string) => contacts.data?.find((c) => c.id === id)?.name ?? 'Unknown contact';
   const outstanding = rows.filter((r) => !r.settled && r.left > 0);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO();
   const overdue = outstanding.filter((r) => r.loan.due_on && r.loan.due_on < today);
   const settled = rows.filter((r) => r.settled || r.left === 0);
   const isLoading = loans.isLoading || payments.isLoading;

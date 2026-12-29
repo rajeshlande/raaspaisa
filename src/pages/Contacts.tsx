@@ -5,6 +5,7 @@ import {
   type Contact, type Loan, type LoanDirection, type Relation,
 } from '../hooks/data';
 import { formatINR } from '../lib/format';
+import { todayISO } from '../lib/dates';
 import { loanState } from '../lib/lending';
 import { Button, Card, Empty, ErrorText, Field, Input, Page, Select } from '../components/ui';
 
@@ -189,7 +190,7 @@ function LoanPanel({ contact, loans }: { contact: Contact; loans: Loan[] }) {
                 {repayFor === l.id && (
                   <form onSubmit={(e) => onRepay(e, l.id)} className="grid gap-3 sm:grid-cols-3">
                     <Field label="Amount (₹)"><Input name="amount" type="number" step="0.01" min="0.01" max={left} required /></Field>
-                    <Field label="Date"><Input name="paid_on" type="date" defaultValue={new Date().toISOString().slice(0, 10)} required /></Field>
+                    <Field label="Date"><Input name="paid_on" type="date" defaultValue={todayISO()} required /></Field>
                     <div className="flex items-end"><Button type="submit" disabled={addPayment.isPending}>Save payment</Button></div>
                   </form>
                 )}
@@ -197,7 +198,7 @@ function LoanPanel({ contact, loans }: { contact: Contact; loans: Loan[] }) {
                   <form onSubmit={(e) => onSettle(e, l.id)} className="grid gap-3 sm:grid-cols-3">
                     <p className="text-gray-600 sm:col-span-3">Enter what you actually received. The rest of the {formatINR(left)} is written off and the loan closes.</p>
                     <Field label="Amount received (₹)"><Input name="amount" type="number" step="0.01" min="0" max={left} required /></Field>
-                    <Field label="Date"><Input name="paid_on" type="date" defaultValue={new Date().toISOString().slice(0, 10)} required /></Field>
+                    <Field label="Date"><Input name="paid_on" type="date" defaultValue={todayISO()} required /></Field>
                     <div className="flex items-end"><Button type="submit" disabled={addPayment.isPending}>Confirm settlement</Button></div>
                   </form>
                 )}
@@ -216,7 +217,7 @@ function LoanPanel({ contact, loans }: { contact: Contact; loans: Loan[] }) {
           </Select>
         </Field>
         <Field label="Amount (₹)"><Input name="principal" type="number" step="0.01" min="0.01" required /></Field>
-        <Field label="Date given"><Input name="given_on" type="date" defaultValue={new Date().toISOString().slice(0, 10)} required /></Field>
+        <Field label="Date given"><Input name="given_on" type="date" defaultValue={todayISO()} required /></Field>
         <Field label="Due date"><Input name="due_on" type="date" /></Field>
         <Field label="Note"><Input name="note" maxLength={200} placeholder="Optional" /></Field>
         <div className="sm:col-span-2 space-y-2">
