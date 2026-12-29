@@ -4,7 +4,7 @@
  * db/schema.sql is the SINGLE SOURCE OF TRUTH for the database. This file
  * mirrors its tables for types only. It does not create or migrate anything.
  * When db/schema.sql changes, update this file in the same commit.
- * Mirrors schema version 1.0.0. RLS, triggers, and seed rows live in the SQL.
+ * Mirrors schema version 1.1.0. RLS, triggers, and seed rows live in the SQL.
  */
 import { sql } from "drizzle-orm";
 import {
@@ -13,6 +13,7 @@ import {
   index,
   numeric,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -39,6 +40,21 @@ export const categories = pgTable("categories", {
   createdAt: createdAt(),
 }, (t) => [unique("categories_user_kind_name_key").on(t.userId, t.kind, t.name)]);
 
+export const paymentMethods = pgTable("payment_methods", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").default(sql`auth.uid()`),
+  name: text("name").notNull(),
+  isSystem: boolean("is_system").notNull().default(false),
+  createdAt: createdAt(),
+}, (t) => [unique("payment_methods_user_name_key").on(t.userId, t.name)]);
+
+export const userHiddenItems = pgTable("user_hidden_items", {
+  userId: ownerId(),
+  itemType: text("item_type", { enum: ["category", "payment_method"] }).notNull(),
+  itemId: uuid("item_id").notNull(),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.userId, t.itemType, t.itemId] })]);
+
 export const accounts = pgTable("accounts", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: ownerId(),
@@ -62,6 +78,7 @@ export const transactions = pgTable("transactions", {
   accountId: uuid("account_id").notNull().references(() => accounts.id, { onDelete: "cascade" }),
   toAccountId: uuid("to_account_id").references(() => accounts.id, { onDelete: "cascade" }),
   categoryId: uuid("category_id").references(() => categories.id, { onDelete: "set null" }),
+  paymentMethodId: uuid("payment_method_id").references(() => paymentMethods.id, { onDelete: "set null" }),
   note: text("note"),
   createdAt: createdAt(),
 }, (t) => [index("transactions_user_date_idx").on(t.userId, t.occurredOn)]);

@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Raas Paisa — database schema (SINGLE SOURCE OF TRUTH)
 -- =============================================================================
--- Schema version: 1.0.0
+-- Schema version: 1.1.0
 --
 -- This file is the only place the database shape is defined. Everything else
 -- derives from it: db/schema.ts (Drizzle types) must mirror it, and the app
@@ -32,6 +32,12 @@
 
 -- -----------------------------------------------------------------------------
 -- CHANGELOG
+--   1.1.0  Configurable categories and payment methods:
+--          - payment_methods table (system defaults + user-owned)
+--          - user_hidden_items: users can hide built-in categories/methods
+--          - transactions.payment_method_id
+--          - expanded Indian default categories and payment methods
+--          (additive; safe to apply over 1.0.0)
 --   1.0.0  Initial schema: profiles, categories, accounts, transactions,
 --          contacts, loans, loan_payments, networth_snapshots, RLS policies,
 --          signup trigger, protected system categories.
@@ -76,6 +82,35 @@ create unique index if not exists categories_system_kind_name_key
   on public.categories (kind, name) where user_id is null;
 
 -- -----------------------------------------------------------------------------
+-- payment_methods: how money moved (UPI, Cash, Debit card, NEFT, ...).
+-- System defaults have user_id null and are protected. Users add their own.
+-- -----------------------------------------------------------------------------
+create table if not exists public.payment_methods (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid references auth.users (id) on delete cascade default auth.uid(),
+  name       text not null check (length(trim(name)) > 0),
+  is_system  boolean not null default false,
+  created_at timestamptz not null default now(),
+  unique (user_id, name)
+);
+create unique index if not exists payment_methods_system_name_key
+  on public.payment_methods (name) where user_id is null;
+
+-- -----------------------------------------------------------------------------
+-- user_hidden_items: a user can hide built-in categories or payment methods
+-- they never use, without deleting them for everyone. item_id is polymorphic
+-- (category or payment method), so there is no foreign key on it; the app
+-- only writes ids it has just read from the owning tables.
+-- -----------------------------------------------------------------------------
+create table if not exists public.user_hidden_items (
+  user_id   uuid not null references auth.users (id) on delete cascade default auth.uid(),
+  item_type text not null check (item_type in ('category', 'payment_method')),
+  item_id   uuid not null,
+  created_at timestamptz not null default now(),
+  primary key (user_id, item_type, item_id)
+);
+
+-- -----------------------------------------------------------------------------
 -- accounts: bank / wallet / cash / investment / asset (holdings) and
 -- credit_card / liability (amounts owed). Balances are derived from transactions.
 -- -----------------------------------------------------------------------------
@@ -103,6 +138,7 @@ create table if not exists public.transactions (
   account_id    uuid not null references public.accounts (id) on delete cascade,
   to_account_id uuid references public.accounts (id) on delete cascade,
   category_id   uuid references public.categories (id) on delete set null,
+  payment_method_id uuid references public.payment_methods (id) on delete set null,
   note          text,
   created_at    timestamptz not null default now(),
   check (
@@ -110,6 +146,11 @@ create table if not exists public.transactions (
     or (type <> 'transfer' and to_account_id is null)
   )
 );
+
+-- Upgrade path for databases created at 1.0.0 (CREATE TABLE IF NOT EXISTS does
+-- not add new columns to an existing table).
+alter table public.transactions
+  add column if not exists payment_method_id uuid references public.payment_methods (id) on delete set null;
 
 -- -----------------------------------------------------------------------------
 -- contacts: people the user lends to or borrows from (by name, single user)
@@ -189,7 +230,9 @@ grant select, insert, update, delete on
   public.contacts,
   public.loans,
   public.loan_payments,
-  public.networth_snapshots
+  public.networth_snapshots,
+  public.payment_methods,
+  public.user_hidden_items
 to authenticated;
 
 -- -----------------------------------------------------------------------------
@@ -203,6 +246,8 @@ alter table public.contacts           enable row level security;
 alter table public.loans              enable row level security;
 alter table public.loan_payments      enable row level security;
 alter table public.networth_snapshots enable row level security;
+alter table public.payment_methods    enable row level security;
+alter table public.user_hidden_items  enable row level security;
 
 drop policy if exists "profiles_own" on public.profiles;
 create policy "profiles_own" on public.profiles
@@ -247,6 +292,30 @@ drop policy if exists "networth_snapshots_own" on public.networth_snapshots;
 create policy "networth_snapshots_own" on public.networth_snapshots
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 
+-- Payment methods: everyone sees system defaults plus their own. Users may add,
+-- rename, and delete only their own, non-system methods.
+drop policy if exists "payment_methods_select" on public.payment_methods;
+create policy "payment_methods_select" on public.payment_methods
+  for select using (user_id is null or user_id = auth.uid());
+
+drop policy if exists "payment_methods_insert" on public.payment_methods;
+create policy "payment_methods_insert" on public.payment_methods
+  for insert with check (user_id = auth.uid() and is_system = false);
+
+drop policy if exists "payment_methods_update" on public.payment_methods;
+create policy "payment_methods_update" on public.payment_methods
+  for update using (user_id = auth.uid() and is_system = false)
+  with check (user_id = auth.uid() and is_system = false);
+
+drop policy if exists "payment_methods_delete" on public.payment_methods;
+create policy "payment_methods_delete" on public.payment_methods
+  for delete using (user_id = auth.uid() and is_system = false);
+
+-- Hidden items: owner only. Hiding a built-in item never changes it for others.
+drop policy if exists "user_hidden_items_own" on public.user_hidden_items;
+create policy "user_hidden_items_own" on public.user_hidden_items
+  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
 -- Transactions must reference accounts the caller owns (blocks cross-user links).
 drop policy if exists "transactions_own" on public.transactions;
 create policy "transactions_own" on public.transactions
@@ -256,6 +325,9 @@ create policy "transactions_own" on public.transactions
     and exists (select 1 from public.accounts a where a.id = account_id and a.user_id = auth.uid())
     and (to_account_id is null or exists (
       select 1 from public.accounts a where a.id = to_account_id and a.user_id = auth.uid()))
+    and (payment_method_id is null or exists (
+      select 1 from public.payment_methods pm
+      where pm.id = payment_method_id and (pm.user_id is null or pm.user_id = auth.uid())))
   );
 
 -- -----------------------------------------------------------------------------
@@ -287,31 +359,130 @@ create trigger on_auth_user_created
 -- System default categories (shared, protected from edit/delete by RLS).
 -- Idempotent via the partial unique index above.
 -- -----------------------------------------------------------------------------
+-- -----------------------------------------------------------------------------
+-- System defaults (shared, protected by RLS). Idempotent via partial unique
+-- indexes, so re-running adds only new names and never duplicates.
+-- -----------------------------------------------------------------------------
 insert into public.categories (user_id, name, kind, is_system) values
   (null, 'Salary', 'income', true),
   (null, 'Business', 'income', true),
+  (null, 'Freelance & Consulting', 'income', true),
+  (null, 'Rental Income', 'income', true),
+  (null, 'Interest on FD / RD', 'income', true),
   (null, 'Interest & Dividends', 'income', true),
+  (null, 'Capital Gains', 'income', true),
+  (null, 'Pension', 'income', true),
+  (null, 'Bonus', 'income', true),
+  (null, 'Commission & Incentives', 'income', true),
+  (null, 'Tax Refund', 'income', true),
+  (null, 'Cashback & Refunds', 'income', true),
+  (null, 'Agricultural Income', 'income', true),
   (null, 'Gifts Received', 'income', true),
   (null, 'Other Income', 'income', true),
   (null, 'Groceries', 'expense', true),
+  (null, 'Vegetables & Fruits', 'expense', true),
+  (null, 'Milk & Dairy', 'expense', true),
+  (null, 'Kirana & Provisions', 'expense', true),
   (null, 'Food & Dining', 'expense', true),
+  (null, 'Eating Out', 'expense', true),
+  (null, 'Food Delivery', 'expense', true),
   (null, 'Rent', 'expense', true),
+  (null, 'Home Loan EMI', 'expense', true),
+  (null, 'Society Maintenance', 'expense', true),
+  (null, 'Property Tax', 'expense', true),
+  (null, 'Home Repairs & Maintenance', 'expense', true),
+  (null, 'Domestic Help', 'expense', true),
+  (null, 'Electricity', 'expense', true),
+  (null, 'Piped Gas / LPG', 'expense', true),
+  (null, 'Water', 'expense', true),
+  (null, 'Mobile & Internet', 'expense', true),
+  (null, 'DTH & Cable', 'expense', true),
   (null, 'Utilities', 'expense', true),
-  (null, 'Transport', 'expense', true),
   (null, 'Fuel', 'expense', true),
-  (null, 'Shopping', 'expense', true),
-  (null, 'Health', 'expense', true),
-  (null, 'Education', 'expense', true),
-  (null, 'Entertainment', 'expense', true),
+  (null, 'Cab & Auto', 'expense', true),
+  (null, 'Metro & Bus', 'expense', true),
+  (null, 'Tolls & FASTag', 'expense', true),
+  (null, 'Parking', 'expense', true),
+  (null, 'Vehicle Service', 'expense', true),
+  (null, 'Travel & Tickets', 'expense', true),
+  (null, 'Hotels & Stays', 'expense', true),
+  (null, 'Transport', 'expense', true),
+  (null, 'Car Loan EMI', 'expense', true),
+  (null, 'Personal Loan EMI', 'expense', true),
+  (null, 'Education Loan EMI', 'expense', true),
   (null, 'EMI & Loans', 'expense', true),
+  (null, 'Doctor & Clinic', 'expense', true),
+  (null, 'Medicines', 'expense', true),
+  (null, 'Diagnostics & Lab', 'expense', true),
+  (null, 'Health', 'expense', true),
+  (null, 'Life Insurance Premium', 'expense', true),
+  (null, 'Health Insurance Premium', 'expense', true),
+  (null, 'Vehicle Insurance', 'expense', true),
   (null, 'Insurance', 'expense', true),
+  (null, 'School & College Fees', 'expense', true),
+  (null, 'Tuition & Coaching', 'expense', true),
+  (null, 'Books & Stationery', 'expense', true),
+  (null, 'Education', 'expense', true),
+  (null, 'Kids Expenses', 'expense', true),
+  (null, 'Pocket Money', 'expense', true),
+  (null, 'Childcare & Creche', 'expense', true),
+  (null, 'Elder Care', 'expense', true),
+  (null, 'Clothing & Footwear', 'expense', true),
+  (null, 'Personal Care & Salon', 'expense', true),
+  (null, 'Gym & Fitness', 'expense', true),
+  (null, 'Subscriptions', 'expense', true),
+  (null, 'Entertainment', 'expense', true),
+  (null, 'Hobbies', 'expense', true),
+  (null, 'Pets', 'expense', true),
+  (null, 'Shopping', 'expense', true),
+  (null, 'Gifts Given', 'expense', true),
+  (null, 'Festivals & Pooja', 'expense', true),
+  (null, 'Weddings & Functions', 'expense', true),
+  (null, 'Donations & Charity', 'expense', true),
+  (null, 'SIP & Mutual Funds', 'expense', true),
+  (null, 'Stocks & Shares', 'expense', true),
+  (null, 'PPF / EPF / NPS', 'expense', true),
+  (null, 'Fixed / Recurring Deposit', 'expense', true),
+  (null, 'Gold & Jewellery', 'expense', true),
+  (null, 'Chit Fund', 'expense', true),
+  (null, 'Income Tax', 'expense', true),
+  (null, 'GST & Indirect Tax', 'expense', true),
+  (null, 'Professional Tax', 'expense', true),
   (null, 'Taxes', 'expense', true),
+  (null, 'Office Rent', 'expense', true),
+  (null, 'Business Expense', 'expense', true),
+  (null, 'Salaries Paid', 'expense', true),
+  (null, 'Bank Charges & Fees', 'expense', true),
+  (null, 'Interest Paid', 'expense', true),
+  (null, 'Late Fees & Penalties', 'expense', true),
   (null, 'Other Expense', 'expense', true)
 on conflict (kind, name) where user_id is null do nothing;
+
+insert into public.payment_methods (user_id, name, is_system) values
+  (null, 'UPI', true),
+  (null, 'Google Pay', true),
+  (null, 'PhonePe', true),
+  (null, 'Paytm', true),
+  (null, 'Amazon Pay', true),
+  (null, 'BHIM', true),
+  (null, 'Cash', true),
+  (null, 'Debit Card', true),
+  (null, 'Credit Card', true),
+  (null, 'RuPay Card', true),
+  (null, 'Net Banking', true),
+  (null, 'NEFT', true),
+  (null, 'IMPS', true),
+  (null, 'RTGS', true),
+  (null, 'Cheque', true),
+  (null, 'Demand Draft', true),
+  (null, 'Auto-debit (NACH / ECS / SI)', true),
+  (null, 'Bank Transfer', true),
+  (null, 'Wallet (other)', true)
+on conflict (name) where user_id is null do nothing;
 
 -- -----------------------------------------------------------------------------
 -- Record this version as applied.
 -- -----------------------------------------------------------------------------
 insert into public.schema_version (version, description)
-values ('1.0.0', 'Initial schema')
+values ('1.0.0', 'Initial schema'), ('1.1.0', 'Configurable categories and payment methods')
 on conflict (version) do nothing;

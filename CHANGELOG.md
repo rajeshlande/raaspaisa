@@ -5,6 +5,14 @@ All notable changes to Raas Paisa are documented here. Versions follow CalVer
 
 ## [Unreleased]
 
+### Added
+- Schema 1.1.0: configurable payment methods (UPI, Google Pay, PhonePe, Paytm,
+  BHIM, cash, debit and credit cards, NEFT, IMPS, RTGS, cheque, NACH, and more)
+  and a per-user hide list for built-in categories and payment methods.
+- Expanded Indian default categories for income and expenses (home, utilities,
+  EMIs, insurance, school fees, SIP and investments, taxes, festivals, and more).
+- Transactions can record a payment method.
+
 ### Changed
 - Database schema is now a single versioned, idempotent file: `db/schema.sql`
   (schema version 1.0.0). It replaces `supabase/migrations/0001_init.sql`.
