@@ -79,9 +79,9 @@ export function CreditCards() {
     >
       {cards.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-3">
-          <Card><p className="text-sm text-gray-600">Owed on all cards</p><p className="text-2xl font-semibold">{formatINR(totalOwed)}</p></Card>
-          <Card><p className="text-sm text-gray-600">Total limit</p><p className="text-2xl font-semibold">{totalLimit ? formatINR(totalLimit) : '—'}</p></Card>
-          <Card><p className="text-sm text-gray-600">Utilisation</p><p className="text-2xl font-semibold">{overall === null ? '—' : `${Math.round(overall * 100)}%`}</p></Card>
+          <Card><p className="text-sm text-gray-600">Owed on all cards</p><p className="text-2xl font-medium">{formatINR(totalOwed)}</p></Card>
+          <Card><p className="text-sm text-gray-600">Total limit</p><p className="text-2xl font-medium">{totalLimit ? formatINR(totalLimit) : '—'}</p></Card>
+          <Card><p className="text-sm text-gray-600">Utilisation</p><p className="text-2xl font-medium">{overall === null ? '—' : `${Math.round(overall * 100)}%`}</p></Card>
         </div>
       )}
 
@@ -126,9 +126,9 @@ function cardStatus(owed: number, due: { lastDue: string | null; nextDue: string
 }
 
 const toneClass: Record<CardStatus['tone'], string> = {
-  ok: 'text-gray-700',
+  ok: 'text-gray-900',
   soon: 'text-amber-800',
-  overdue: 'font-semibold text-red-700',
+  overdue: 'font-medium text-red-700',
   none: 'text-gray-600',
 };
 
@@ -171,7 +171,7 @@ function CardRow({ card, owed, limit, utilisation, status }: {
       <Card className="space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-gray-100 text-gray-700"><CreditCard size={20} aria-hidden="true" /></span>
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-gray-100 text-gray-900"><CreditCard size={20} aria-hidden="true" /></span>
             <div className="min-w-0">
               <p className="truncate font-medium">{card.name}</p>
               <p className={`text-sm ${toneClass[status.tone]}`}>{status.label}</p>
@@ -181,8 +181,8 @@ function CardRow({ card, owed, limit, utilisation, status }: {
         </div>
 
         <div className="grid grid-cols-2 gap-3 text-sm">
-          <div><p className="text-gray-600">Owed</p><p className="font-semibold">{formatINR(owed)}</p></div>
-          <div><p className="text-gray-600">Limit</p><p className="font-semibold">{limit ? formatINR(limit) : 'Not set'}</p></div>
+          <div><p className="text-gray-600">Owed</p><p className="font-medium">{formatINR(owed)}</p></div>
+          <div><p className="text-gray-600">Limit</p><p className="font-medium">{limit ? formatINR(limit) : 'Not set'}</p></div>
         </div>
 
         {limit ? (

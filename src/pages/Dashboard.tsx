@@ -106,7 +106,7 @@ export function Dashboard() {
       <header className="flex items-end justify-between gap-4">
         <div>
           <p className="text-sm text-gray-600">{now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-          <h1 className="text-2xl font-semibold text-gray-900">{greeting(now.getHours())}</h1>
+          <h1 className="text-2xl font-medium text-gray-900">{greeting(now.getHours())}</h1>
         </div>
         <Link to="/transactions/new" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-gray-900 px-4 text-sm font-medium text-white hover:bg-gray-800 md:hidden">
           <Plus size={18} aria-hidden="true" />Add
@@ -140,29 +140,29 @@ export function Dashboard() {
 
       <Card className="p-5">
         <p className="text-sm text-gray-600">Total balance</p>
-        <p className="mt-1 text-3xl font-semibold tabular-nums text-gray-900">{loaded ? formatINR(balance) : <Skeleton className="h-9 w-40" />}</p>
+        <p className="mt-1 text-3xl font-medium tabular-nums text-gray-900">{loaded ? formatINR(balance) : <Skeleton className="h-9 w-40" />}</p>
         <p className="mt-2 text-xs text-gray-600">All accounts, all dates. Transfers do not change this total.</p>
       </Card>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Card className="p-4">
           <p className="text-sm text-gray-600">Income</p>
-          <p className="mt-1 text-xl font-semibold tabular-nums text-gray-900">{loaded ? formatINR(income) : <Skeleton className="h-7 w-24" />}</p>
+          <p className="mt-1 text-xl font-medium tabular-nums text-gray-900">{loaded ? formatINR(income) : <Skeleton className="h-7 w-24" />}</p>
         </Card>
         <Card className="p-4">
           <p className="text-sm text-gray-600">Spent</p>
-          <p className="mt-1 text-xl font-semibold tabular-nums text-gray-900">{loaded ? formatINR(expense) : <Skeleton className="h-7 w-24" />}</p>
+          <p className="mt-1 text-xl font-medium tabular-nums text-gray-900">{loaded ? formatINR(expense) : <Skeleton className="h-7 w-24" />}</p>
         </Card>
         <Card className="p-4">
           <p className="text-sm text-gray-600">Net</p>
-          <p className={`mt-1 text-xl font-semibold tabular-nums ${net >= 0 ? 'text-green-700' : 'text-red-700'}`}>{loaded ? <>{net >= 0 ? '+' : '−'}{formatINR(Math.abs(net))}</> : <Skeleton className="h-7 w-24" />}</p>
+          <p className={`mt-1 text-xl font-medium tabular-nums ${net >= 0 ? 'text-green-700' : 'text-red-700'}`}>{loaded ? <>{net >= 0 ? '+' : '−'}{formatINR(Math.abs(net))}</> : <Skeleton className="h-7 w-24" />}</p>
         </Card>
       </div>
 
       <Card>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-medium">Where the money went</h2>
-          <Link className="text-sm text-gray-700 underline" to="/reports">Reports</Link>
+          <Link className="text-sm text-gray-900 underline" to="/reports">Reports</Link>
         </div>
         {!loaded ? (
           <ListSkeleton rows={3} label="Loading spending" />
@@ -173,7 +173,7 @@ export function Dashboard() {
             {topSpend.map((row) => (
               <li key={row.name}>
                 <div className="mb-1 flex justify-between text-sm">
-                  <span className="truncate pr-3 text-gray-800">{row.name}</span>
+                  <span className="truncate pr-3 text-gray-900">{row.name}</span>
                   <span className="shrink-0 tabular-nums text-gray-900">{formatINR(row.total)}</span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-gray-100" role="presentation">
@@ -188,7 +188,7 @@ export function Dashboard() {
       <Card>
         <div className="mb-2 flex items-center justify-between">
           <h2 className="font-medium">Recent transactions</h2>
-          <Link className="text-sm text-gray-700 underline" to="/transactions">View all</Link>
+          <Link className="text-sm text-gray-900 underline" to="/transactions">View all</Link>
         </div>
         {!loaded ? (
           <ListSkeleton rows={4} label="Loading transactions" />

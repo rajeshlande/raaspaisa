@@ -89,7 +89,7 @@ export function Reports() {
           <Empty>No spending in {monthLabel(month)}.</Empty>
         ) : (
           <>
-            <p className="text-sm text-gray-700">Total spent: <span className="font-semibold">{formatINR(byCategory.total)}</span></p>
+            <p className="text-sm text-gray-900">Total spent: <span className="font-medium">{formatINR(byCategory.total)}</span></p>
             <ul className="space-y-3">
               {byCategory.rows.map((r) => (
                 <li key={r.id} className="space-y-1">

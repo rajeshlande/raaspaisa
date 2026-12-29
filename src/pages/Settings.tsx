@@ -52,7 +52,7 @@ export function Settings() {
 
       <Card className="space-y-4">
         <h2 className="font-medium">Display</h2>
-        <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium text-gray-800">
+        <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium text-gray-900">
           Start with the sidebar collapsed
           <input
             type="checkbox"

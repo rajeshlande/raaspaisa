@@ -52,16 +52,16 @@ function sideLinkClass(isActive: boolean, collapsed: boolean) {
   const layout = collapsed ? 'justify-center' : 'px-3';
   const state = isActive
     ? 'bg-gray-100 font-medium text-gray-900 shadow-[inset_3px_0_0_var(--color-blue-600)]'
-    : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900';
+    : 'text-gray-900 hover:bg-gray-50 hover:text-gray-900';
   return `${base} ${layout} ${state}`;
 }
 
 function tabClass(active: boolean) {
-  return `flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs transition-colors ${active ? 'font-semibold text-gray-900' : 'text-gray-600 hover:text-gray-900'}`;
+  return `flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs transition-colors ${active ? 'font-medium text-gray-900' : 'text-gray-600 hover:text-gray-900'}`;
 }
 
 function tabIconClass(active: boolean) {
-  return `grid h-8 w-14 place-items-center rounded-full transition-colors ${active ? 'bg-gray-100' : ''}`;
+  return `grid h-8 w-14 place-items-center rounded-lg transition-colors ${active ? 'bg-gray-100' : ''}`;
 }
 
 function BottomTab({ to, label, icon: Icon, end }: { to: string; label: string; icon: LucideIcon; end?: boolean }) {
@@ -118,7 +118,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className={`flex h-14 shrink-0 items-center px-3 ${collapsed ? 'justify-center' : 'justify-between'}`}>
           <span className="flex min-w-0 items-center gap-2">
             <img src="/app-icon-white.png" alt={collapsed ? 'Raas Paisa' : ''} aria-hidden={collapsed ? undefined : true} className="size-8 shrink-0 rounded-lg" />
-            {!collapsed && <span className="truncate font-semibold">Raas Paisa</span>}
+            {!collapsed && <span className="truncate font-medium">Raas Paisa</span>}
           </span>
           {!collapsed && (
             <button onClick={toggle} aria-expanded={true} aria-label="Collapse sidebar" title="Collapse sidebar" className="grid min-h-11 min-w-11 place-items-center rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900">
@@ -137,7 +137,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {collapsed ? (
                 i > 0 && <hr className="mx-2 mb-1 border-gray-200" />
               ) : (
-                <h2 className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-gray-500">{section.title}</h2>
+                <h2 className="px-3 pb-1 text-xs font-medium text-gray-500">{section.title}</h2>
               )}
               {section.items.map(({ to, label, icon: Icon }) => (
                 <NavLink key={to} to={to} end={to === '/'} title={collapsed ? label : undefined} aria-label={collapsed ? label : undefined} className={({ isActive }) => sideLinkClass(isActive, collapsed)}>
@@ -192,11 +192,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="max-h-[80dvh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
             <div className="mb-2 flex items-center justify-between">
               <span className="font-medium">More</span>
-              <button onClick={() => setMoreOpen(false)} className="min-h-11 px-3 text-gray-700">Close</button>
+              <button onClick={() => setMoreOpen(false)} className="min-h-11 px-3 text-gray-900">Close</button>
             </div>
             {moreSections.map((section) => (
               <div key={section.title} className="mt-3">
-                <h2 className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-gray-500">{section.title}</h2>
+                <h2 className="px-3 pb-1 text-xs font-medium text-gray-500">{section.title}</h2>
                 <ul className="grid gap-1">
                   {section.items.map(({ to, label, icon: Icon }) => (
                     <li key={to}>

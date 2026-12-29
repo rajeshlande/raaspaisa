@@ -6,7 +6,7 @@ export function NotFound() {
     <main className="grid min-h-dvh place-items-center p-4">
       <Card className="max-w-sm space-y-3 text-center">
         <p className="text-sm text-gray-600">404</p>
-        <h1 className="text-xl font-semibold">Page not found</h1>
+        <h1 className="text-xl font-medium">Page not found</h1>
         <Link to="/" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-gray-900 px-4 text-sm font-medium text-white">Go to dashboard</Link>
       </Card>
     </main>

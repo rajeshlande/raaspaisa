@@ -67,11 +67,11 @@ export function Budgets() {
 
       {hasBudgets && (
         <div className="grid gap-4 sm:grid-cols-3">
-          <Card><p className="text-sm text-gray-600">Budgeted</p><p className="text-2xl font-semibold">{formatINR(totalBudget)}</p></Card>
-          <Card><p className="text-sm text-gray-600">Spent</p><p className="text-2xl font-semibold">{formatINR(totalSpent)}</p></Card>
+          <Card><p className="text-sm text-gray-600">Budgeted</p><p className="text-2xl font-medium">{formatINR(totalBudget)}</p></Card>
+          <Card><p className="text-sm text-gray-600">Spent</p><p className="text-2xl font-medium">{formatINR(totalSpent)}</p></Card>
           <Card>
             <p className="text-sm text-gray-600">{totalSpent > totalBudget ? 'Over by' : 'Left'}</p>
-            <p className={`text-2xl font-semibold ${totalSpent > totalBudget ? 'text-red-700' : ''}`}>{formatINR(Math.abs(totalBudget - totalSpent))}</p>
+            <p className={`text-2xl font-medium ${totalSpent > totalBudget ? 'text-red-700' : ''}`}>{formatINR(Math.abs(totalBudget - totalSpent))}</p>
           </Card>
         </div>
       )}
@@ -125,7 +125,7 @@ function BudgetRow({ categoryId, name, month, budgetId, budget, spent }: {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate font-medium">{name}</p>
-            <p className={`text-sm ${over ? 'font-semibold text-red-700' : 'text-gray-600'}`}>
+            <p className={`text-sm ${over ? 'font-medium text-red-700' : 'text-gray-600'}`}>
               {budget === null ? `Spent ${formatINR(spent)}, no budget set` : over ? `Over by ${formatINR(spent - budget)}` : `${formatINR(budget - spent)} left of ${formatINR(budget)}`}
             </p>
           </div>
@@ -136,7 +136,7 @@ function BudgetRow({ categoryId, name, month, budgetId, budget, spent }: {
           </div>
         )}
         <form onSubmit={onSubmit} className="flex items-end gap-2">
-          <label className="grid flex-1 gap-1 text-sm font-medium text-gray-800">
+          <label className="grid flex-1 gap-1 text-sm font-medium text-gray-900">
             Monthly budget (₹)
             <Input type="number" inputMode="decimal" step="0.01" min="0" placeholder="Not set" value={value} onChange={(e) => setValue(e.target.value)} />
           </label>

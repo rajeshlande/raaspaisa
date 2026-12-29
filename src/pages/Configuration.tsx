@@ -9,7 +9,7 @@ import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkel
 export function Configuration() {
   return (
     <Page title="Configuration">
-      <p className="text-sm text-gray-700">Set up your categories and payment methods. Each category can have subcategories, one level deep. Defaults are added when you sign up.</p>
+      <p className="text-sm text-gray-900">Set up your categories and payment methods. Each category can have subcategories, one level deep. Defaults are added when you sign up.</p>
       <CategorySection kind="income" title="Income categories" hint="Where money comes from, for example Salary or Interest." />
       <CategorySection kind="expense" title="Expense categories" hint="What you spend on. Budgets are set on these, and a main category's budget includes its subcategories." />
       <PaymentMethodSection />
