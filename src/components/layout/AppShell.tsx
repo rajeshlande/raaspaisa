@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import {
   ArrowLeftRight,
   CreditCard,
+  PiggyBank,
   Ellipsis,
   Home,
   HandCoins,
@@ -25,6 +26,7 @@ const NAV = [
   { to: "/cards", label: "Credit cards", icon: CreditCard },
   { to: "/lending", label: "Lending", icon: HandCoins },
   { to: "/contacts", label: "Contacts", icon: Users },
+  { to: "/budgets", label: "Budgets", icon: PiggyBank },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -32,7 +34,7 @@ const NAV = [
 // The remaining destinations sit behind More.
 const MOBILE_LEFT = NAV.filter((n) => ["/", "/transactions"].includes(n.to));
 const MOBILE_RIGHT = NAV.filter((n) => ["/settings"].includes(n.to));
-const MORE_NAV = NAV.filter((n) => ["/accounts", "/networth", "/cards", "/lending", "/contacts"].includes(n.to));
+const MORE_NAV = NAV.filter((n) => ["/accounts", "/networth", "/cards", "/lending", "/contacts", "/budgets"].includes(n.to));
 
 /** Redirects anonymous visitors to /login, preserving where they were headed. */
 export function RequireAuth({ children }: { children: ReactNode }) {
