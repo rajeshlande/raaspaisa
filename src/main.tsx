@@ -19,7 +19,7 @@ function ConfigError() {
     <main className="mx-auto flex min-h-dvh max-w-[560px] items-center p-md">
       <EmptyState
         title="Raas Paisa isn't connected to Supabase yet"
-        body="Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your .env file (see .env.example), then restart the dev server."
+        body="Copy .env.example to .env.local, set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, then restart the dev server."
       />
     </main>
   );

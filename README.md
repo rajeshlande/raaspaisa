@@ -33,15 +33,20 @@ Drizzle ORM, and Supabase, deployable on **Cloudflare Workers** as a PWA.
 
 ```bash
 npm install
-cp .env.example .env          # then fill in your Supabase values
+cp .env.example .env.local    # then fill in your Supabase values
 ```
 
-`.env`:
+`.env.local` (git-ignored, read automatically by Vite):
 
 ```bash
 VITE_SUPABASE_URL=https://YOUR-PROJECT.supabase.co
 VITE_SUPABASE_ANON_KEY=your-anon-key
 ```
+
+Restart `npm run dev` after editing it, because Vite reads env files at startup.
+Use `.env.local` rather than `.env` for personal values. Both are git-ignored,
+but `.env.local` is Vite's convention for local-only settings. Never put the
+service-role key in any of these files.
 
 ### 1. Create the database
 
@@ -83,8 +88,9 @@ npx wrangler login            # one-time
 npx wrangler deploy           # serves dist/ via worker/index.js SPA fallback
 ```
 
-Set the same two `VITE_SUPABASE_*` secrets as build environment variables in
-your Cloudflare project (or via `wrangler secret put`). `wrangler.toml`
+Set the same two `VITE_SUPABASE_*` values as build environment variables in
+your Cloudflare project. Vite inlines them at build time, so they must be set
+before `npm run build`. `wrangler.toml`
 already points the Worker's `assets` at `./dist`.
 
 ## Project layout
