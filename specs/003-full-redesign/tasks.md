@@ -9,6 +9,8 @@
 - [x] T006 Dashboard and Networth audited (FR-007): token classes only, no gradient, glow, or decorative eyebrow. Open: D002 (three stat cards on Networth) still needs your answer, and the card row is unchanged
 - [x] T007 Transactions, Accounts, Credit cards, Lending audited (FR-007): tracked labels use DESIGN.md label-caps; no slop tells found
 - [x] T008 Budgets, Reports, Settings audited (FR-007): same result as T007; Reports table header uses label-caps
+- [x] T009 Signature applied: tabular numerals on the body, so every ₹ figure aligns (direction chosen by the user). D002 keep: three cards on Networth.
+- [x] T009b Character reviewed against every heading and empty state: copy is already plain and direct. No banned words in UI text. No copy changes needed
 - [ ] T009 Motion and accessibility pass (FR-008, SC-003)
 - [ ] T010 Browser check when Chromium is available (SC-001 to SC-004 on the rendered app)
 - [ ] T011 CHANGELOG line per step; design-deviations.md updated

@@ -110,6 +110,8 @@
     @apply bg-background text-on-surface font-sans antialiased;
     font-size: 16px;
     line-height: 1.5;
+    /* Signature: every figure is tabular, so ₹ amounts align in columns. */
+    font-variant-numeric: tabular-nums;
   }
 
   h1 {
