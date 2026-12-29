@@ -5,19 +5,21 @@
  * reference these utilities and never use raw hex.
  */
 @theme {
-  --color-primary: #111827;
-  --color-on-primary: #ffffff;
-  --color-secondary: #475569;
-  --color-on-secondary: #ffffff;
-  --color-muted: #737373;
-  --color-tertiary: #2563eb;
-  --color-on-tertiary: #ffffff;
-  --color-surface: #ffffff;
-  --color-on-surface: #111827;
-  --color-surface-muted: #f2f4f6;
-  --color-background: #f7f7f5;
-  --color-border-subtle: rgba(17, 24, 39, 0.08);
-  --color-field-border: #6b7280;
+  /* Colors reference runtime variables so the same classes work in light and
+     dark. Values live in :root (light) and :root.dark (dark) below. */
+  --color-primary: var(--ds-primary);
+  --color-on-primary: var(--ds-on-primary);
+  --color-secondary: var(--ds-secondary);
+  --color-on-secondary: var(--ds-on-secondary);
+  --color-muted: var(--ds-muted);
+  --color-tertiary: var(--ds-tertiary);
+  --color-on-tertiary: var(--ds-on-tertiary);
+  --color-surface: var(--ds-surface);
+  --color-on-surface: var(--ds-on-surface);
+  --color-surface-muted: var(--ds-surface-muted);
+  --color-background: var(--ds-background);
+  --color-border-subtle: var(--ds-border-subtle);
+  --color-field-border: var(--ds-field-border);
 
   --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
@@ -56,9 +58,46 @@
   }
 }
 
+/*
+ * LIGHT: DESIGN.md "Calm Default" colors (normative).
+ * DARK: proposed palette, NOT yet in DESIGN.md. DESIGN.md requires paired dark
+ * tokens to be defined and reviewed before shipping dark mode. Each pair here
+ * passes the WCAG contrast checks listed in the README "Dark mode" section.
+ * Do not treat these values as final until the design owner approves them.
+ */
 @layer base {
   :root {
     color-scheme: light;
+    --ds-primary: #111827;
+    --ds-on-primary: #ffffff;
+    --ds-secondary: #475569;
+    --ds-on-secondary: #ffffff;
+    --ds-muted: #737373;
+    --ds-tertiary: #2563eb;
+    --ds-on-tertiary: #ffffff;
+    --ds-surface: #ffffff;
+    --ds-on-surface: #111827;
+    --ds-surface-muted: #f2f4f6;
+    --ds-background: #f7f7f5;
+    --ds-border-subtle: rgba(17, 24, 39, 0.08);
+    --ds-field-border: #6b7280;
+  }
+
+  :root.dark {
+    color-scheme: dark;
+    --ds-primary: #f3f4f6;
+    --ds-on-primary: #111827;
+    --ds-secondary: #a9b4c2;
+    --ds-on-secondary: #0e1116;
+    --ds-muted: #9ca3af;
+    --ds-tertiary: #60a5fa;
+    --ds-on-tertiary: #0b1220;
+    --ds-surface: #171b22;
+    --ds-on-surface: #f3f4f6;
+    --ds-surface-muted: #1f242d;
+    --ds-background: #0e1116;
+    --ds-border-subtle: rgba(243, 244, 246, 0.08);
+    --ds-field-border: #8b95a3;
   }
 
   html {

@@ -4,12 +4,13 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { useAccounts, useContacts, useLoanPayments, useLoans, useTransactions } from "@/hooks/data";
 import { cardStatus, loanStatus, monthlySeries, monthTotals, networth } from "@/lib/finance";
 import { inr, monthKey, signedInr } from "@/lib/format";
-import { chartColors } from "@/lib/theme";
+import { useChartColors } from "@/lib/theme";
 import { Badge, Card, EmptyState, LoadingBlock, StatCard } from "@/components/ui";
 import { errorMessage } from "@/lib/utils";
 import { format, addMonths, startOfDay } from "date-fns";
 
 export function Dashboard() {
+  const chartColors = useChartColors();
   const accounts = useAccounts();
   const txs = useTransactions();
   const loans = useLoans();

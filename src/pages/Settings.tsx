@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/auth";
+import { useTheme, type ThemePreference } from "@/hooks/theme";
 import { useCategories, useTableWrite, useUpdateProfile } from "@/hooks/data";
 import { supabase } from "@/lib/supabase";
 import { Badge, Button, Card, Field, Input, Select } from "@/components/ui";
@@ -25,6 +26,8 @@ export function Settings() {
         <h1>Settings</h1>
         <p className="text-[14px] text-secondary">Profile, categories, and your session.</p>
       </header>
+
+      <AppearanceCard />
 
       <ProfileCard
         key={profile.data?.display_name ?? "none"}
@@ -136,6 +139,47 @@ function CategoriesCard() {
         {system.map((c) => (
           <Badge key={c.id}>{c.name}</Badge>
         ))}
+      </div>
+    </Card>
+  );
+}
+
+const THEME_OPTIONS: { value: ThemePreference; label: string; hint: string }[] = [
+  { value: "system", label: "System", hint: "Follow my device" },
+  { value: "light", label: "Light", hint: "Always light" },
+  { value: "dark", label: "Dark", hint: "Always dark" },
+];
+
+function AppearanceCard() {
+  const { preference, setPreference } = useTheme();
+  return (
+    <Card className="flex flex-col gap-md">
+      <div>
+        <h2>Appearance</h2>
+        <p className="text-[14px] text-secondary">Choose light or dark. This is saved on this device.</p>
+      </div>
+      <div role="radiogroup" aria-label="Theme" className="grid grid-cols-1 gap-sm sm:grid-cols-3">
+        {THEME_OPTIONS.map((opt) => {
+          const selected = preference === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              onClick={() => setPreference(opt.value)}
+              className={
+                "flex min-h-[44px] flex-col items-start gap-xs rounded-md px-md py-sm text-left transition-colors " +
+                (selected
+                  ? "bg-surface-muted text-on-surface ring-1 ring-inset ring-border-subtle"
+                  : "bg-surface text-secondary hover:text-on-surface")
+              }
+            >
+              <span className="text-[14px] font-medium">{opt.label}</span>
+              <span className="text-[12px] text-secondary">{opt.hint}</span>
+            </button>
+          );
+        })}
       </div>
     </Card>
   );

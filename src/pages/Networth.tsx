@@ -4,11 +4,12 @@ import { Button, Card, EmptyState, LoadingBlock } from "@/components/ui";
 import { useAccounts, useCaptureSnapshot, useNetworthSnapshots, useTransactions } from "@/hooks/data";
 import { accountBalance, isAsset, isLiability, networth } from "@/lib/finance";
 import { fmtDate, inr, inrPrecise } from "@/lib/format";
-import { chartColors } from "@/lib/theme";
+import { useChartColors } from "@/lib/theme";
 import { ACCOUNT_TYPE_LABEL } from "@/lib/types";
 import { errorMessage } from "@/lib/utils";
 
 export function Networth() {
+  const chartColors = useChartColors();
   const accounts = useAccounts();
   const txs = useTransactions();
   const snapshots = useNetworthSnapshots();

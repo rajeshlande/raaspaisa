@@ -130,7 +130,35 @@ are intentionally not added as tokens:
   labels instead of green/red. Add tokens to DESIGN.md before introducing them.
 - **Chart palette.** Charts reuse `primary` and `muted` from `src/lib/theme.ts`.
 - **Form error component.** Errors render as `role="alert"` text below the field.
-- **Dark mode.** Not defined; the app is light-only (`color-scheme: light`).
+- **Dark mode.** Proposed palette only; see the Dark mode section below. It needs approval.
+
+## Dark mode
+
+Settings → Appearance offers **System**, **Light**, or **Dark**. The choice is
+saved on the device. A small script in `index.html` applies it before the first
+paint, so there is no flash.
+
+**Status: the dark palette is proposed, not yet approved.** DESIGN.md says dark
+mode needs paired dark tokens, reviewed against the same contrast pairs, and
+not a mechanical inversion. The light palette is the normative DESIGN.md set.
+The dark set in `src/index.css` (`:root.dark`) is a proposal, and it must be
+approved and copied into DESIGN.md before it counts as official.
+
+Contrast checks for the proposed dark pairs (WCAG 2.x):
+
+| Pair | Ratio | Needs |
+|---|---|---|
+| on-surface on surface | 15.7:1 | 4.5:1 |
+| on-surface on background | 17.2:1 | 4.5:1 |
+| secondary on surface | 8.2:1 | 4.5:1 |
+| muted on surface | 6.8:1 | 4.5:1 |
+| on-primary on primary (button) | 16.1:1 | 4.5:1 |
+| on-tertiary on tertiary (hover) | 7.4:1 | 4.5:1 |
+| secondary button text | 9.0:1 | 4.5:1 |
+| field border on surface | 5.7:1 | 3:1 |
+| focus ring on surface | 6.8:1 | 3:1 |
+
+Charts use a matching palette from `src/lib/theme.ts`.
 
 ## Notes / scope
 
