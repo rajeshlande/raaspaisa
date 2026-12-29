@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { useAccounts, useCategories, useCreateMutation, type TxKind } from '../hooks/data';
 import { Button, ErrorText, Field, Input, Select } from '../components/ui';
+import { PREF_KEYS, readPref } from '../hooks/prefs';
 
 export function AddTransaction() {
   const navigate = useNavigate();
@@ -48,7 +49,7 @@ export function AddTransaction() {
             </div>
             <Field label="Amount (₹)"><Input name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" required /></Field>
             <Field label="Account">
-              <Select name="account_id" required defaultValue="">
+              <Select name="account_id" required defaultValue={readPref(PREF_KEYS.defaultAccount) ?? ''}>
                 <option value="" disabled>Choose an account</option>
                 {accounts.data?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
               </Select>
