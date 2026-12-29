@@ -92,7 +92,7 @@ export function Dashboard() {
                   <CartesianGrid vertical={false} stroke={chartColors.grid} />
                   <XAxis dataKey="name" tick={{ fill: chartColors.axis, fontSize: 12 }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fill: chartColors.axis, fontSize: 12 }} axisLine={false} tickLine={false} width={64} tickFormatter={(v: number) => inr(v)} />
-                  <Tooltip formatter={(v: number) => inr(v)} />
+                  <Tooltip formatter={(v) => inr(Number(v))} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
                   <Bar dataKey="Income" fill={chartColors.primary} radius={[4, 4, 0, 0]} />
                   <Bar dataKey="Expense" fill={chartColors.muted} radius={[4, 4, 0, 0]} />

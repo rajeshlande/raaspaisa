@@ -83,7 +83,7 @@ export function Networth() {
                     <CartesianGrid vertical={false} stroke={chartColors.grid} />
                     <XAxis dataKey="date" tick={{ fill: chartColors.axis, fontSize: 12 }} axisLine={false} tickLine={false} />
                     <YAxis tick={{ fill: chartColors.axis, fontSize: 12 }} axisLine={false} tickLine={false} width={80} tickFormatter={(v: number) => inr(v)} />
-                    <Tooltip formatter={(v: number) => inr(v)} />
+                    <Tooltip formatter={(v) => inr(Number(v))} />
                     <Line type="monotone" dataKey="networth" stroke={chartColors.primary} strokeWidth={2} dot={false} />
                   </LineChart>
                 </ResponsiveContainer>
