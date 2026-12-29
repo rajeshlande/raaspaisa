@@ -9,6 +9,7 @@ import { Accounts } from './pages/Accounts';
 import { Contacts } from './pages/Contacts';
 import { Configuration } from './pages/Configuration';
 import { Placeholder } from './pages/Placeholder';
+import { Profile } from './pages/Profile';
 import { NotFound } from './pages/NotFound';
 
 function Protected({ children }: { children: React.ReactNode }) {
@@ -36,7 +37,7 @@ export function App() {
       <Route path="/lending" element={<Protected><Placeholder title="Lending / Borrowing" note="Loans to and from your contacts, with repayments, are coming next." /></Protected>} />
       <Route path="/reports" element={<Protected><Placeholder title="Reports" note="Income and spending reports are coming next." /></Protected>} />
       <Route path="/settings" element={<Protected><Placeholder title="Settings" note="Theme and preferences are coming next." /></Protected>} />
-      <Route path="/profile" element={<Protected><Placeholder title="Profile" note="Your profile details are coming next." /></Protected>} />
+      <Route path="/profile" element={<Protected><Profile /></Protected>} />
       <Route path="/home" element={<Navigate to="/" replace />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
