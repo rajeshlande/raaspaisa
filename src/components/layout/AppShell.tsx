@@ -118,12 +118,12 @@ export function AppShell() {
         </div>
       </main>
 
-      {/* Mobile floating action button: the one primary action on phones, centred over the bar. */}
+      {/* Mobile Add button: raised notch centred on the top edge of the bottom bar (bar is 56px tall). */}
       <Button
         type="button"
         onClick={onAdd}
         aria-label="Add transaction"
-        className="fixed left-1/2 z-[100] h-[56px] w-[56px] -translate-x-1/2 rounded-full px-0 shadow-float md:hidden bottom-[calc(72px+env(safe-area-inset-bottom)+8px)]"
+        className="fixed left-1/2 z-[110] h-[56px] w-[56px] -translate-x-1/2 rounded-full px-0 shadow-float ring-4 ring-background md:hidden bottom-[calc(28px+env(safe-area-inset-bottom))]"
       >
         <Plus size={24} aria-hidden="true" />
       </Button>
