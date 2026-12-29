@@ -1,0 +1,138 @@
+-- Raas Paisa schema. Single source of truth. Schema version 0.1.0.
+-- Apply in the Supabase SQL editor. Re-running is safe for new objects.
+
+create extension if not exists pgcrypto;
+
+create table if not exists public.accounts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 80),
+  kind text not null check (kind in ('bank', 'cash', 'wallet', 'credit_card', 'investment', 'other')),
+  opening_balance numeric(14,2) not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.contacts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 80),
+  phone text,
+  relation text check (relation in ('family', 'friend', 'colleague', 'other')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.categories (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 60),
+  kind text not null check (kind in ('income', 'expense')),
+  created_at timestamptz not null default now(),
+  unique (user_id, name, kind)
+);
+
+create table if not exists public.transactions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  account_id uuid not null references public.accounts (id) on delete cascade,
+  category_id uuid references public.categories (id) on delete set null,
+  kind text not null check (kind in ('income', 'expense')),
+  amount numeric(14,2) not null check (amount > 0),
+  occurred_on date not null default current_date,
+  note text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists accounts_user_id_idx on public.accounts (user_id);
+create index if not exists contacts_user_id_idx on public.contacts (user_id);
+create index if not exists categories_user_id_idx on public.categories (user_id);
+create index if not exists transactions_user_date_idx on public.transactions (user_id, occurred_on desc);
+create index if not exists transactions_account_id_idx on public.transactions (account_id);
+create index if not exists transactions_category_id_idx on public.transactions (category_id);
+
+alter table public.accounts enable row level security;
+alter table public.contacts enable row level security;
+alter table public.categories enable row level security;
+alter table public.transactions enable row level security;
+
+drop policy if exists "owner accounts" on public.accounts;
+create policy "owner accounts" on public.accounts
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+drop policy if exists "owner contacts" on public.contacts;
+create policy "owner contacts" on public.contacts
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+drop policy if exists "owner categories" on public.categories;
+create policy "owner categories" on public.categories
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+drop policy if exists "owner transactions" on public.transactions;
+create policy "owner transactions" on public.transactions
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+-- Keeps the category kind consistent with the transaction kind.
+create or replace function public.check_transaction_category()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.category_id is not null and not exists (
+    select 1 from public.categories c
+    where c.id = new.category_id and c.kind = new.kind and c.user_id = new.user_id
+  ) then
+    raise exception 'category does not match transaction kind or owner';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists transactions_category_check on public.transactions;
+create trigger transactions_category_check
+  before insert or update on public.transactions
+  for each row execute function public.check_transaction_category();
+
+-- Default categories for new users (Indian personal-finance set).
+create or replace function public.seed_default_categories()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.categories (user_id, name, kind) values
+    (new.id, 'Salary', 'income'),
+    (new.id, 'Business', 'income'),
+    (new.id, 'Interest', 'income'),
+    (new.id, 'Groceries', 'expense'),
+    (new.id, 'Rent', 'expense'),
+    (new.id, 'EMI / Loans', 'expense'),
+    (new.id, 'Utilities', 'expense'),
+    (new.id, 'Transport', 'expense'),
+    (new.id, 'Dining', 'expense'),
+    (new.id, 'Medical', 'expense'),
+    (new.id, 'Festivals', 'expense'),
+    (new.id, 'Other', 'expense')
+  on conflict do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created_categories on auth.users;
+create trigger on_auth_user_created_categories
+  after insert on auth.users
+  for each row execute function public.seed_default_categories();
+
+-- Schema version marker, read by the app and by you when checking the setup.
+create table if not exists public.schema_version (
+  version text primary key
+);
+insert into public.schema_version (version) values ('0.1.0') on conflict do nothing;

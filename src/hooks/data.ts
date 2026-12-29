@@ -1,0 +1,84 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '../lib/supabase';
+
+export type AccountKind = 'bank' | 'cash' | 'wallet' | 'credit_card' | 'investment' | 'other';
+export type Relation = 'family' | 'friend' | 'colleague' | 'other';
+export type TxKind = 'income' | 'expense';
+
+export interface Account { id: string; name: string; kind: AccountKind; opening_balance: number }
+export interface Contact { id: string; name: string; phone: string | null; relation: Relation | null }
+export interface Category { id: string; name: string; kind: TxKind }
+export interface Transaction {
+  id: string;
+  account_id: string;
+  category_id: string | null;
+  kind: TxKind;
+  amount: number;
+  occurred_on: string;
+  note: string | null;
+}
+
+function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message);
+  return res.data as T;
+}
+
+export function useAccounts() {
+  return useQuery({
+    queryKey: ['accounts'],
+    queryFn: async () =>
+      unwrap<Account[]>(await supabase.from('accounts').select('id,name,kind,opening_balance').order('name')),
+  });
+}
+
+export function useContacts() {
+  return useQuery({
+    queryKey: ['contacts'],
+    queryFn: async () =>
+      unwrap<Contact[]>(await supabase.from('contacts').select('id,name,phone,relation').order('name')),
+  });
+}
+
+export function useCategories() {
+  return useQuery({
+    queryKey: ['categories'],
+    queryFn: async () => unwrap<Category[]>(await supabase.from('categories').select('id,name,kind').order('name')),
+  });
+}
+
+export function useTransactions() {
+  return useQuery({
+    queryKey: ['transactions'],
+    queryFn: async () =>
+      unwrap<Transaction[]>(
+        await supabase
+          .from('transactions')
+          .select('id,account_id,category_id,kind,amount,occurred_on,note')
+          .order('occurred_on', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(200),
+      ),
+  });
+}
+
+export function useCreateMutation<T extends object>(table: string, keys: string[]) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (values: T) => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Not signed in');
+      unwrap(await supabase.from(table).insert({ ...values, user_id: auth.user.id }).select().single());
+    },
+    onSuccess: () => keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
+  });
+}
+
+export function useDeleteMutation(table: string, keys: string[]) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      unwrap(await supabase.from(table).delete().eq('id', id));
+    },
+    onSuccess: () => keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
+  });
+}
