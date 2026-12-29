@@ -9,9 +9,12 @@ import type {
   Account,
   Category,
   Contact,
+  HiddenItem,
+  HideableType,
   Loan,
   LoanPayment,
   NetworthSnapshot,
+  PaymentMethod,
   Transaction,
 } from "@/lib/types";
 
@@ -36,6 +39,8 @@ export const qk = {
   loans: ["loans"] as const,
   payments: ["loan_payments"] as const,
   snapshots: ["networth_snapshots"] as const,
+  paymentMethods: ["payment_methods"] as const,
+  hidden: ["user_hidden_items"] as const,
 };
 
 /* ------------------------------- reads --------------------------------- */
@@ -165,5 +170,40 @@ export function useUpdateProfile() {
     mutationFn: async (v: { id: string; display_name: string }) =>
       must(supabase.from("profiles").update({ display_name: v.display_name }).eq("id", v.id).select()),
     onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
+/* ----------------- configurable categories & payment methods ------------- */
+
+export function usePaymentMethods() {
+  return useQuery({
+    queryKey: qk.paymentMethods,
+    queryFn: async (): Promise<PaymentMethod[]> =>
+      must(supabase.from("payment_methods").select("*").order("name")),
+  });
+}
+
+/** The signed-in user's hide list. Hidden items stay in the lists, just not in pickers. */
+export function useHiddenItems() {
+  return useQuery({
+    queryKey: qk.hidden,
+    queryFn: async (): Promise<HiddenItem[]> =>
+      must(supabase.from("user_hidden_items").select("item_type, item_id")),
+  });
+}
+
+/** Hide or show a built-in category or payment method for this user only. */
+export function useSetHidden() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { type: HideableType; id: string; hide: boolean }) => {
+      if (v.hide) {
+        return must(supabase.from("user_hidden_items").insert({ item_type: v.type, item_id: v.id }).select());
+      }
+      return must(
+        supabase.from("user_hidden_items").delete().eq("item_type", v.type).eq("item_id", v.id),
+      );
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.hidden }),
   });
 }

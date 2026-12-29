@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Badge, Button, Card, EmptyState, Field, Input, LoadingBlock, Modal, Select, Textarea } from "@/components/ui";
-import { useAccounts, useCategories, useTableWrite, useTransactions } from "@/hooks/data";
+import { useAccounts, useCategories, useHiddenItems, usePaymentMethods, useTableWrite, useTransactions } from "@/hooks/data";
 import { monthKey, fmtDate, inrPrecise, parseAmount, todayISO } from "@/lib/format";
 import { monthTotals } from "@/lib/finance";
 import { inr } from "@/lib/format";
@@ -18,8 +18,10 @@ export function Transactions() {
   const [month, setMonth] = useState(monthKey());
   const [editing, setEditing] = useState<Transaction | "new" | null>(null);
 
+  const paymentMethods = usePaymentMethods();
   const accountName = useMemo(() => new Map((accounts.data ?? []).map((a) => [a.id, a.name])), [accounts.data]);
   const catName = useMemo(() => new Map((categories.data ?? []).map((c) => [c.id, c.name])), [categories.data]);
+  const pmName = useMemo(() => new Map((paymentMethods.data ?? []).map((p) => [p.id, p.name])), [paymentMethods.data]);
 
   const rows = (txs.data ?? []).filter(
     (t) =>
@@ -93,6 +95,7 @@ export function Transactions() {
                   <p className="truncate text-[12px] text-secondary">
                     {fmtDate(t.occurred_on)} · {accountName.get(t.account_id) ?? "Account"}
                     {t.type === "transfer" && ` → ${accountName.get(t.to_account_id ?? "") ?? "Account"}`}
+                    {t.payment_method_id && pmName.get(t.payment_method_id) ? ` · ${pmName.get(t.payment_method_id)}` : ""}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-sm">
@@ -142,9 +145,12 @@ export function TransactionForm({
   onDone: () => void;
 }) {
   const categories = useCategories();
+  const paymentMethods = usePaymentMethods();
+  const hidden = useHiddenItems();
   const write = useTableWrite("transactions");
 
   const [type, setType] = useState<TxType>(initial?.type ?? defaults?.type ?? "expense");
+  const [paymentId, setPaymentId] = useState(initial?.payment_method_id ?? "");
   const [amount, setAmount] = useState(initial ? String(initial.amount) : "");
   const [date, setDate] = useState(initial?.occurred_on ?? todayISO());
   const [accountId, setAccountId] = useState(initial?.account_id ?? defaults?.account_id ?? accounts[0]?.id ?? "");
@@ -154,7 +160,15 @@ export function TransactionForm({
   const [error, setError] = useState<string | null>(null);
 
   const kind = type === "income" ? "income" : "expense";
-  const cats = (categories.data ?? []).filter((c) => c.kind === kind);
+  // Hidden items are left out of pickers, except the one already on this transaction.
+  const hiddenCats = new Set((hidden.data ?? []).filter((h) => h.item_type === "category").map((h) => h.item_id));
+  const hiddenPms = new Set((hidden.data ?? []).filter((h) => h.item_type === "payment_method").map((h) => h.item_id));
+  const cats = (categories.data ?? []).filter(
+    (c) => c.kind === kind && (!hiddenCats.has(c.id) || c.id === initial?.category_id),
+  );
+  const pmOptions = (paymentMethods.data ?? []).filter(
+    (p) => !hiddenPms.has(p.id) || p.id === initial?.payment_method_id,
+  );
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -176,6 +190,7 @@ export function TransactionForm({
           account_id: accountId,
           to_account_id: type === "transfer" ? toAccountId : null,
           category_id: type === "transfer" ? null : categoryId || null,
+          payment_method_id: type === "transfer" ? null : paymentId || null,
           note: note.trim() || null,
         },
       });
@@ -230,14 +245,24 @@ export function TransactionForm({
           )}
         </Field>
       ) : (
-        <Field label="Category">
-          {(id) => (
-            <Select id={id} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-              <option value="">Uncategorised</option>
-              {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </Select>
-          )}
-        </Field>
+        <>
+          <Field label="Category">
+            {(id) => (
+              <Select id={id} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                <option value="">Uncategorised</option>
+                {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </Select>
+            )}
+          </Field>
+          <Field label="Payment method" hint="How the money moved. Manage these in Settings.">
+            {(id) => (
+              <Select id={id} value={paymentId} onChange={(e) => setPaymentId(e.target.value)}>
+                <option value="">Not recorded</option>
+                {pmOptions.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </Select>
+            )}
+          </Field>
+        </>
       )}
       <Field label="Note (optional)">{(id) => <Textarea id={id} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
       {error && <p role="alert" className="text-[14px]">{error}</p>}

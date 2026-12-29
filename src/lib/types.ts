@@ -48,7 +48,22 @@ export interface Transaction {
   account_id: string;
   to_account_id: string | null;
   category_id: string | null;
+  payment_method_id: string | null;
   note: string | null;
+}
+
+export interface PaymentMethod {
+  id: string;
+  user_id: string | null;
+  name: string;
+  is_system: boolean;
+}
+
+export type HideableType = "category" | "payment_method";
+
+export interface HiddenItem {
+  item_type: HideableType;
+  item_id: string;
 }
 
 export interface Contact {
