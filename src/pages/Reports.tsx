@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useCategories, useTransactionsSince } from '../hooks/data';
 import { formatINR } from '../lib/format';
-import { Card, Empty, Field, Page, Select } from '../components/ui';
+import { Card, ChipGroup, Empty, Page } from '../components/ui';
 
 function monthKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -83,16 +83,8 @@ export function Reports() {
       </Card>
 
       <Card className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 className="font-medium">Spending by category</h2>
-          <div className="w-44">
-            <Field label="Month">
-              <Select value={month} onChange={(e) => setMonth(e.target.value)}>
-                {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
-              </Select>
-            </Field>
-          </div>
-        </div>
+        <h2 className="font-medium">Spending by category</h2>
+        <ChipGroup label="Month" options={months.map((m) => ({ value: m, label: monthLabel(m) }))} value={month} onChange={setMonth} />
         {byCategory.rows.length === 0 ? (
           <Empty>No spending in {monthLabel(month)}.</Empty>
         ) : (

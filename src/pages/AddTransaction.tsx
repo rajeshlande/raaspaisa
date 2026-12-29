@@ -5,25 +5,12 @@ import { useAccounts, useCategories, useCreateMutation, usePaymentMethods, type 
 import { PREF_KEYS, readPref } from '../hooks/prefs';
 import { todayISO } from '../lib/dates';
 import { formatINR } from '../lib/format';
-import { Button, ErrorText, Field, Input } from '../components/ui';
+import { Button, Chip, ErrorText, Field, Input } from '../components/ui';
 
 function shiftISO(iso: string, days: number): string {
   const [y, m, d] = iso.split('-').map(Number);
   const dt = new Date(y, m - 1, d + days);
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-}
-
-function Chip({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onClick}
-      className={`min-h-11 rounded-full border px-4 text-sm font-medium transition-colors ${selected ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 bg-white text-gray-800 hover:bg-gray-50'}`}
-    >
-      {children}
-    </button>
-  );
 }
 
 export function AddTransaction() {

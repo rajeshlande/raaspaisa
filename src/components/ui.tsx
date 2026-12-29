@@ -58,3 +58,55 @@ export function ErrorText({ error }: { error: unknown }) {
   if (!error) return null;
   return <p role="alert" className="text-sm text-red-700">{error instanceof Error ? error.message : 'Something went wrong.'}</p>;
 }
+
+export function Chip({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      className={`min-h-11 shrink-0 rounded-full border px-4 text-sm font-medium transition-colors ${selected ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 bg-white text-gray-800 hover:bg-gray-50'}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** A group of chips with a visible label, for choosing one option from a short list. */
+export function ChipGroup<T extends string>({ label, options, value, onChange }: {
+  label: string; options: { value: T; label: string }[]; value: T; onChange: (v: T) => void;
+}) {
+  const id = `chips-${label.replace(/\s+/g, '-').toLowerCase()}`;
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-medium text-gray-800" id={id}>{label}</p>
+      <div role="group" aria-labelledby={id} className="flex flex-wrap gap-2">
+        {options.map((o) => (
+          <Chip key={o.value} selected={value === o.value} onClick={() => onChange(o.value)}>{o.label}</Chip>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Two-to-three option switch, the same style as the Expense / Income control. */
+export function Segmented<T extends string>({ label, options, value, onChange }: {
+  label: string; options: { value: T; label: string }[]; value: T; onChange: (v: T) => void;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="grid gap-2 rounded-xl bg-gray-100 p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+      {options.map((o) => (
+        <button
+          type="button"
+          key={o.value}
+          role="radio"
+          aria-checked={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={`min-h-11 rounded-lg px-3 text-sm font-medium ${value === o.value ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600'}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}

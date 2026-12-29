@@ -5,7 +5,7 @@ import {
   type Account, type AccountKind,
 } from '../hooks/data';
 import { formatINR } from '../lib/format';
-import { Button, Card, Empty, ErrorText, Field, Input, Page, Select } from '../components/ui';
+import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page } from '../components/ui';
 
 const KINDS: { value: AccountKind; label: string; icon: LucideIcon }[] = [
   { value: 'bank', label: 'Bank', icon: Landmark },
@@ -23,6 +23,7 @@ export function Accounts() {
   const totals = useAccountTotals();
   const create = useCreateMutation<Record<string, unknown>>('accounts', ['accounts']);
   const [open, setOpen] = useState(false);
+  const [addKind, setAddKind] = useState<AccountKind>('bank');
 
   // Balance = opening balance + income − expense, per account.
   const balances = useMemo(() => {
@@ -45,8 +46,8 @@ export function Accounts() {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     create.mutate(
-      { name: String(f.get('name')).trim(), kind: String(f.get('kind')), opening_balance: Number(f.get('opening_balance') || 0) },
-      { onSuccess: () => { setOpen(false); e.currentTarget.reset(); } },
+      { name: String(f.get('name')).trim(), kind: addKind, opening_balance: Number(f.get('opening_balance') || 0) },
+      { onSuccess: () => { setOpen(false); setAddKind('bank'); e.currentTarget.reset(); } },
     );
   }
 
@@ -71,7 +72,7 @@ export function Accounts() {
         <Card>
           <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
             <Field label="Name"><Input name="name" required maxLength={80} placeholder="HDFC savings" /></Field>
-            <Field label="Type"><Select name="kind" defaultValue="bank">{KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}</Select></Field>
+            <div className="sm:col-span-2"><ChipGroup label="Type" options={KINDS.map((k) => ({ value: k.value, label: k.label }))} value={addKind} onChange={setAddKind} /></div>
             <Field label="Opening balance (₹)"><Input name="opening_balance" type="number" step="0.01" defaultValue="0" /></Field>
             <div className="flex items-end"><Button type="submit" disabled={create.isPending}>Save account</Button></div>
             <div className="sm:col-span-2"><ErrorText error={create.error} /></div>
@@ -94,6 +95,7 @@ export function Accounts() {
 function AccountRow({ account, balance, txCount }: { account: Account; balance: number; txCount: number }) {
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [editKind, setEditKind] = useState<AccountKind>(account.kind);
   const update = useUpdateMutation<Record<string, unknown>>('accounts', ['accounts']);
   const del = useDeleteMutation('accounts', ['accounts', 'transactions']);
   const info = kindInfo(account.kind);
@@ -103,7 +105,7 @@ function AccountRow({ account, balance, txCount }: { account: Account; balance: 
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     update.mutate(
-      { id: account.id, values: { name: String(f.get('name')).trim(), kind: String(f.get('kind')), opening_balance: Number(f.get('opening_balance') || 0) } },
+      { id: account.id, values: { name: String(f.get('name')).trim(), kind: editKind, opening_balance: Number(f.get('opening_balance') || 0) } },
       { onSuccess: () => setEditing(false) },
     );
   }
@@ -114,7 +116,7 @@ function AccountRow({ account, balance, txCount }: { account: Account; balance: 
         <Card>
           <form onSubmit={onSave} className="grid gap-4 sm:grid-cols-2">
             <Field label="Name"><Input name="name" required maxLength={80} defaultValue={account.name} /></Field>
-            <Field label="Type"><Select name="kind" defaultValue={account.kind}>{KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}</Select></Field>
+            <div className="sm:col-span-2"><ChipGroup label="Type" options={KINDS.map((k) => ({ value: k.value, label: k.label }))} value={editKind} onChange={setEditKind} /></div>
             <Field label="Opening balance (₹)"><Input name="opening_balance" type="number" step="0.01" defaultValue={Number(account.opening_balance)} /></Field>
             <div className="flex items-end gap-2">
               <Button type="submit" disabled={update.isPending}>Save</Button>

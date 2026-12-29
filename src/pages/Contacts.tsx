@@ -7,7 +7,7 @@ import {
 import { formatINR } from '../lib/format';
 import { todayISO } from '../lib/dates';
 import { loanState } from '../lib/lending';
-import { Button, Card, Empty, ErrorText, Field, Input, Page, Select } from '../components/ui';
+import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, Segmented } from '../components/ui';
 
 const RELATIONS: [Relation, string][] = [['family', 'Family'], ['friend', 'Friend'], ['colleague', 'Colleague'], ['other', 'Other']];
 
@@ -18,6 +18,7 @@ export function Contacts() {
   const create = useCreateMutation<Record<string, unknown>>('contacts', ['contacts']);
   const del = useDeleteMutation('contacts', ['contacts', 'loans', 'loan_payments']);
   const [open, setOpen] = useState(false);
+  const [relation, setRelation] = useState<Relation>('family');
   const [expanded, setExpanded] = useState<string | null>(null);
 
   // Outstanding amount per loan, from the shared lending rules (0 once settled).
@@ -41,8 +42,8 @@ export function Contacts() {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     create.mutate(
-      { name: String(f.get('name')), phone: String(f.get('phone') || '') || null, relation: String(f.get('relation')) },
-      { onSuccess: () => { setOpen(false); e.currentTarget.reset(); } },
+      { name: String(f.get('name')), phone: String(f.get('phone') || '') || null, relation },
+      { onSuccess: () => { setOpen(false); setRelation('family'); e.currentTarget.reset(); } },
     );
   }
 
@@ -53,7 +54,7 @@ export function Contacts() {
           <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
             <Field label="Name"><Input name="name" required maxLength={80} /></Field>
             <Field label="Phone"><Input name="phone" type="tel" inputMode="tel" maxLength={20} placeholder="Optional" /></Field>
-            <Field label="Relation"><Select name="relation" defaultValue="family">{RELATIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
+            <div className="sm:col-span-2"><ChipGroup label="Relation" options={RELATIONS.map(([value, label]) => ({ value, label }))} value={relation} onChange={setRelation} /></div>
             <div className="flex items-end"><Button type="submit" disabled={create.isPending}>Save contact</Button></div>
             <div className="sm:col-span-2"><ErrorText error={create.error} /></div>
           </form>
@@ -115,6 +116,7 @@ function LoanPanel({ contact, loans }: { contact: Contact; loans: Loan[] }) {
   const addPayment = useCreateMutation<Record<string, unknown>>('loan_payments', ['loan_payments']);
   const delLoan = useDeleteMutation('loans', ['loans', 'loan_payments']);
   const [repayFor, setRepayFor] = useState<string | null>(null);
+  const [direction, setDirection] = useState<LoanDirection>('lent');
   const [settleFor, setSettleFor] = useState<string | null>(null);
   const payments = useLoanPayments();
 
@@ -124,13 +126,13 @@ function LoanPanel({ contact, loans }: { contact: Contact; loans: Loan[] }) {
     addLoan.mutate(
       {
         contact_id: contact.id,
-        direction: String(f.get('direction')) as LoanDirection,
+        direction,
         principal: Number(f.get('principal')),
         given_on: String(f.get('given_on')),
         due_on: String(f.get('due_on') || '') || null,
         note: String(f.get('note') || '') || null,
       },
-      { onSuccess: () => e.currentTarget.reset() },
+      { onSuccess: () => { setDirection('lent'); e.currentTarget.reset(); } },
     );
   }
 
@@ -210,12 +212,14 @@ function LoanPanel({ contact, loans }: { contact: Contact; loans: Loan[] }) {
 
       <form onSubmit={onAddLoan} className="grid gap-3 sm:grid-cols-2">
         <p className="text-sm font-medium sm:col-span-2">Add a loan</p>
-        <Field label="Direction">
-          <Select name="direction" defaultValue="lent">
-            <option value="lent">I lent money</option>
-            <option value="borrowed">I borrowed money</option>
-          </Select>
-        </Field>
+        <div className="sm:col-span-2">
+          <Segmented<LoanDirection>
+            label="Direction"
+            options={[{ value: 'lent', label: 'I lent money' }, { value: 'borrowed', label: 'I borrowed money' }]}
+            value={direction}
+            onChange={setDirection}
+          />
+        </div>
         <Field label="Amount (₹)"><Input name="principal" type="number" step="0.01" min="0.01" required /></Field>
         <Field label="Date given"><Input name="given_on" type="date" defaultValue={todayISO()} required /></Field>
         <Field label="Due date"><Input name="due_on" type="date" /></Field>
