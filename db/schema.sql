@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.11.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.12.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -463,3 +463,77 @@ revoke all on public.schema_version from anon;
 revoke insert, update, delete on public.schema_version from authenticated;
 
 insert into public.schema_version (version) values ('0.11.0') on conflict do nothing;
+
+-- Ownership of references (0.12.0): a row may only point at records owned by the same user.
+-- Each check compares user_id on the referenced row with the row being written. The explicit
+-- comparison also holds in the SQL editor, where row level security does not apply.
+create or replace function public.check_transaction_refs()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from public.accounts a
+    where a.id = new.account_id and a.user_id = new.user_id
+  ) then
+    raise exception 'account must belong to you';
+  end if;
+  if new.payment_method_id is not null and not exists (
+    select 1 from public.payment_methods pm
+    where pm.id = new.payment_method_id and pm.user_id = new.user_id
+  ) then
+    raise exception 'payment method must belong to you';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists transactions_refs_check on public.transactions;
+create trigger transactions_refs_check
+  before insert or update on public.transactions
+  for each row execute function public.check_transaction_refs();
+
+create or replace function public.check_loan_refs()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from public.contacts c
+    where c.id = new.contact_id and c.user_id = new.user_id
+  ) then
+    raise exception 'contact must belong to you';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists loans_refs_check on public.loans;
+create trigger loans_refs_check
+  before insert or update on public.loans
+  for each row execute function public.check_loan_refs();
+
+create or replace function public.check_loan_payment_owner()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from public.loans l
+    where l.id = new.loan_id and l.user_id = new.user_id
+  ) then
+    raise exception 'loan must belong to you';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists loan_payments_owner_check on public.loan_payments;
+create trigger loan_payments_owner_check
+  before insert or update on public.loan_payments
+  for each row execute function public.check_loan_payment_owner();
+
+insert into public.schema_version (version) values ('0.12.0') on conflict do nothing;
