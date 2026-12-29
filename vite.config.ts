@@ -40,6 +40,13 @@ export default defineConfig({
       },
     }),
   ],
+  server: {
+    host: "0.0.0.0",
+    port: 5173,
+    strictPort: true,
+    // Allow the sandbox preview host (Vite 5.4 blocks unknown Host headers).
+    allowedHosts: true,
+  },
   build: {
     target: "es2021",
     sourcemap: false,
