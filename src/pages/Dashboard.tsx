@@ -1,8 +1,12 @@
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { Plus } from 'lucide-react';
-import { useAccounts, useCategories, useTransactions } from '../hooks/data';
+import { useAccounts, useCategories, useTransactionsSince } from '../hooks/data';
 import { formatINR } from '../lib/format';
-import { Card, Empty } from '../components/ui';
+import { todayISO } from '../lib/dates';
+import { Card, Empty, ErrorText, Field, Input, Segmented } from '../components/ui';
+
+type PeriodMode = 'month' | 'range';
 
 function greeting(hour: number): string {
   if (hour < 12) return 'Good morning';
@@ -15,43 +19,87 @@ function shortDate(iso: string): string {
   return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 }
 
+function longDate(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function monthStart(month: string): string {
+  return `${month}-01`;
+}
+
+function monthEnd(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  const last = new Date(y, m, 0).getDate();
+  return `${month}-${String(last).padStart(2, '0')}`;
+}
+
+function currentMonth(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function monthLabel(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+}
+
 export function Dashboard() {
+  const now = new Date();
+  const [mode, setMode] = useState<PeriodMode>('month');
+  const [month, setMonth] = useState(currentMonth());
+  const [rangeFrom, setRangeFrom] = useState(monthStart(currentMonth()));
+  const [rangeTo, setRangeTo] = useState(todayISO());
+
+  const rangeError = mode === 'range' && rangeFrom > rangeTo ? 'The start date must be on or before the end date.' : null;
+  const start = mode === 'month' ? monthStart(month) : rangeFrom;
+  const end = mode === 'month' ? monthEnd(month) : rangeTo;
+  const periodLabel = mode === 'month'
+    ? monthLabel(month)
+    : `${longDate(rangeFrom)} to ${longDate(rangeTo)}`;
+
+  // Load from the earliest date so the balance is complete. The query covers all rows up to the limit.
   const accounts = useAccounts();
-  const txs = useTransactions();
+  const txs = useTransactionsSince('1970-01-01');
   const categories = useCategories();
 
-  const now = new Date();
-  const monthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const all = txs.data ?? [];
-  const thisMonth = all.filter((t) => t.occurred_on.startsWith(monthPrefix));
-  const income = thisMonth.filter((t) => t.kind === 'income').reduce((s, t) => s + t.amount, 0);
-  const expense = thisMonth.filter((t) => t.kind === 'expense').reduce((s, t) => s + t.amount, 0);
+  const all = useMemo(() => txs.data ?? [], [txs.data]);
+  const inPeriod = useMemo(
+    () => all.filter((t) => t.occurred_on >= start && t.occurred_on <= end),
+    [all, start, end],
+  );
+
+  const income = inPeriod.filter((t) => t.kind === 'income').reduce((s, t) => s + t.amount, 0);
+  const expense = inPeriod.filter((t) => t.kind === 'expense').reduce((s, t) => s + t.amount, 0);
   const net = income - expense;
   const openingTotal = (accounts.data ?? []).reduce((s, a) => s + Number(a.opening_balance), 0);
   const balance = openingTotal + all.reduce((s, t) => s + (t.kind === 'transfer' ? 0 : t.kind === 'income' ? t.amount : -t.amount), 0);
 
-  // Spending this month by main category. Subcategory spend rolls up to its main category.
-  const catById = new Map((categories.data ?? []).map((c) => [c.id, c]));
-  const mainOf = (id: string | null) => {
-    if (!id) return null;
-    const c = catById.get(id);
-    if (!c) return null;
-    return c.parent_id ? catById.get(c.parent_id) ?? c : c;
-  };
-  const byMain = new Map<string, { name: string; total: number }>();
-  for (const t of thisMonth) {
-    if (t.kind !== 'expense') continue;
-    const main = mainOf(t.category_id);
-    const key = main?.id ?? 'uncategorised';
-    const entry = byMain.get(key) ?? { name: main?.name ?? 'Uncategorised', total: 0 };
-    entry.total += t.amount;
-    byMain.set(key, entry);
-  }
-  const topSpend = [...byMain.values()].sort((a, b) => b.total - a.total).slice(0, 5);
+  // Spending by main category. Subcategory spend rolls up to its main category.
+  const catById = useMemo(() => new Map((categories.data ?? []).map((c) => [c.id, c])), [categories.data]);
+  const topSpend = useMemo(() => {
+    const mainOf = (id: string | null) => {
+      if (!id) return null;
+      const c = catById.get(id);
+      if (!c) return null;
+      return c.parent_id ? catById.get(c.parent_id) ?? c : c;
+    };
+    const byMain = new Map<string, { name: string; total: number }>();
+    for (const t of inPeriod) {
+      if (t.kind !== 'expense') continue;
+      const main = mainOf(t.category_id);
+      const key = main?.id ?? 'uncategorised';
+      const entry = byMain.get(key) ?? { name: main?.name ?? 'Uncategorised', total: 0 };
+      entry.total += t.amount;
+      byMain.set(key, entry);
+    }
+    return [...byMain.values()].sort((a, b) => b.total - a.total).slice(0, 5);
+  }, [inPeriod, catById]);
   const topMax = topSpend[0]?.total ?? 0;
 
-  const recent = all.slice(0, 5);
+  const recent = inPeriod.slice(0, 5);
   const loaded = !txs.isPending && !accounts.isPending;
+  const hasData = inPeriod.length > 0;
 
   return (
     <section className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-8">
@@ -65,12 +113,35 @@ export function Dashboard() {
         </Link>
       </header>
 
+      <Card className="space-y-4">
+        <Segmented<PeriodMode>
+          label="Period"
+          value={mode}
+          onChange={setMode}
+          options={[{ value: 'month', label: 'Month' }, { value: 'range', label: 'Date range' }]}
+        />
+        {mode === 'month' ? (
+          <Field label="Month">
+            <Input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+          </Field>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="From">
+              <Input type="date" value={rangeFrom} max={rangeTo} onChange={(e) => e.target.value && setRangeFrom(e.target.value)} />
+            </Field>
+            <Field label="To">
+              <Input type="date" value={rangeTo} min={rangeFrom} onChange={(e) => e.target.value && setRangeTo(e.target.value)} />
+            </Field>
+          </div>
+        )}
+        <ErrorText error={rangeError ? new Error(rangeError) : null} />
+        <p className="text-sm text-gray-600">Showing <span className="font-medium text-gray-900">{periodLabel}</span></p>
+      </Card>
+
       <Card className="p-5">
         <p className="text-sm text-gray-600">Total balance</p>
         <p className="mt-1 text-3xl font-semibold tabular-nums text-gray-900">{formatINR(balance)}</p>
-        <p className="mt-3 text-sm text-gray-600">
-          This month: <span className={net >= 0 ? 'font-medium text-green-700' : 'font-medium text-red-700'}>{net >= 0 ? '+' : '−'}{formatINR(Math.abs(net))}</span> net
-        </p>
+        <p className="mt-2 text-xs text-gray-600">All accounts, all dates. Transfers do not change this total.</p>
       </Card>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -83,8 +154,8 @@ export function Dashboard() {
           <p className="mt-1 text-xl font-semibold tabular-nums text-gray-900">{formatINR(expense)}</p>
         </Card>
         <Card className="p-4">
-          <p className="text-sm text-gray-600">Left over</p>
-          <p className={`mt-1 text-xl font-semibold tabular-nums ${net >= 0 ? 'text-green-700' : 'text-red-700'}`}>{formatINR(net)}</p>
+          <p className="text-sm text-gray-600">Net</p>
+          <p className={`mt-1 text-xl font-semibold tabular-nums ${net >= 0 ? 'text-green-700' : 'text-red-700'}`}>{net >= 0 ? '+' : '−'}{formatINR(Math.abs(net))}</p>
         </Card>
       </div>
 
@@ -93,8 +164,10 @@ export function Dashboard() {
           <h2 className="font-medium">Where the money went</h2>
           <Link className="text-sm text-gray-700 underline" to="/reports">Reports</Link>
         </div>
-        {topSpend.length === 0 ? (
-          <p className="text-sm text-gray-600">No spending this month yet.</p>
+        {!loaded ? (
+          <p className="text-sm text-gray-600">Loading…</p>
+        ) : topSpend.length === 0 ? (
+          <p className="text-sm text-gray-600">No spending in this period.</p>
         ) : (
           <ul className="grid gap-3">
             {topSpend.map((row) => (
@@ -119,8 +192,8 @@ export function Dashboard() {
         </div>
         {!loaded ? (
           <p className="py-4 text-sm text-gray-600">Loading…</p>
-        ) : recent.length === 0 ? (
-          <Empty>No transactions yet. Add your first one to see it here.</Empty>
+        ) : !hasData ? (
+          <Empty>No transactions in this period. Try another month or range, or add one with +.</Empty>
         ) : (
           <ul className="divide-y divide-gray-100">
             {recent.map((t) => {
