@@ -6,8 +6,8 @@
 | --- | --- | --- | --- |
 | shadcn/ui | Repository licence checked via GitHub API: MIT (shadcn-ui/ui). Component structure (Button, Card, Input, Dialog, Tabs, Table, Badge, Tooltip) copied into `src/components/ui` | MIT | Allowed |
 | unDraw | Illustrations for empty states, sign-in, 404 | Free for commercial use, no attribution; bans AI training and redistribution as a pack | Allowed (FR-005) |
-| Aceternity UI (free tier) | Components that pass the DESIGN.md rules (for example Notch for the mobile tab bar, if it has no glow) | Aceternity licence: commercial use, no source redistribution, third-party parts keep their own licence | Allowed per component, after review |
-| 21st.dev | Not reviewed; site not reachable from this sandbox | Unknown | Blocked until licence is read |
+| Aceternity UI (free tier) | Not adopted in this session: source host unreachable, and the Notch was replaced by the existing project-built raised notch | Aceternity licence: commercial use, no source redistribution | Not used so far |
+| 21st.dev | Discarded by user (site not reachable from this sandbox) | n/a | Not used |
 | magicui | Repository licence checked via GitHub API: MIT (magicuidesign/magicui). Per-component files not yet reviewed | MIT | Allowed; review each component before copying |
 | getdesign.md, awesome-design-md | Reference only; no code copied | n/a | Reference |
 
