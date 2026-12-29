@@ -1,0 +1,83 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
+import { useContacts, useLoanPayments, useLoans, type Loan } from '../hooks/data';
+import { formatINR } from '../lib/format';
+import { Card, Empty, Page } from '../components/ui';
+
+export function Lending() {
+  const loans = useLoans();
+  const payments = useLoanPayments();
+  const contacts = useContacts();
+  const [showSettled, setShowSettled] = useState(false);
+
+  const { rows, lentOut, borrowed } = useMemo(() => {
+    const paid = new Map<string, number>();
+    for (const p of payments.data ?? []) paid.set(p.loan_id, (paid.get(p.loan_id) ?? 0) + Number(p.amount));
+    const rows = (loans.data ?? []).map((l) => {
+      const principal = Number(l.principal);
+      const left = Math.max(0, principal - (paid.get(l.id) ?? 0));
+      return { loan: l, principal, left, repaid: principal - left };
+    });
+    const lentOut = rows.filter((r) => r.loan.direction === 'lent').reduce((s, r) => s + r.left, 0);
+    const borrowed = rows.filter((r) => r.loan.direction === 'borrowed').reduce((s, r) => s + r.left, 0);
+    return { rows, lentOut, borrowed };
+  }, [loans.data, payments.data]);
+
+  const name = (id: string) => contacts.data?.find((c) => c.id === id)?.name ?? 'Unknown contact';
+  const outstanding = rows.filter((r) => r.left > 0);
+  const settled = rows.filter((r) => r.left === 0);
+  const isLoading = loans.isLoading || payments.isLoading;
+
+  return (
+    <Page title="Lending / Borrowing">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card><p className="text-sm text-gray-600">Owed to you</p><p className="text-2xl font-semibold">{formatINR(lentOut)}</p></Card>
+        <Card><p className="text-sm text-gray-600">You owe</p><p className="text-2xl font-semibold">{formatINR(borrowed)}</p></Card>
+        <Card><p className="text-sm text-gray-600">Net position</p><p className="text-2xl font-semibold">{formatINR(lentOut - borrowed)}</p></Card>
+      </div>
+
+      {isLoading && <p className="text-sm text-gray-600">Loading…</p>}
+      {!isLoading && rows.length === 0 && (
+        <Empty>No loans yet. Add one from a contact on the <Link className="underline" to="/contacts">Contacts</Link> page.</Empty>
+      )}
+
+      <LoanGroup title="Owed to you" items={outstanding.filter((r) => r.loan.direction === 'lent')} name={name} empty="Nothing outstanding." />
+      <LoanGroup title="You owe" items={outstanding.filter((r) => r.loan.direction === 'borrowed')} name={name} empty="Nothing outstanding." />
+
+      {settled.length > 0 && (
+        <Card className="space-y-3">
+          <button onClick={() => setShowSettled((s) => !s)} aria-expanded={showSettled} className="min-h-11 text-sm font-medium underline">
+            {showSettled ? 'Hide' : 'Show'} settled loans ({settled.length})
+          </button>
+          {showSettled && <LoanList items={settled} name={name} />}
+        </Card>
+      )}
+    </Page>
+  );
+}
+
+function LoanGroup({ title, items, name, empty }: { title: string; items: { loan: Loan; principal: number; left: number; repaid: number }[]; name: (id: string) => string; empty: string }) {
+  return (
+    <Card className="space-y-3">
+      <h2 className="font-medium">{title}</h2>
+      {items.length === 0 ? <p className="text-sm text-gray-600">{empty}</p> : <LoanList items={items} name={name} />}
+    </Card>
+  );
+}
+
+function LoanList({ items, name }: { items: { loan: Loan; principal: number; left: number; repaid: number }[]; name: (id: string) => string }) {
+  return (
+    <ul className="divide-y divide-gray-100">
+      {items.map(({ loan, principal, left, repaid }) => (
+        <li key={loan.id} className="flex items-start justify-between gap-3 py-3 text-sm">
+          <div className="min-w-0">
+            <p className="truncate font-medium">{name(loan.contact_id)}</p>
+            <p className="text-gray-600">Given {loan.given_on}{loan.note ? ` · ${loan.note}` : ''}</p>
+            <p className="text-gray-600">Repaid {formatINR(repaid)} of {formatINR(principal)}</p>
+          </div>
+          <p className="shrink-0 font-semibold">{left > 0 ? formatINR(left) : 'Settled'}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
