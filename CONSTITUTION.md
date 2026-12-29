@@ -1,0 +1,73 @@
+# RaasPaisa Constitution
+
+> Project principles for the RaasPaisa personal-finance PWA. This constitution
+> supersedes ad-hoc decisions; amendments require a documented reason and a
+> migration note in the spec that introduced the change.
+
+## Core Principles
+
+### I. Indian-first, privacy-respecting finance
+The product is built for Indian households: INR is the default currency
+(`Intl.NumberFormat('en-IN')`, lakhs/crores grouping), dates follow `en-IN`,
+and terminology uses Indian concepts (credit-card billing/due cycles, friends &
+family lending). All personal financial data is isolated per-user with
+Supabase Row Level Security — the app never reads another user's rows. No
+personal data leaves Supabase except through first-party queries.
+
+### II. Single source of truth for data
+The Drizzle schema in `db/schema.ts` is the canonical data model. The Supabase
+SQL migration (`supabase/migrations/0001_init.sql`) is generated to match it.
+Client data access goes through `@supabase/supabase-js` with RLS; Drizzle is the
+type/migration authority, not a second runtime client. Types flow from one
+schema to avoid drift.
+
+### III. Calm Default design system (hybrid)
+UI uses shadcn-style component structure and astryx component patterns, themed
+to the repository `DESIGN.md` (Calm Default) tokens — not the default shadcn
+look. No hex values in components; all colors/spacing/radii/motion reference
+the Tailwind theme derived from `DESIGN.md`. One filled primary action per
+screen, calm borders (gap/shade before lines), 220ms enter / 140ms exit motion
+on `cubic-bezier(0.2,0.8,0.2,1)`, and `prefers-reduced-motion` honored
+everywhere. Status is never conveyed by color alone.
+
+### IV. PWA, offline-capable, mobile-first
+The app is an installable PWA (manifest + service worker via `vite-plugin-pwa`),
+works on slow 4G, and is usable on a phone in one hand. Navigation is a sidebar
+on desktop and a bottom tab bar on mobile. Every list and dynamic widget defines
+a loading skeleton and a per-feature empty state (never "No data").
+
+### V. Test-after, converge (Spec-Driven Development)
+Follow the spec-kit flow: constitution → spec → plan → tasks → implement →
+converge. Each user story is independently testable and delivers value alone.
+Build the broad MVP (all five modules) but keep each module's core journey
+shippable on its own.
+
+### VI. Security & secrets discipline
+Secrets (Supabase URL/keys) live only in `.env` (gitignored) and Cloudflare
+environment variables — never committed. The anon key is safe in the browser
+because RLS enforces isolation; the service-role key is never shipped to the
+client. Security headers and a custom 404 are part of the deploy config.
+
+### VII. Versioning & changelog
+This is a continuously-deployed web app. Use CalVer
+(`YYYY.0M.0D` + short git hash) for releases per the workspace versioning
+guide, Conventional Commits for history, and a root `CHANGELOG.md`. Branching
+follows GitHub Flow on `main`.
+
+## Technical Constraints
+
+- Stack: TypeScript, Vite, React 18, React Router v7 (library/data mode),
+  TanStack Query v5, Tailwind CSS v3, Drizzle ORM, `@supabase/supabase-js`.
+- Deploy target: Cloudflare Workers serving the static SPA build from `dist/`
+  (`wrangler.toml` + `worker/index.js` SPA fallback). No server runtime in v1.
+- Charts: a single primary chart per dashboard view; recharts for trends.
+
+## Development Workflow
+
+- `npm run dev` (Vite), `npm run build` (typecheck + bundle), `npm run preview`.
+- `npm run db:generate` (drizzle-kit) regenerates SQL from `db/schema.ts`;
+  `supabase/migrations/0001_init.sql` is the file applied in Supabase.
+- `npm run lint` runs `tsc --noEmit`; keep it clean.
+- Every PR documents its spec/plan impact and updates the changelog.
+
+**Version**: 1.0.0 | **Ratified**: 2026-12-29 | **Last Amended**: 2026-12-29
