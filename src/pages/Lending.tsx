@@ -4,7 +4,7 @@ import { useContacts, useLoanPayments, useLoans, type Loan } from '../hooks/data
 import { formatINR } from '../lib/format';
 import { todayISO } from '../lib/dates';
 import { loanState } from '../lib/lending';
-import { Card, Empty, Page } from '../components/ui';
+import { Card, Empty, Page, ListSkeleton } from '../components/ui';
 
 export function Lending() {
   const loans = useLoans();
@@ -37,7 +37,7 @@ export function Lending() {
         <Card><p className="text-sm text-gray-600">Net position</p><p className="text-2xl font-semibold">{formatINR(lentOut - borrowed)}</p></Card>
       </div>
 
-      {isLoading && <p className="text-sm text-gray-600">Loading…</p>}
+      {isLoading && <ListSkeleton rows={4} label="Loading loans" />}
       {!isLoading && rows.length === 0 && (
         <Empty>No loans yet. Add one from a contact on the <Link className="underline" to="/contacts">Contacts</Link> page.</Empty>
       )}

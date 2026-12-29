@@ -7,7 +7,7 @@ import { formatINR } from '../lib/format';
 import { suggestNotes } from '../lib/notes';
 import { USAGE_FIELDS, sortByUsage } from '../lib/usage';
 import { useRecordUsage, useUsage } from '../hooks/usage';
-import { Button, Chip, ErrorText, Input, Segmented } from '../components/ui';
+import { Button, Chip, ErrorText, Input, Segmented, ListSkeleton } from '../components/ui';
 
 type EntryKind = TxKind | 'transfer';
 
@@ -155,7 +155,7 @@ export function AddTransaction() {
           <h1 className="text-2xl font-semibold">Add transaction</h1>
         </header>
 
-        {accounts.isLoading && <p className="text-sm text-gray-600">Loading accounts…</p>}
+        {accounts.isLoading && <ListSkeleton rows={2} label="Loading accounts" />}
 
         {noAccounts ? (
           <p className="text-sm text-gray-700">

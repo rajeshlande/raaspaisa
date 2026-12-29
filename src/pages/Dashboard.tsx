@@ -4,7 +4,7 @@ import { Plus } from 'lucide-react';
 import { useAccounts, useCategories, useTransactionsSince } from '../hooks/data';
 import { formatINR } from '../lib/format';
 import { todayISO } from '../lib/dates';
-import { Card, Empty, ErrorText, Field, Input, Segmented } from '../components/ui';
+import { Card, Empty, ErrorText, Field, Input, Segmented, ListSkeleton, Skeleton } from '../components/ui';
 
 type PeriodMode = 'month' | 'range';
 
@@ -140,22 +140,22 @@ export function Dashboard() {
 
       <Card className="p-5">
         <p className="text-sm text-gray-600">Total balance</p>
-        <p className="mt-1 text-3xl font-semibold tabular-nums text-gray-900">{formatINR(balance)}</p>
+        <p className="mt-1 text-3xl font-semibold tabular-nums text-gray-900">{loaded ? formatINR(balance) : <Skeleton className="h-9 w-40" />}</p>
         <p className="mt-2 text-xs text-gray-600">All accounts, all dates. Transfers do not change this total.</p>
       </Card>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Card className="p-4">
           <p className="text-sm text-gray-600">Income</p>
-          <p className="mt-1 text-xl font-semibold tabular-nums text-gray-900">{formatINR(income)}</p>
+          <p className="mt-1 text-xl font-semibold tabular-nums text-gray-900">{loaded ? formatINR(income) : <Skeleton className="h-7 w-24" />}</p>
         </Card>
         <Card className="p-4">
           <p className="text-sm text-gray-600">Spent</p>
-          <p className="mt-1 text-xl font-semibold tabular-nums text-gray-900">{formatINR(expense)}</p>
+          <p className="mt-1 text-xl font-semibold tabular-nums text-gray-900">{loaded ? formatINR(expense) : <Skeleton className="h-7 w-24" />}</p>
         </Card>
         <Card className="p-4">
           <p className="text-sm text-gray-600">Net</p>
-          <p className={`mt-1 text-xl font-semibold tabular-nums ${net >= 0 ? 'text-green-700' : 'text-red-700'}`}>{net >= 0 ? '+' : '−'}{formatINR(Math.abs(net))}</p>
+          <p className={`mt-1 text-xl font-semibold tabular-nums ${net >= 0 ? 'text-green-700' : 'text-red-700'}`}>{loaded ? <>{net >= 0 ? '+' : '−'}{formatINR(Math.abs(net))}</> : <Skeleton className="h-7 w-24" />}</p>
         </Card>
       </div>
 
@@ -165,7 +165,7 @@ export function Dashboard() {
           <Link className="text-sm text-gray-700 underline" to="/reports">Reports</Link>
         </div>
         {!loaded ? (
-          <p className="text-sm text-gray-600">Loading…</p>
+          <ListSkeleton rows={3} label="Loading spending" />
         ) : topSpend.length === 0 ? (
           <p className="text-sm text-gray-600">No spending in this period.</p>
         ) : (
@@ -191,7 +191,7 @@ export function Dashboard() {
           <Link className="text-sm text-gray-700 underline" to="/transactions">View all</Link>
         </div>
         {!loaded ? (
-          <p className="py-4 text-sm text-gray-600">Loading…</p>
+          <ListSkeleton rows={4} label="Loading transactions" />
         ) : !hasData ? (
           <Empty>No transactions in this period. Try another month or range, or add one with +.</Empty>
         ) : (

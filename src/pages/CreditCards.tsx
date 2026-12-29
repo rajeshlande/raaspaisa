@@ -5,7 +5,7 @@ import { daysBetween, dueDates } from '../lib/cards';
 import { formatINR } from '../lib/format';
 import { balanceDelta } from '../lib/finance';
 import { todayISO } from '../lib/dates';
-import { Button, Card, Empty, ErrorText, Field, Input, Page } from '../components/ui';
+import { Button, Card, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
 
 interface CardStatus { label: string; tone: 'ok' | 'soon' | 'overdue' | 'none' }
 
@@ -99,7 +99,7 @@ export function CreditCards() {
         </Card>
       )}
 
-      {accounts.isLoading && <p className="text-sm text-gray-600">Loading…</p>}
+      {accounts.isLoading && <ListSkeleton rows={3} label="Loading cards" />}
       {cards.length === 0 && !open && !accounts.isLoading && (
         <Empty>No credit cards yet. Add one with its limit, billing day, and due day.</Empty>
       )}

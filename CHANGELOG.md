@@ -16,6 +16,8 @@ Each release below notes the schema version it needs.
 - Add Transaction: notes from past entries as chips, and autocomplete in the Note field. Category chips follow the chosen category.
 - Add Transaction: accounts, categories, and payment methods you use most appear first. Usage is counted on this device only, in a per-user PGlite database, and is not sent to Supabase.
 
+- Loading skeletons on the main screens, replacing plain "Loading…" text. Dashboard totals show placeholders until data arrives instead of ₹0. Placeholders stop pulsing for reduced-motion users.
+
 ### Changed
 
 - Add Transaction: the close button is replaced by a Cancel button in the button row, which now sits on one line: Cancel, Save and add another, Save.

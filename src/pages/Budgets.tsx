@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useCategories, useDeleteBudget, useBudgets, useSaveBudget, useTransactionsSince } from '../hooks/data';
 import { formatINR } from '../lib/format';
-import { Button, Card, ChipGroup, Empty, ErrorText, Input, Page } from '../components/ui';
+import { Button, Card, ChipGroup, Empty, ErrorText, Input, Page, ListSkeleton } from '../components/ui';
 
 function monthStart(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
@@ -76,7 +76,7 @@ export function Budgets() {
         </div>
       )}
 
-      {(categories.isLoading || budgets.isLoading) && <p className="text-sm text-gray-600">Loading…</p>}
+      {(categories.isLoading || budgets.isLoading) && <ListSkeleton rows={5} label="Loading budgets" />}
       {!categories.isLoading && expenseCategories.length === 0 && <Empty>No expense categories yet. They are set up when you sign up.</Empty>}
 
       <ul className="grid gap-3">

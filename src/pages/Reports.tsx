@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useCategories, useTransactionsSince } from '../hooks/data';
 import { formatINR } from '../lib/format';
-import { Card, ChipGroup, Empty, Page } from '../components/ui';
+import { Card, ChipGroup, Empty, Page, ListSkeleton } from '../components/ui';
 
 function monthKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -58,7 +58,7 @@ export function Reports() {
   return (
     <Page title="Reports">
       {error && <p role="alert" className="text-sm text-red-700">{(error as Error).message}</p>}
-      {isLoading && <p className="text-sm text-gray-600">Loading…</p>}
+      {isLoading && <ListSkeleton rows={4} label="Loading reports" />}
 
       <Card>
         <h2 className="mb-4 font-medium">Income and spending, last 6 months</h2>

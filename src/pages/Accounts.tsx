@@ -6,7 +6,7 @@ import {
 } from '../hooks/data';
 import { formatINR } from '../lib/format';
 import { balanceDelta } from '../lib/finance';
-import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page } from '../components/ui';
+import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
 
 const KINDS: { value: AccountKind; label: string; icon: LucideIcon }[] = [
   { value: 'bank', label: 'Bank', icon: Landmark },
@@ -84,7 +84,7 @@ export function Accounts() {
         </Card>
       )}
 
-      {accounts.isLoading && <p className="text-sm text-gray-600">Loading…</p>}
+      {accounts.isLoading && <ListSkeleton rows={3} label="Loading accounts" />}
       {accounts.data?.length === 0 && !open && <Empty>No accounts yet. Add a bank, cash, or wallet account to start.</Empty>}
 
       <ul className="grid gap-3">

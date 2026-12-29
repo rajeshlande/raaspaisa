@@ -4,7 +4,7 @@ import { useAccountTotals, useAccounts, useContacts, useLoanPayments, useLoans, 
 import { loanState } from '../lib/lending';
 import { balanceDelta } from '../lib/finance';
 import { formatINR } from '../lib/format';
-import { Card, Empty, Page } from '../components/ui';
+import { Card, Empty, Page, ListSkeleton } from '../components/ui';
 
 interface Line { id: string; label: string; sub: string; amount: number }
 
@@ -60,7 +60,7 @@ export function Networth() {
   const hasAnything = (accounts.data?.length ?? 0) > 0 || (loans.data?.length ?? 0) > 0;
   return (
     <Page title="Net worth">
-      {isLoading && <p className="text-sm text-gray-600">Loading…</p>}
+      {isLoading && <ListSkeleton rows={4} label="Loading net worth" />}
 
       {!isLoading && !hasAnything && (
         <Empty>
