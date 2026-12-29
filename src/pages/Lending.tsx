@@ -25,6 +25,8 @@ export function Lending() {
 
   const name = (id: string) => contacts.data?.find((c) => c.id === id)?.name ?? 'Unknown contact';
   const outstanding = rows.filter((r) => r.left > 0);
+  const today = new Date().toISOString().slice(0, 10);
+  const overdue = outstanding.filter((r) => r.loan.due_on && r.loan.due_on < today);
   const settled = rows.filter((r) => r.left === 0);
   const isLoading = loans.isLoading || payments.isLoading;
 
@@ -39,6 +41,13 @@ export function Lending() {
       {isLoading && <p className="text-sm text-gray-600">Loading…</p>}
       {!isLoading && rows.length === 0 && (
         <Empty>No loans yet. Add one from a contact on the <Link className="underline" to="/contacts">Contacts</Link> page.</Empty>
+      )}
+
+      {overdue.length > 0 && (
+        <Card className="space-y-3 border-red-200">
+          <h2 className="font-medium text-red-700">Overdue ({overdue.length})</h2>
+          <LoanList items={overdue} name={name} />
+        </Card>
       )}
 
       <LoanGroup title="Owed to you" items={outstanding.filter((r) => r.loan.direction === 'lent')} name={name} empty="Nothing outstanding." />
@@ -72,7 +81,7 @@ function LoanList({ items, name }: { items: { loan: Loan; principal: number; lef
         <li key={loan.id} className="flex items-start justify-between gap-3 py-3 text-sm">
           <div className="min-w-0">
             <p className="truncate font-medium">{name(loan.contact_id)}</p>
-            <p className="text-gray-600">Given {loan.given_on}{loan.note ? ` · ${loan.note}` : ''}</p>
+            <p className="text-gray-600">Given {loan.given_on}{loan.due_on ? ` · Due ${loan.due_on}` : ''}{loan.note ? ` · ${loan.note}` : ''}</p>
             <p className="text-gray-600">Repaid {formatINR(repaid)} of {formatINR(principal)}</p>
           </div>
           <p className="shrink-0 font-semibold">{left > 0 ? formatINR(left) : 'Settled'}</p>

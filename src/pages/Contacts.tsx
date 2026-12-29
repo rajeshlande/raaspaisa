@@ -126,6 +126,7 @@ function LoanPanel({ contact, loans, outstanding }: { contact: Contact; loans: L
         direction: String(f.get('direction')) as LoanDirection,
         principal: Number(f.get('principal')),
         given_on: String(f.get('given_on')),
+        due_on: String(f.get('due_on') || '') || null,
         note: String(f.get('note') || '') || null,
       },
       { onSuccess: () => e.currentTarget.reset() },
@@ -154,7 +155,7 @@ function LoanPanel({ contact, loans, outstanding }: { contact: Contact; loans: L
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="font-medium">{l.direction === 'lent' ? `Lent to ${contact.name}` : `Borrowed from ${contact.name}`}</p>
-                    <p className="text-gray-600">{l.given_on}{l.note ? ` · ${l.note}` : ''}</p>
+                    <p className="text-gray-600">Given {l.given_on}{l.due_on ? ` · Due ${l.due_on}` : ''}{l.note ? ` · ${l.note}` : ''}</p>
                     <p>{formatINR(left)} left of {formatINR(Number(l.principal))}</p>
                   </div>
                   <div className="flex gap-1">
@@ -188,7 +189,8 @@ function LoanPanel({ contact, loans, outstanding }: { contact: Contact; loans: L
           </Select>
         </Field>
         <Field label="Amount (₹)"><Input name="principal" type="number" step="0.01" min="0.01" required /></Field>
-        <Field label="Date"><Input name="given_on" type="date" defaultValue={new Date().toISOString().slice(0, 10)} required /></Field>
+        <Field label="Date given"><Input name="given_on" type="date" defaultValue={new Date().toISOString().slice(0, 10)} required /></Field>
+        <Field label="Due date"><Input name="due_on" type="date" /></Field>
         <Field label="Note"><Input name="note" maxLength={200} placeholder="Optional" /></Field>
         <div className="sm:col-span-2 space-y-2">
           <ErrorText error={addLoan.error ?? addPayment.error} />

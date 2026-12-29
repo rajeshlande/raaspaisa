@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.2.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.3.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -180,3 +180,8 @@ create policy "owner loan payments" on public.loan_payments
 
 insert into public.schema_version (version) values ('0.1.0') on conflict do nothing;
 insert into public.schema_version (version) values ('0.2.0') on conflict do nothing;
+
+-- Due dates (0.3.0): optional due date on a loan, used for the overdue view.
+alter table public.loans add column if not exists due_on date;
+
+insert into public.schema_version (version) values ('0.3.0') on conflict do nothing;
