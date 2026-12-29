@@ -16,7 +16,7 @@ All notable changes to Raas Paisa are documented here. Versions follow CalVer
 - Redesign signature: all numerals are tabular, so rupee amounts align in columns on every screen (`src/index.css`).
 - Theme reverted to Calm Default (DESIGN.md) for light colors. Body text is Inter and headings are Nunito, self-hosted. The Dusk palette and Wix Madefor fonts are removed. The dark palette is provisional and pending approval. See `docs/design-deviations.md`.
 - Constitution Principle III restored to Calm Default, with Nunito headings as a product decision.
-- Schema 1.3.0 (`db/schema.sql`): RLS policies wrap `auth.uid()` as `(select auth.uid())`, indexes added on `user_id` for accounts, contacts, loans, and loan payments, and on transaction and budget foreign keys. Additive; safe over 1.0.0 to 1.2.0. Not yet run against a live Supabase project.
+- Schema 1.3.0 (`db/schema.sql`): RLS policies wrap `auth.uid()` as `(select auth.uid())`, indexes added on `user_id` for accounts, contacts, loans, and loan payments, and on transaction and budget foreign keys. Additive; safe over 1.0.0 to 1.2.0. Run successfully on the owner's Supabase project (2026-12-29).
 
 ### Added
 - "Hide values" in Settings → Privacy: money amounts across the app show as ₹•••••• (lists, cards, charts, and tooltips). Saved on this device. CSV exports still contain the real numbers.
