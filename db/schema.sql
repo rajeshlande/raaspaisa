@@ -1,0 +1,454 @@
+-- Raas Paisa schema. Single source of truth. Schema version 0.10.0.
+-- Apply in the Supabase SQL editor. Re-running is safe for new objects.
+
+create extension if not exists pgcrypto;
+
+create table if not exists public.accounts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 80),
+  kind text not null check (kind in ('bank', 'cash', 'wallet', 'credit_card', 'investment', 'other')),
+  opening_balance numeric(14,2) not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.contacts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 80),
+  phone text,
+  relation text check (relation in ('family', 'friend', 'colleague', 'other')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.categories (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 60),
+  kind text not null check (kind in ('income', 'expense')),
+  created_at timestamptz not null default now(),
+  unique (user_id, name, kind)
+);
+
+create table if not exists public.transactions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  account_id uuid not null references public.accounts (id) on delete cascade,
+  category_id uuid references public.categories (id) on delete set null,
+  kind text not null check (kind in ('income', 'expense')),
+  amount numeric(14,2) not null check (amount > 0),
+  occurred_on date not null default current_date,
+  note text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists accounts_user_id_idx on public.accounts (user_id);
+create index if not exists contacts_user_id_idx on public.contacts (user_id);
+create index if not exists categories_user_id_idx on public.categories (user_id);
+create index if not exists transactions_user_date_idx on public.transactions (user_id, occurred_on desc);
+create index if not exists transactions_account_id_idx on public.transactions (account_id);
+create index if not exists transactions_category_id_idx on public.transactions (category_id);
+
+alter table public.accounts enable row level security;
+alter table public.contacts enable row level security;
+alter table public.categories enable row level security;
+alter table public.transactions enable row level security;
+
+drop policy if exists "owner accounts" on public.accounts;
+create policy "owner accounts" on public.accounts
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+drop policy if exists "owner contacts" on public.contacts;
+create policy "owner contacts" on public.contacts
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+drop policy if exists "owner categories" on public.categories;
+create policy "owner categories" on public.categories
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+drop policy if exists "owner transactions" on public.transactions;
+create policy "owner transactions" on public.transactions
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+-- Keeps the category kind consistent with the transaction kind.
+create or replace function public.check_transaction_category()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.category_id is not null and not exists (
+    select 1 from public.categories c
+    where c.id = new.category_id and c.kind = new.kind and c.user_id = new.user_id
+  ) then
+    raise exception 'category does not match transaction kind or owner';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists transactions_category_check on public.transactions;
+create trigger transactions_category_check
+  before insert or update on public.transactions
+  for each row execute function public.check_transaction_category();
+
+-- Default categories for new users (Indian personal-finance set).
+create or replace function public.seed_default_categories()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.categories (user_id, name, kind) values
+    (new.id, 'Salary', 'income'),
+    (new.id, 'Business', 'income'),
+    (new.id, 'Interest', 'income'),
+    (new.id, 'Groceries', 'expense'),
+    (new.id, 'Rent', 'expense'),
+    (new.id, 'EMI / Loans', 'expense'),
+    (new.id, 'Utilities', 'expense'),
+    (new.id, 'Transport', 'expense'),
+    (new.id, 'Dining', 'expense'),
+    (new.id, 'Medical', 'expense'),
+    (new.id, 'Festivals', 'expense'),
+    (new.id, 'Other', 'expense')
+  on conflict do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created_categories on auth.users;
+create trigger on_auth_user_created_categories
+  after insert on auth.users
+  for each row execute function public.seed_default_categories();
+
+-- Schema version marker, read by the app and by you when checking the setup.
+create table if not exists public.schema_version (
+  version text primary key
+);
+
+-- Lending (0.2.0): loans to or from a contact, and repayments against them.
+create table if not exists public.loans (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  contact_id uuid not null references public.contacts (id) on delete cascade,
+  direction text not null check (direction in ('lent', 'borrowed')),
+  principal numeric(14,2) not null check (principal > 0),
+  given_on date not null default current_date,
+  note text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.loan_payments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  loan_id uuid not null references public.loans (id) on delete cascade,
+  amount numeric(14,2) not null check (amount > 0),
+  paid_on date not null default current_date,
+  note text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists loans_user_id_idx on public.loans (user_id);
+create index if not exists loans_contact_id_idx on public.loans (contact_id);
+create index if not exists loan_payments_user_id_idx on public.loan_payments (user_id);
+create index if not exists loan_payments_loan_id_idx on public.loan_payments (loan_id);
+
+alter table public.loans enable row level security;
+alter table public.loan_payments enable row level security;
+
+drop policy if exists "owner loans" on public.loans;
+create policy "owner loans" on public.loans
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+drop policy if exists "owner loan payments" on public.loan_payments;
+create policy "owner loan payments" on public.loan_payments
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+insert into public.schema_version (version) values ('0.1.0') on conflict do nothing;
+insert into public.schema_version (version) values ('0.2.0') on conflict do nothing;
+
+-- Due dates (0.3.0): optional due date on a loan, used for the overdue view.
+alter table public.loans add column if not exists due_on date;
+
+insert into public.schema_version (version) values ('0.3.0') on conflict do nothing;
+
+-- Settlements (0.4.0): a loan can be closed for less than the amount owed.
+-- A settlement row records the amount actually received; the rest is written off.
+alter table public.loan_payments add column if not exists kind text not null default 'repayment';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'loan_payments_kind_check') then
+    alter table public.loan_payments add constraint loan_payments_kind_check check (kind in ('repayment', 'settlement'));
+  end if;
+end;
+$$;
+
+create unique index if not exists loan_payments_one_settlement
+  on public.loan_payments (loan_id) where kind = 'settlement';
+
+create or replace function public.check_loan_payment()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  principal_amount numeric;
+  already_paid numeric;
+begin
+  select l.principal into principal_amount from public.loans l where l.id = new.loan_id;
+  if exists (select 1 from public.loan_payments p where p.loan_id = new.loan_id and p.kind = 'settlement') then
+    raise exception 'loan is already settled';
+  end if;
+  select coalesce(sum(p.amount), 0) into already_paid from public.loan_payments p where p.loan_id = new.loan_id;
+  if already_paid + new.amount > principal_amount then
+    raise exception 'payment exceeds the amount still owed';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists loan_payments_check on public.loan_payments;
+create trigger loan_payments_check
+  before insert on public.loan_payments
+  for each row execute function public.check_loan_payment();
+
+insert into public.schema_version (version) values ('0.4.0') on conflict do nothing;
+
+-- Payment methods (0.5.0): how a transaction was paid (UPI, debit card, and so on).
+create table if not exists public.payment_methods (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 60),
+  created_at timestamptz not null default now(),
+  unique (user_id, name)
+);
+
+create index if not exists payment_methods_user_id_idx on public.payment_methods (user_id);
+
+alter table public.payment_methods enable row level security;
+
+drop policy if exists "owner payment methods" on public.payment_methods;
+create policy "owner payment methods" on public.payment_methods
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+alter table public.transactions add column if not exists payment_method_id uuid
+  references public.payment_methods (id) on delete set null;
+create index if not exists transactions_payment_method_id_idx on public.transactions (payment_method_id);
+
+-- Default payment methods for new users, and for users who already exist.
+create or replace function public.seed_default_payment_methods()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.payment_methods (user_id, name) values
+    (new.id, 'UPI'),
+    (new.id, 'Debit card'),
+    (new.id, 'Credit card'),
+    (new.id, 'Net banking'),
+    (new.id, 'NEFT / IMPS'),
+    (new.id, 'Cash'),
+    (new.id, 'Cheque'),
+    (new.id, 'Wallet')
+  on conflict do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created_payment_methods on auth.users;
+create trigger on_auth_user_created_payment_methods
+  after insert on auth.users
+  for each row execute function public.seed_default_payment_methods();
+
+insert into public.payment_methods (user_id, name)
+select u.id, m.name
+from auth.users u
+cross join (values ('UPI'), ('Debit card'), ('Credit card'), ('Net banking'), ('NEFT / IMPS'), ('Cash'), ('Cheque'), ('Wallet')) as m(name)
+on conflict do nothing;
+
+insert into public.schema_version (version) values ('0.5.0') on conflict do nothing;
+
+-- Credit card details (0.6.0): a credit card is an account of kind credit_card.
+alter table public.accounts add column if not exists credit_limit numeric(14,2);
+alter table public.accounts add column if not exists billing_day smallint;
+alter table public.accounts add column if not exists due_day smallint;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'accounts_credit_limit_check') then
+    alter table public.accounts add constraint accounts_credit_limit_check check (credit_limit is null or credit_limit > 0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'accounts_billing_day_check') then
+    alter table public.accounts add constraint accounts_billing_day_check check (billing_day is null or billing_day between 1 and 31);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'accounts_due_day_check') then
+    alter table public.accounts add constraint accounts_due_day_check check (due_day is null or due_day between 1 and 31);
+  end if;
+end;
+$$;
+
+insert into public.schema_version (version) values ('0.6.0') on conflict do nothing;
+
+-- Monthly budgets (0.7.0): one amount per expense category per month.
+create table if not exists public.budgets (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  category_id uuid not null references public.categories (id) on delete cascade,
+  month date not null check (extract(day from month) = 1),
+  amount numeric(14,2) not null check (amount > 0),
+  created_at timestamptz not null default now(),
+  unique (user_id, category_id, month)
+);
+
+create index if not exists budgets_user_id_idx on public.budgets (user_id);
+create index if not exists budgets_category_id_idx on public.budgets (category_id);
+
+alter table public.budgets enable row level security;
+
+drop policy if exists "owner budgets" on public.budgets;
+create policy "owner budgets" on public.budgets
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+-- A budget can only be set on an expense category that belongs to the same user.
+create or replace function public.check_budget_category()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from public.categories c
+    where c.id = new.category_id and c.kind = 'expense' and c.user_id = new.user_id
+  ) then
+    raise exception 'budget must be on an expense category you own';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists budgets_category_check on public.budgets;
+create trigger budgets_category_check
+  before insert or update on public.budgets
+  for each row execute function public.check_budget_category();
+
+insert into public.schema_version (version) values ('0.7.0') on conflict do nothing;
+
+-- Transfers (0.8.0): money moved between two accounts of the same user.
+-- A transfer row has account_id (from) and to_account_id (to). It is not income or expense.
+alter table public.transactions add column if not exists to_account_id uuid
+  references public.accounts (id) on delete cascade;
+
+alter table public.transactions drop constraint if exists transactions_kind_check;
+alter table public.transactions add constraint transactions_kind_check
+  check (kind in ('income', 'expense', 'transfer'));
+
+alter table public.transactions drop constraint if exists transactions_transfer_check;
+alter table public.transactions add constraint transactions_transfer_check
+  check (
+    (kind = 'transfer' and to_account_id is not null and to_account_id <> account_id)
+    or (kind <> 'transfer' and to_account_id is null)
+  );
+
+create index if not exists transactions_to_account_id_idx on public.transactions (to_account_id);
+
+-- Both accounts of a transfer must belong to the same user as the transaction.
+create or replace function public.check_transfer_accounts()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.kind = 'transfer' and not exists (
+    select 1 from public.accounts a
+    where a.id = new.to_account_id and a.user_id = new.user_id
+  ) then
+    raise exception 'transfer destination must be an account you own';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists transactions_transfer_accounts on public.transactions;
+create trigger transactions_transfer_accounts
+  before insert or update on public.transactions
+  for each row execute function public.check_transfer_accounts();
+
+insert into public.schema_version (version) values ('0.8.0') on conflict do nothing;
+
+-- Two-level categories (0.9.0): a subcategory points at a main category.
+-- Only two levels: a main category has no parent, and a subcategory cannot have children.
+alter table public.categories add column if not exists parent_id uuid
+  references public.categories (id) on delete cascade;
+create index if not exists categories_parent_id_idx on public.categories (parent_id);
+
+create or replace function public.check_category_parent()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  parent_row public.categories%rowtype;
+begin
+  if new.parent_id is null then
+    return new;
+  end if;
+  if new.parent_id = new.id then
+    raise exception 'a category cannot be its own parent';
+  end if;
+  select * into parent_row from public.categories where id = new.parent_id;
+  if not found or parent_row.user_id <> new.user_id then
+    raise exception 'parent category must be one you own';
+  end if;
+  if parent_row.kind <> new.kind then
+    raise exception 'subcategory must be the same kind as its main category';
+  end if;
+  if parent_row.parent_id is not null then
+    raise exception 'categories have only two levels';
+  end if;
+  if exists (select 1 from public.categories c where c.parent_id = new.id) then
+    raise exception 'a category with subcategories cannot become a subcategory';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists categories_parent_check on public.categories;
+create trigger categories_parent_check
+  before insert or update on public.categories
+  for each row execute function public.check_category_parent();
+
+insert into public.schema_version (version) values ('0.9.0') on conflict do nothing;
+
+-- Hardening (0.10.0), following the Supabase Postgres best practices.
+-- Security-definer seed functions are trigger-only; they must not be callable through the API.
+revoke execute on function public.seed_default_categories() from public, anon, authenticated;
+revoke execute on function public.seed_default_payment_methods() from public, anon, authenticated;
+
+-- Budget screens filter by user and month, so index that pair.
+create index if not exists budgets_user_id_month_idx on public.budgets (user_id, month);
+
+-- Anonymous visitors never read or write user data. Policies only allow authenticated users.
+revoke all on public.accounts, public.contacts, public.categories, public.transactions,
+  public.payment_methods, public.loans, public.loan_payments, public.budgets from anon;
+
+insert into public.schema_version (version) values ('0.10.0') on conflict do nothing;

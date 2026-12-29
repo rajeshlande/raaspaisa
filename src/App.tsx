@@ -1,0 +1,50 @@
+import { Navigate, Route, Routes } from 'react-router';
+import { RequireAuth } from './components/RequireAuth';
+import { AppShell } from './components/AppShell';
+import { Login, Register } from './pages/auth/AuthForm';
+import { Dashboard } from './pages/Dashboard';
+import { Transactions } from './pages/Transactions';
+import { AddTransaction } from './pages/AddTransaction';
+import { Accounts } from './pages/Accounts';
+import { Contacts } from './pages/Contacts';
+import { Configuration } from './pages/Configuration';
+import { Profile } from './pages/Profile';
+import { Reports } from './pages/Reports';
+import { Lending } from './pages/Lending';
+import { Networth } from './pages/Networth';
+import { CreditCards } from './pages/CreditCards';
+import { Budgets } from './pages/Budgets';
+import { Settings } from './pages/Settings';
+import { NotFound } from './pages/NotFound';
+
+function Protected({ children }: { children: React.ReactNode }) {
+  return (
+    <RequireAuth>
+      <AppShell>{children}</AppShell>
+    </RequireAuth>
+  );
+}
+
+export function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/" element={<Protected><Dashboard /></Protected>} />
+      <Route path="/transactions" element={<Protected><Transactions /></Protected>} />
+      <Route path="/transactions/new" element={<RequireAuth><AddTransaction /></RequireAuth>} />
+      <Route path="/accounts" element={<Protected><Accounts /></Protected>} />
+      <Route path="/contacts" element={<Protected><Contacts /></Protected>} />
+      <Route path="/configuration" element={<Protected><Configuration /></Protected>} />
+      <Route path="/budgets" element={<Protected><Budgets /></Protected>} />
+      <Route path="/credit-cards" element={<Protected><CreditCards /></Protected>} />
+      <Route path="/networth" element={<Protected><Networth /></Protected>} />
+      <Route path="/lending" element={<Protected><Lending /></Protected>} />
+      <Route path="/reports" element={<Protected><Reports /></Protected>} />
+      <Route path="/settings" element={<Protected><Settings /></Protected>} />
+      <Route path="/profile" element={<Protected><Profile /></Protected>} />
+      <Route path="/home" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  );
+}

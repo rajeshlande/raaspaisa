@@ -1,0 +1,214 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '../lib/supabase';
+
+export type AccountKind = 'bank' | 'cash' | 'wallet' | 'credit_card' | 'investment' | 'other';
+export type Relation = 'family' | 'friend' | 'colleague' | 'other';
+export type TxKind = 'income' | 'expense';
+
+export interface Account { id: string; name: string; kind: AccountKind; opening_balance: number; credit_limit: number | null; billing_day: number | null; due_day: number | null }
+export interface Contact { id: string; name: string; phone: string | null; relation: Relation | null }
+export interface Category { id: string; name: string; kind: TxKind; parent_id: string | null }
+export interface Transaction {
+  id: string;
+  account_id: string;
+  to_account_id: string | null;
+  category_id: string | null;
+  payment_method_id: string | null;
+  kind: TxKind | 'transfer';
+  amount: number;
+  occurred_on: string;
+  note: string | null;
+}
+
+function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message);
+  return res.data as T;
+}
+
+export function useAccounts() {
+  return useQuery({
+    queryKey: ['accounts'],
+    queryFn: async () =>
+      unwrap<Account[]>(await supabase.from('accounts').select('id,name,kind,opening_balance,credit_limit,billing_day,due_day').order('name')),
+  });
+}
+
+export function useContacts() {
+  return useQuery({
+    queryKey: ['contacts'],
+    queryFn: async () =>
+      unwrap<Contact[]>(await supabase.from('contacts').select('id,name,phone,relation').order('name')),
+  });
+}
+
+export function useCategories() {
+  return useQuery({
+    queryKey: ['categories'],
+    queryFn: async () => unwrap<Category[]>(await supabase.from('categories').select('id,name,kind,parent_id').order('name')),
+  });
+}
+
+export function useTransactions() {
+  return useQuery({
+    queryKey: ['transactions'],
+    queryFn: async () =>
+      unwrap<Transaction[]>(
+        await supabase
+          .from('transactions')
+          .select('id,account_id,to_account_id,category_id,payment_method_id,kind,amount,occurred_on,note')
+          .order('occurred_on', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(200),
+      ),
+  });
+}
+
+export function useCreateMutation<T extends object>(table: string, keys: string[]) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (values: T) => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Not signed in');
+      unwrap(await supabase.from(table).insert({ ...values, user_id: auth.user.id }).select().single());
+    },
+    onSuccess: () => keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
+  });
+}
+
+export function useDeleteMutation(table: string, keys: string[]) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      unwrap(await supabase.from(table).delete().eq('id', id));
+    },
+    onSuccess: () => keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
+  });
+}
+
+export function useTransactionsSince(fromDate: string) {
+  return useQuery({
+    queryKey: ['transactions', 'since', fromDate],
+    queryFn: async () =>
+      unwrap<Transaction[]>(
+        await supabase
+          .from('transactions')
+          .select('id,account_id,to_account_id,category_id,payment_method_id,kind,amount,occurred_on,note')
+          .gte('occurred_on', fromDate)
+          .order('occurred_on', { ascending: false })
+          .limit(5000),
+      ),
+  });
+}
+
+export type LoanDirection = 'lent' | 'borrowed';
+export interface Loan { id: string; contact_id: string; direction: LoanDirection; principal: number; given_on: string; due_on: string | null; note: string | null }
+export interface LoanPayment { id: string; loan_id: string; amount: number; paid_on: string; kind: 'repayment' | 'settlement' }
+
+export function useLoans() {
+  return useQuery({
+    queryKey: ['loans'],
+    queryFn: async () =>
+      unwrap<Loan[]>(await supabase.from('loans').select('id,contact_id,direction,principal,given_on,due_on,note').order('given_on', { ascending: false })),
+  });
+}
+
+export function useLoanPayments() {
+  return useQuery({
+    queryKey: ['loan_payments'],
+    queryFn: async () =>
+      unwrap<LoanPayment[]>(await supabase.from('loan_payments').select('id,loan_id,amount,paid_on,kind').order('paid_on', { ascending: false })),
+  });
+}
+
+export interface TxSummaryRow { account_id: string; to_account_id: string | null; kind: TxKind | 'transfer'; amount: number; occurred_on: string }
+
+/** Every transaction's account, kind and amount, fetched in pages (PostgREST returns at most 1000 rows per request). */
+export function useAccountTotals() {
+  return useQuery({
+    queryKey: ['transactions', 'account-totals'],
+    queryFn: async () => {
+      const page = 1000;
+      const rows: TxSummaryRow[] = [];
+      for (let from = 0; ; from += page) {
+        const batch = unwrap<TxSummaryRow[]>(
+          await supabase.from('transactions').select('account_id,to_account_id,kind,amount,occurred_on').order('id').range(from, from + page - 1),
+        );
+        rows.push(...batch.map((r) => ({ ...r, amount: Number(r.amount) })));
+        if (batch.length < page) break;
+      }
+      return rows;
+    },
+  });
+}
+
+export function useUpdateMutation<T extends object>(table: string, keys: string[]) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, values }: { id: string; values: T }) => {
+      unwrap(await supabase.from(table).update(values).eq('id', id));
+    },
+    onSuccess: () => keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
+  });
+}
+
+export interface PaymentMethod { id: string; name: string }
+
+export function usePaymentMethods() {
+  return useQuery({
+    queryKey: ['payment_methods'],
+    queryFn: async () =>
+      unwrap<PaymentMethod[]>(await supabase.from('payment_methods').select('id,name').order('name')),
+  });
+}
+
+export interface Budget { id: string; category_id: string; month: string; amount: number }
+
+export function useBudgets(month: string) {
+  return useQuery({
+    queryKey: ['budgets', month],
+    queryFn: async () =>
+      unwrap<Budget[]>(await supabase.from('budgets').select('id,category_id,month,amount').eq('month', month)),
+  });
+}
+
+/** Creates or replaces the budget for a category in a month. */
+export function useSaveBudget() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ category_id, month, amount }: { category_id: string; month: string; amount: number }) => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Not signed in');
+      unwrap(
+        await supabase
+          .from('budgets')
+          .upsert({ user_id: auth.user.id, category_id, month, amount }, { onConflict: 'user_id,category_id,month' })
+          .select()
+          .single(),
+      );
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['budgets'] }),
+  });
+}
+
+export function useDeleteBudget() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      unwrap(await supabase.from('budgets').delete().eq('id', id));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['budgets'] }),
+  });
+}
+
+/** Adds a payment method for the signed-in user. */
+export function useAddPaymentMethod() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (name: string) => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Not signed in');
+      unwrap(await supabase.from('payment_methods').insert({ user_id: auth.user.id, name }).select().single());
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['payment_methods'] }),
+  });
+}
