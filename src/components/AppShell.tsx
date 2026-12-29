@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { NavLink, Link, useLocation } from 'react-router';
+import { NavLink, Link } from 'react-router';
 import {
   LayoutDashboard, ArrowLeftRight, PiggyBank, CreditCard, TrendingUp, HandCoins, Wallet, Users,
   BarChart3, Settings2, Settings, UserCircle, Ellipsis, Plus, PanelLeftClose, PanelLeftOpen, type LucideIcon,
@@ -7,26 +7,53 @@ import {
 import { useAuth } from '../hooks/auth';
 
 interface MenuItem { to: string; label: string; icon: LucideIcon }
+interface MenuSection { title: string; items: MenuItem[] }
 
-export const MENU: MenuItem[] = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight },
-  { to: '/budgets', label: 'Budgets', icon: PiggyBank },
-  { to: '/credit-cards', label: 'Credit cards', icon: CreditCard },
-  { to: '/networth', label: 'Net worth', icon: TrendingUp },
-  { to: '/lending', label: 'Lending / Borrowing', icon: HandCoins },
-  { to: '/accounts', label: 'Accounts', icon: Wallet },
-  { to: '/contacts', label: 'Contacts', icon: Users },
-  { to: '/reports', label: 'Reports', icon: BarChart3 },
-  { to: '/configuration', label: 'Configuration', icon: Settings2 },
-  { to: '/settings', label: 'Settings', icon: Settings },
-  { to: '/profile', label: 'Profile', icon: UserCircle },
+export const MENU_SECTIONS: MenuSection[] = [
+  {
+    title: 'Overview',
+    items: [
+      { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+      { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight },
+      { to: '/reports', label: 'Reports', icon: BarChart3 },
+      { to: '/networth', label: 'Net worth', icon: TrendingUp },
+    ],
+  },
+  {
+    title: 'Money',
+    items: [
+      { to: '/accounts', label: 'Accounts', icon: Wallet },
+      { to: '/credit-cards', label: 'Credit cards', icon: CreditCard },
+      { to: '/budgets', label: 'Budgets', icon: PiggyBank },
+      { to: '/lending', label: 'Lending / Borrowing', icon: HandCoins },
+      { to: '/contacts', label: 'Contacts', icon: Users },
+    ],
+  },
+  {
+    title: 'Setup',
+    items: [{ to: '/configuration', label: 'Configuration', icon: Settings2 }],
+  },
+  {
+    title: 'Account',
+    items: [
+      { to: '/profile', label: 'Profile', icon: UserCircle },
+      { to: '/settings', label: 'Settings', icon: Settings },
+    ],
+  },
 ];
 
+export const MENU: MenuItem[] = MENU_SECTIONS.flatMap((s) => s.items);
+
+// Items shown in the mobile bottom bar. The rest appear under More.
 const BOTTOM = ['/', '/transactions', '/settings'];
 
 function sideLinkClass(isActive: boolean, collapsed: boolean) {
-  return `flex min-h-11 items-center gap-3 rounded-lg text-sm ${collapsed ? 'justify-center' : 'px-3'} ${isActive ? 'bg-gray-100 font-medium text-gray-900' : 'text-gray-700 hover:bg-gray-50'}`;
+  const base = 'flex min-h-11 items-center gap-3 rounded-lg text-sm transition-colors';
+  const layout = collapsed ? 'justify-center' : 'px-3';
+  const state = isActive
+    ? 'bg-gray-100 font-medium text-gray-900 shadow-[inset_3px_0_0_var(--color-blue-600)]'
+    : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900';
+  return `${base} ${layout} ${state}`;
 }
 
 function BottomTab({ to, label, icon: Icon, end }: { to: string; label: string; icon: LucideIcon; end?: boolean }) {
@@ -42,41 +69,58 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('raaspaisa-sidebar') === 'collapsed');
   const [moreOpen, setMoreOpen] = useState(false);
   const { user } = useAuth();
-  const location = useLocation();
   const toggle = () => {
     setCollapsed((c) => {
       localStorage.setItem('raaspaisa-sidebar', c ? 'open' : 'collapsed');
       return !c;
     });
   };
-  const rest = MENU.filter((m) => !BOTTOM.includes(m.to));
+  const moreSections = MENU_SECTIONS
+    .map((s) => ({ ...s, items: s.items.filter((m) => !BOTTOM.includes(m.to)) }))
+    .filter((s) => s.items.length > 0);
 
   return (
     <div className="min-h-dvh bg-gray-50 text-gray-900">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:p-2">Skip to content</a>
 
-      <aside className={`fixed inset-y-0 left-0 hidden border-r border-gray-200 bg-white md:flex md:flex-col ${collapsed ? 'md:w-16' : 'md:w-56'}`}>
-        <div className={`flex h-14 items-center px-3 ${collapsed ? 'justify-center' : 'justify-between'}`}>
+      <aside className={`fixed inset-y-0 left-0 hidden border-r border-gray-200 bg-white transition-[width] duration-200 md:flex md:flex-col ${collapsed ? 'md:w-16' : 'md:w-56'}`}>
+        <div className={`flex h-14 shrink-0 items-center px-3 ${collapsed ? 'justify-center' : 'justify-between'}`}>
           <span className="flex min-w-0 items-center gap-2">
             <img src="/app-icon-white.png" alt={collapsed ? 'Raas Paisa' : ''} aria-hidden={collapsed ? undefined : true} className="size-8 shrink-0 rounded-lg" />
             {!collapsed && <span className="truncate font-semibold">Raas Paisa</span>}
           </span>
-          <button onClick={toggle} aria-expanded={!collapsed} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} className="grid min-h-11 min-w-11 place-items-center rounded-lg text-gray-700 hover:bg-gray-100">
-            {collapsed ? <PanelLeftOpen size={20} aria-hidden="true" /> : <PanelLeftClose size={20} aria-hidden="true" />}
-          </button>
+          {!collapsed && (
+            <button onClick={toggle} aria-expanded={true} aria-label="Collapse sidebar" title="Collapse sidebar" className="grid min-h-11 min-w-11 place-items-center rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900">
+              <PanelLeftClose size={20} aria-hidden="true" />
+            </button>
+          )}
         </div>
-        <nav aria-label="Main" className="flex flex-1 flex-col gap-1 overflow-y-auto p-2">
-          {MENU.map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} end={to === '/'} title={collapsed ? label : undefined} className={({ isActive }) => sideLinkClass(isActive, collapsed)}>
-              <Icon aria-hidden="true" size={20} strokeWidth={1.75} className="shrink-0" />
-              {collapsed ? <span className="sr-only">{label}</span> : <span className="truncate">{label}</span>}
-            </NavLink>
+        {collapsed && (
+          <button onClick={toggle} aria-expanded={false} aria-label="Expand sidebar" title="Expand sidebar" className="mx-auto mb-1 grid min-h-11 min-w-11 place-items-center rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900">
+            <PanelLeftOpen size={20} aria-hidden="true" />
+          </button>
+        )}
+        <nav aria-label="Main" className="flex flex-1 flex-col gap-4 overflow-y-auto p-2">
+          {MENU_SECTIONS.map((section, i) => (
+            <div key={section.title} className="flex flex-col gap-1">
+              {collapsed ? (
+                i > 0 && <hr className="mx-2 mb-1 border-gray-200" />
+              ) : (
+                <h2 className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-gray-500">{section.title}</h2>
+              )}
+              {section.items.map(({ to, label, icon: Icon }) => (
+                <NavLink key={to} to={to} end={to === '/'} title={collapsed ? label : undefined} aria-label={collapsed ? label : undefined} className={({ isActive }) => sideLinkClass(isActive, collapsed)}>
+                  <Icon aria-hidden="true" size={20} strokeWidth={1.75} className="shrink-0" />
+                  {!collapsed && <span className="truncate">{label}</span>}
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
-        {!collapsed && <p className="truncate border-t border-gray-200 p-3 text-xs text-gray-600">{user?.email}</p>}
+        {!collapsed && <p className="truncate border-t border-gray-200 p-3 text-xs text-gray-600" title={user?.email ?? undefined}>{user?.email}</p>}
       </aside>
 
-      <div className={collapsed ? 'md:pl-16' : 'md:pl-56'}>
+      <div className={`transition-[padding] duration-200 ${collapsed ? 'md:pl-16' : 'md:pl-56'}`}>
         <main id="main" tabIndex={-1} className="pb-28 md:pb-8">{children}</main>
       </div>
 
@@ -97,17 +141,25 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {moreOpen && (
         <div role="dialog" aria-modal="true" aria-label="More" className="fixed inset-0 z-40 flex items-end bg-black/30 md:hidden" onClick={() => setMoreOpen(false)}>
-          <div className="w-full rounded-t-2xl bg-white p-4" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-2 flex justify-between"><span className="font-medium">More</span><button onClick={() => setMoreOpen(false)} className="min-h-11 px-3">Close</button></div>
-            <ul className="grid gap-1">
-              {rest.map(({ to, label, icon: Icon }) => (
-                <li key={to}>
-                  <Link to={to} onClick={() => setMoreOpen(false)} className={`${sideLinkClass(location.pathname === to, false)}`}>
-                    <Icon aria-hidden="true" size={20} strokeWidth={1.75} />{label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          <div className="max-h-[80dvh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-2 flex items-center justify-between">
+              <span className="font-medium">More</span>
+              <button onClick={() => setMoreOpen(false)} className="min-h-11 px-3 text-gray-700">Close</button>
+            </div>
+            {moreSections.map((section) => (
+              <div key={section.title} className="mt-3">
+                <h2 className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-gray-500">{section.title}</h2>
+                <ul className="grid gap-1">
+                  {section.items.map(({ to, label, icon: Icon }) => (
+                    <li key={to}>
+                      <NavLink to={to} onClick={() => setMoreOpen(false)} className={({ isActive }) => sideLinkClass(isActive, false)}>
+                        <Icon aria-hidden="true" size={20} strokeWidth={1.75} />{label}
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
         </div>
       )}
