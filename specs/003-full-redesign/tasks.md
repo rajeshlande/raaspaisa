@@ -12,5 +12,5 @@
 - [x] T009 Signature applied: tabular numerals on the body, so every ₹ figure aligns (direction chosen by the user). D002 keep: three cards on Networth.
 - [x] T009b Character reviewed against every heading and empty state: copy is already plain and direct. No banned words in UI text. No copy changes needed
 - [ ] T009 Motion and accessibility pass (FR-008, SC-003)
-- [ ] T010 Browser check when Chromium is available (SC-001 to SC-004 on the rendered app)
+- [~] T010 Browser check (partial). Headless Chromium now runs from the @sparticuz/chromium npm package, with its bundled libraries (kept in /tmp, outside the repo). Verified on a 390 px viewport: /login renders in Calm Default, a protected route redirects to /login, and the 404 page renders with no page errors. NOT verified: signed-in screens, the sidebar, the dialogs, and the hide-values toggle. These need a Supabase project with a test user
 - [ ] T011 CHANGELOG line per step; design-deviations.md updated
