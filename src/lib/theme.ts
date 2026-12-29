@@ -1,7 +1,7 @@
 /**
  * Chart colors. The only place chart literals appear: each value is a
  * DESIGN.md token (Calm Default). recharts needs raw values, so they are
- * mirrored here from tailwind.config.ts instead of being typed per chart.
+ * mirrored here from the @theme block in src/index.css instead of being typed per chart.
  */
 export const chartColors = {
   primary: "#111827", // colors.primary — main series

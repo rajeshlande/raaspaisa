@@ -56,8 +56,8 @@ follows GitHub Flow on `main`.
 
 ## Technical Constraints
 
-- Stack: TypeScript, Vite, React 18, React Router v7 (library/data mode),
-  TanStack Query v5, Tailwind CSS v3, Drizzle ORM, `@supabase/supabase-js`.
+- Stack: TypeScript, Vite, React 19, React Router v8 (library/data mode),
+  TanStack Query v5, Tailwind CSS v4, Drizzle ORM, `@supabase/supabase-js`.
 - Deploy target: Cloudflare Workers serving the static SPA build from `dist/`
   (`wrangler.toml` + `worker/index.js` SPA fallback). No server runtime in v1.
 - Charts: a single primary chart per dashboard view; recharts for trends.

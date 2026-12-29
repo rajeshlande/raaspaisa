@@ -1,7 +1,7 @@
 /**
  * Cloudflare Worker: static SPA server with client-side routing fallback.
  * Serves files from the Workers Assets binding (./dist). Any unknown,
- * non-file route falls back to index.html so React Router v7 handles it.
+ * non-file route falls back to index.html so React Router handles it.
  */
 export default {
   async fetch(request, env) {

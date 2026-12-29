@@ -1,6 +1,57 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+/*
+ * Calm Default theme (DESIGN.md). Token values are normative; components
+ * reference these utilities and never use raw hex.
+ */
+@theme {
+  --color-primary: #111827;
+  --color-on-primary: #ffffff;
+  --color-secondary: #475569;
+  --color-on-secondary: #ffffff;
+  --color-muted: #737373;
+  --color-tertiary: #2563eb;
+  --color-on-tertiary: #ffffff;
+  --color-surface: #ffffff;
+  --color-on-surface: #111827;
+  --color-surface-muted: #f2f4f6;
+  --color-background: #f7f7f5;
+  --color-border-subtle: rgba(17, 24, 39, 0.08);
+  --color-field-border: #6b7280;
+
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
+
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-2xl: 48px;
+
+  --tracking-caps: 0.04em;
+
+  --ease-calm: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-enter: 220ms;
+  --duration-exit: 140ms;
+
+  --animate-fade-in: fade-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
 
 @layer base {
   :root {
@@ -28,7 +79,7 @@
   }
 
   :focus-visible {
-    @apply outline outline-2 outline-offset-2 outline-tertiary;
+    @apply outline-2 outline-offset-2 outline-tertiary;
   }
 
   .tabular {

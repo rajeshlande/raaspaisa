@@ -2,7 +2,7 @@
 
 An Indian-first personal-finance PWA: track **income & expense**, **networth**,
 **credit cards**, and **friends/family lending & borrowing** with settlements.
-Built with TypeScript, Vite, React Router v7, TanStack Query, Tailwind CSS,
+Built with TypeScript, Vite, React Router v8, TanStack Query, Tailwind CSS,
 Drizzle ORM, and Supabase, deployable on **Cloudflare Workers** as a PWA.
 
 > Design follows the repository `DESIGN.md` (Calm Default) tokens via shadcn-
@@ -13,10 +13,10 @@ Drizzle ORM, and Supabase, deployable on **Cloudflare Workers** as a PWA.
 
 | Concern        | Choice |
 |----------------|--------|
-| Language       | TypeScript 5.7 |
-| Build          | Vite 5 |
-| UI             | React 18 + Tailwind CSS 3 (Calm Default tokens) |
-| Routing        | React Router v7 (data routers) |
+| Language       | TypeScript 7 |
+| Build          | Vite 8 |
+| UI             | React 19 + Tailwind CSS 4 (Calm Default `@theme` tokens) |
+| Routing        | React Router v8 (data routers) |
 | Data fetching  | TanStack Query v5 |
 | Backend / DB   | Supabase (Postgres + Auth) |
 | Schema / types | Drizzle ORM (`db/schema.ts` → SQL migration) |

@@ -12,10 +12,10 @@ design tokens, deployed as a static build on Cloudflare Workers.
 
 ## Technical Context
 
-**Language/Version**: TypeScript 5.7, React 18.3
+**Language/Version**: TypeScript 7, React 19
 
-**Primary Dependencies**: Vite 5, React Router v7 (data routers), TanStack Query
-v5, Tailwind CSS 3.4, Drizzle ORM 0.38 (+ drizzle-kit), `@supabase/supabase-js`
+**Primary Dependencies**: Vite 8, React Router v8 (data routers), TanStack Query
+v5, Tailwind CSS 4, Drizzle ORM 0.45 (+ drizzle-kit), `@supabase/supabase-js`
 v2, `recharts` (charts), `lucide-react` (icons), `class-variance-authority` +
 `tailwind-merge` (shadcn-style variants), `date-fns` (dates), `vite-plugin-pwa`.
 
@@ -122,7 +122,7 @@ worker/index.js             # Cloudflare Worker: SPA fallback to dist/
 wrangler.toml               # Cloudflare Workers config (assets = dist)
 index.html
 vite.config.ts
-tailwind.config.ts
+src/index.css          # Tailwind v4 @theme (Calm Default tokens)
 postcss.config.js
 tsconfig.json / tsconfig.node.json
 package.json

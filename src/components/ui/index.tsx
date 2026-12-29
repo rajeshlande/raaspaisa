@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 /* ------------------------------ Button --------------------------------- */
 
 const buttonStyles = cva(
-  "inline-flex items-center justify-center gap-sm rounded-md text-[14px] font-medium leading-[1.4] min-h-[44px] px-md transition-colors duration-enter ease-calm active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none",
+  "inline-flex items-center justify-center gap-sm rounded-md text-[14px] font-medium leading-[1.4] min-h-[44px] px-md transition-colors [transition-duration:var(--duration-enter)] ease-calm active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none",
   {
     variants: {
       variant: {

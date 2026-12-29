@@ -13,7 +13,7 @@ tested independently. Format: `[ID] [P?] [Story] Description`.
 - [x] T002 Write `package.json` with pinned deps + scripts (dev/build/preview/
       lint/db:generate)
 - [x] T003 [P] Add `tsconfig.json`, `tsconfig.node.json`, `vite.config.ts`
-- [x] T004 [P] Add `tailwind.config.ts` (Calm Default tokens), `postcss.config.js`,
+- [x] T004 [P] Add `src/index.css` @theme block (Calm Default tokens), `postcss.config.js`,
       `src/index.css`
 - [x] T005 [P] Add `index.html`, `public/manifest.webmanifest`, `public/robots.txt`,
       `public/favicon.svg`, `public/icon-192.svg`, `public/icon-512.svg`
