@@ -1,5 +1,7 @@
 # Raas Paisa
 
+[![Raas Paisa logo](public/logo.png "logo.png")](https://github.com/rajeshlande/raaspaisa/blob/arena/0a0f9bfb-raaspaisa/design/logo.png)
+
 A personal finance app for India: accounts, transactions, budgets, credit cards, net worth, lending, and reports. It is an installable web app (PWA) that works on phones and desktops, with data stored in Supabase.
 
 All amounts are in Indian rupees (₹) with Indian digit grouping (en-IN).
