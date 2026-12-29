@@ -1,4 +1,4 @@
-# RaasPaisa
+# Raas Paisa
 
 An Indian-first personal-finance PWA: track **income & expense**, **networth**,
 **credit cards**, and **friends/family lending & borrowing** with settlements.

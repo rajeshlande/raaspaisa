@@ -14,8 +14,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["favicon.svg", "icon-192.svg", "icon-512.svg", "robots.txt"],
       manifest: {
-        name: "RaasPaisa — Indian Personal Finance",
-        short_name: "RaasPaisa",
+        name: "Raas Paisa — Indian Personal Finance",
+        short_name: "Raas Paisa",
         description:
           "Track income, expenses, networth, credit cards, and friends & family lending.",
         theme_color: "#111827",

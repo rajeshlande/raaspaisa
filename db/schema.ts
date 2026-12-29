@@ -1,5 +1,5 @@
 /**
- * Drizzle ORM schema — the canonical data model for RaasPaisa.
+ * Drizzle ORM schema — the canonical data model for Raas Paisa.
  *
  * Mirrors supabase/migrations/0001_init.sql (RLS, trigger, and default
  * categories live in that SQL file). The browser app talks to Supabase with

@@ -55,7 +55,7 @@ export function AppShell() {
       <aside className="hidden w-[248px] shrink-0 flex-col gap-xs border-r border-border-subtle bg-background p-md md:sticky md:top-0 md:flex md:h-dvh">
         <div className="mb-md flex items-center gap-sm px-sm">
           <span aria-hidden="true" className="flex h-[32px] w-[32px] items-center justify-center rounded-md bg-primary text-[16px] font-medium text-on-primary">₹</span>
-          <span className="text-[16px] font-medium">RaasPaisa</span>
+          <span className="text-[16px] font-medium">Raas Paisa</span>
         </div>
         <nav aria-label="Main">
           <ul className="flex flex-col gap-xs">

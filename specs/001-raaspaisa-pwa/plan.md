@@ -1,4 +1,4 @@
-# Implementation Plan: RaasPaisa — Indian Personal Finance PWA
+# Implementation Plan: Raas Paisa — Indian Personal Finance PWA
 
 **Branch**: `001-raaspaisa-pwa` | **Date**: 2026-12-29 | **Spec**: [spec.md](./spec.md)
 

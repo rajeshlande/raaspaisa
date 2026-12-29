@@ -10,7 +10,7 @@ export function AuthFrame({ title, children }: { title: string; children: ReactN
     <main className="mx-auto flex min-h-dvh w-full max-w-[420px] flex-col justify-center gap-lg p-md">
       <div className="flex items-center gap-sm">
         <span aria-hidden="true" className="flex h-[32px] w-[32px] items-center justify-center rounded-md bg-primary text-[16px] font-medium text-on-primary">₹</span>
-        <span className="text-[16px] font-medium">RaasPaisa</span>
+        <span className="text-[16px] font-medium">Raas Paisa</span>
       </div>
       <Card>
         <h1 className="mb-md">{title}</h1>
@@ -72,7 +72,7 @@ export function Login() {
         <Button type="submit" disabled={busy}>{busy ? "Logging in…" : "Log in"}</Button>
       </form>
       <p className="mt-md text-[14px] text-secondary">
-        New to RaasPaisa? <Link className="font-medium text-on-surface underline" to="/register">Create an account</Link>
+        New to Raas Paisa? <Link className="font-medium text-on-surface underline" to="/register">Create an account</Link>
       </p>
     </AuthFrame>
   );

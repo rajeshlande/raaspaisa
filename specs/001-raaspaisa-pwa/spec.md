@@ -1,4 +1,4 @@
-# Feature Specification: RaasPaisa — Indian Personal Finance PWA
+# Feature Specification: Raas Paisa — Indian Personal Finance PWA
 
 **Feature Branch**: `001-raaspaisa-pwa`
 

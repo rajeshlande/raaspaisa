@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to RaasPaisa are documented here. Versions follow CalVer
+All notable changes to Raas Paisa are documented here. Versions follow CalVer
 (`YYYY.MM.DD`, matching `package.json`); history uses Conventional Commits.
 
 ## [2026.12.29] - 2026-12-29

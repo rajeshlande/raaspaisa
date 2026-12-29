@@ -1,6 +1,6 @@
-# RaasPaisa Constitution
+# Raas Paisa Constitution
 
-> Project principles for the RaasPaisa personal-finance PWA. This constitution
+> Project principles for the Raas Paisa personal-finance PWA. This constitution
 > supersedes ad-hoc decisions; amendments require a documented reason and a
 > migration note in the spec that introduced the change.
 

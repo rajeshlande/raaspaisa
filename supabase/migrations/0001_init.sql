@@ -1,4 +1,4 @@
--- RaasPaisa — initial schema, RLS, signup trigger, default categories.
+-- Raas Paisa — initial schema, RLS, signup trigger, default categories.
 -- Apply in Supabase: Dashboard → SQL Editor → paste → Run (or `supabase db push`).
 -- Mirrors db/schema.ts (Drizzle is the schema source of truth; keep both in sync).
 
