@@ -1,9 +1,72 @@
 @import "tailwindcss";
+@plugin "flyonui";
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Motion tokens (emil-design-eng): one strong ease-out for entering and exiting UI. */
 @theme {
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/*
+ * FlyonUI theme (raas): the app's neutral palette with one blue accent.
+ * Declared after the plugin so these values override FlyonUI's built-in themes.
+ */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --color-base-100: #ffffff;
+  --color-base-200: #f9fafb;
+  --color-base-300: #e5e7eb;
+  --color-base-content: #111827;
+  --color-primary: #2563eb;
+  --color-primary-content: #ffffff;
+  --color-secondary: #6b7280;
+  --color-secondary-content: #ffffff;
+  --color-accent: #2563eb;
+  --color-accent-content: #ffffff;
+  --color-neutral: #374151;
+  --color-neutral-content: #f9fafb;
+  --color-info: #2563eb;
+  --color-info-content: #ffffff;
+  --color-success: #15803d;
+  --color-success-content: #ffffff;
+  --color-warning: #6b7280;
+  --color-warning-content: #ffffff;
+  --color-error: #b91c1c;
+  --color-error-content: #ffffff;
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+.dark,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-base-100: #171d27;
+  --color-base-200: #0f141c;
+  --color-base-300: #1f2734;
+  --color-base-content: #f3f4f6;
+  --color-primary: #60a5fa;
+  --color-primary-content: #0f141c;
+  --color-secondary: #9ca3af;
+  --color-secondary-content: #0f141c;
+  --color-accent: #60a5fa;
+  --color-accent-content: #0f141c;
+  --color-neutral: #d8dde5;
+  --color-neutral-content: #0f141c;
+  --color-info: #60a5fa;
+  --color-info-content: #0f141c;
+  --color-success: #4ade80;
+  --color-success-content: #0f141c;
+  --color-warning: #9ca3af;
+  --color-warning-content: #0f141c;
+  --color-error: #fca5a5;
+  --color-error-content: #0f141c;
 }
 
 html {
