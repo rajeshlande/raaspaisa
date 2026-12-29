@@ -24,6 +24,8 @@ Each release below notes the schema version it needs.
 - Selected chips use a light tint with a border instead of a solid dark fill, so Save stands out.
 - Content Security Policy allows WebAssembly (`'wasm-unsafe-eval'`) for PGlite.
 - Visual polish: sidebar section titles in sentence case, loading placeholders no longer pulse, headings and figures use weight 500, three text tones instead of six, and chips use the control radius.
+- The More sheet uses Base UI's Drawer (`@base-ui/react`): focus stays inside while it is open and returns to More when it closes, Escape and the backdrop close it, page scroll is locked, it slides up and can be swiped down.
+- Buttons and chips scale slightly on press. Reduced motion keeps the fades and removes the slide and the press scale.
 
 ### Security
 
