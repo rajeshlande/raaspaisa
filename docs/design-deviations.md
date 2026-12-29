@@ -1,32 +1,38 @@
 # Design deviations from DESIGN.md (Calm Default)
 
-DESIGN.md is the reference for sizes, spacing, radii, motion, and behaviour. The
-product owner has made the following decisions against it. Each one is recorded here
-with the date it was decided.
+DESIGN.md is the normative reference for colors, type, sizes, spacing, radii, motion, and behaviour. The product owner has made the following decisions against it. Each one is recorded here with the date it was decided.
 
 | Area | DESIGN.md | Applied | Decided |
 | --- | --- | --- | --- |
-| Colors (light and dark) | Calm Default palette; dark palette pending | Hallmark "Dusk" theme for the whole app: day tones for light, paper tones for dark. Dark muted is lifted to OKLCH 80% so it passes AA. | 2026-12-29 |
-| Font family | Inter | Display: Wix Madefor Display (headings). Text: Wix Madefor Text (body). Self-hosted with @fontsource. Sizes and weights unchanged. | 2026-12-29 |
-| Card corner radius | `lg` 16 px on cards | `md` 10 px on cards and surfaces (Figma card radius). Dusk's 18 px and pill buttons are not adopted. | 2026-12-29 |
+| Heading font | Inter | Nunito Variable for headings (self-hosted with @fontsource-variable). Body text uses Inter Variable. | 2026-12-29 |
+| Card corner radius | `lg` 16 px on cards | `md` 10 px on cards and surfaces (Figma card radius). | 2026-12-29 |
 | Desktop sidebar | not specified | 218 px (Figma), was 248 px | 2026-12-29 |
 
-## Not adopted from Hallmark or Dusk
+## Dark palette
 
-- Photographs, the hero scrim, glass panes, and their shadows. This is a dashboard, not a landing page.
-- Dusk's pill buttons and 18 px card radius. The app keeps DESIGN.md's button radius and the 10 px card radius above.
-- Dusk's tracked type scale. Sizes and tracking stay as DESIGN.md defines them.
+Pending product approval. The dark values in `src/index.css` are provisional and are not part of Calm Default.
 
-## Contrast checks (WCAG AA)
+## Known gaps against DESIGN.md
 
-Checked by OKLCH to sRGB conversion. Text pairs need 4.5:1.
+- `muted` (#737373) on `background` (#f7f7f5) is 4.42:1, and on `surface-muted` (#f2f4f6) it is 4.30:1. Both are below the WCAG AA 4.5:1 for body text. Muted text on these surfaces must not be used for small text until DESIGN.md is revised. This is not fixed by inventing a token.
+- The `label-caps` tracked uppercase style is used on labels (DESIGN.md defines it).
 
-- Dark: ink on paper 16.0, ink on surface 15.9, muted (80%) on paper 5.5, accent ink on accent (button) 4.8, focus accent-hi on paper 7.3.
-- Light: day ink on card 20.0, day ink on background 13.9, muted on surface-muted 12.9, white on accent-deep (button) 17.3, accent-deep (focus) on card 16.7.
+## Contrast checks (WCAG AA, Calm Default light)
+
+Computed from the DESIGN.md hex values. Text pairs need 4.5:1.
+
+- on-surface #111827 on surface #ffffff: 17.7
+- on-surface on background #f7f7f5: 16.5
+- on-primary #ffffff on primary #111827: 17.7 (primary button)
+- on-tertiary #ffffff on tertiary #2563eb: 5.2 (hover and accent button)
+- secondary #475569 on surface: 7.6
+- tertiary #2563eb on surface (focus ring and links): 5.2
+- field-border #6b7280 on surface: 4.8 (above 3:1 for non-text UI)
+- muted #737373: see Known gaps
 
 ## Colors and signals
 
-Colors come from the Dusk theme. Periwinkle is the accent (done, focus, primary action). Apricot is the open or waiting signal. The app has no semantic positive, negative, or warning tokens yet, so those remain an open item.
+Colors come from DESIGN.md (Calm Default). The primary action is ink (#111827) and the tertiary blue (#2563eb) is the hover and focus accent. DESIGN.md has no semantic positive, negative, or warning tokens, so status is shown with text and icons, never color alone. Adding those tokens is an open item for the product owner.
 
 ## Third-party components
 

@@ -21,15 +21,14 @@ and upgrades an existing one. There are no migration folders. Client data access
 goes through `@supabase/supabase-js` with RLS. Drizzle (`db/schema.ts`) provides
 TypeScript types only, and must mirror `db/schema.sql` in the same commit.
 
-### III. Calm Default layout, Dusk theme (hybrid)
-UI uses shadcn-style component structure and astryx component patterns. The
-layout, spacing, radii, and motion rules come from the repository `DESIGN.md`
-(Calm Default). Colors and type come from the Hallmark "Dusk" theme, adopted
-for the whole app on 2026-12-29 by product decision. Each deviation from
-`DESIGN.md` is recorded in `docs/design-deviations.md`. No hex values in
-components; all colors, spacing, radii, and motion reference the Tailwind theme
-in `src/index.css`. One filled primary action per screen, calm borders (gap and
-shade before lines), 220ms enter / 140ms exit motion on
+### III. Calm Default design system (hybrid)
+UI uses shadcn-style component structure and astryx component patterns, themed
+to the repository `DESIGN.md` (Calm Default) tokens. The colors, type, radii,
+spacing, and motion all come from `DESIGN.md`. Headings use Nunito by product
+decision. Each deviation is recorded in `docs/design-deviations.md`. No hex
+values in components; all colors, spacing, radii, and motion reference the
+Tailwind theme in `src/index.css`. One filled primary action per screen, calm
+borders (gap and shade before lines), 220ms enter / 140ms exit motion on
 `cubic-bezier(0.2,0.8,0.2,1)`. `prefers-reduced-motion` keeps state feedback as
 fades and removes movement. Status is never conveyed by color alone.
 

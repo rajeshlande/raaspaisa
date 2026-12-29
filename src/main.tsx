@@ -1,6 +1,5 @@
-import "@fontsource/wix-madefor-display/500.css";
-import "@fontsource/wix-madefor-text/400.css";
-import "@fontsource/wix-madefor-text/500.css";
+import "@fontsource-variable/nunito";
+import "@fontsource-variable/inter";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { RouterProvider } from "react-router/dom";

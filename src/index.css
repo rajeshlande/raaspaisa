@@ -1,11 +1,10 @@
 @import "tailwindcss";
 
 /*
- * Dusk theme (Hallmark, MIT, github.com/Nutlope/hallmark, references/themes/dusk.md),
- * adopted for the whole app on 2026-12-29 by product decision. It replaces the
- * Calm Default colors and type; the layout rules in DESIGN.md (sizes, spacing,
- * radii, motion) stay. Deviations are listed in docs/design-deviations.md.
- * Components reference these utilities and never use raw hex.
+ * Calm Default (DESIGN.md) is the normative design system. Light colors, radii,
+ * sizes, spacing, and motion come from its YAML tokens. Components reference
+ * these utilities and never use raw hex. Calm Default's Inter body and light
+ * tokens are used as written. Headings use Nunito (product decision).
  */
 @theme {
   /* Colors reference runtime variables so the same classes work in light and
@@ -24,9 +23,9 @@
   --color-border-subtle: var(--ds-border-subtle);
   --color-field-border: var(--ds-field-border);
 
-  /* Dusk faces, self-hosted through @fontsource (see src/main.tsx). */
-  --font-sans: "Wix Madefor Text", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-heading: "Wix Madefor Display", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Calm Default faces (DESIGN.md: Inter body). Nunito headings are a product decision. Self-hosted via @fontsource-variable (see src/main.tsx). */
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-heading: "Nunito Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -64,29 +63,26 @@
 }
 
 /*
- * LIGHT: Dusk "day" tones (fog background, bone wells, card white, day ink).
- * DARK: Dusk "paper" tones (slate background, lifted surfaces, ink text).
- * Accent: periwinkle (Dusk signal). The light theme uses its deep stop so that
- * white text on buttons passes contrast. Dark muted is lifted from Dusk's 70%
- * to 80% lightness, because 70% gives 2.9:1 on paper (fails AA).
- * Contrast pairs were checked for WCAG AA, see docs/design-deviations.md.
+ * LIGHT: Calm Default colors from DESIGN.md.
+ * DARK: pending approval. These are the earlier Dusk "paper" values, kept only
+ * so the toggle works. They are not Calm Default and are not final.
  */
 @layer base {
   :root {
     color-scheme: light;
-    --ds-primary: oklch(44% 0.13 274);
+    --ds-primary: #111827;
     --ds-on-primary: #ffffff;
-    --ds-secondary: oklch(38% 0.022 266);
+    --ds-secondary: #475569;
     --ds-on-secondary: #ffffff;
-    --ds-muted: oklch(47% 0.016 265);
-    --ds-tertiary: oklch(44% 0.13 274);
+    --ds-muted: #737373;
+    --ds-tertiary: #2563eb;
     --ds-on-tertiary: #ffffff;
-    --ds-surface: oklch(99.5% 0.003 75);
-    --ds-on-surface: oklch(22% 0.022 268);
-    --ds-surface-muted: oklch(95.5% 0.008 75);
-    --ds-background: oklch(94% 0.012 70);
-    --ds-border-subtle: oklch(22% 0.022 268 / 0.08);
-    --ds-field-border: oklch(47% 0.016 265);
+    --ds-surface: #ffffff;
+    --ds-on-surface: #111827;
+    --ds-surface-muted: #f2f4f6;
+    --ds-background: #f7f7f5;
+    --ds-border-subtle: rgb(17 24 39 / 0.08);
+    --ds-field-border: #6b7280;
   }
 
   :root.dark {
