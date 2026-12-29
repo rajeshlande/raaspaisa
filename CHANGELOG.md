@@ -12,6 +12,10 @@ All notable changes to Raas Paisa are documented here. Versions follow CalVer
 - Expanded Indian default categories for income and expenses (home, utilities,
   EMIs, insurance, school fees, SIP and investments, taxes, festivals, and more).
 - Transactions can record a payment method.
+- Settings → Categories and payment methods (`/settings/config`): add and delete
+  your own income and expense categories and payment methods; hide built-in ones
+  for your own pickers.
+- Mobile "More" tab listing Accounts, Networth, Credit cards, Lending, and Contacts.
 
 ### Changed
 - Database schema is now a single versioned, idempotent file: `db/schema.sql`

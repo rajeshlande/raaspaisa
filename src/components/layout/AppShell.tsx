@@ -3,6 +3,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import {
   ArrowLeftRight,
   CreditCard,
+  Ellipsis,
   Home,
   HandCoins,
   Landmark,
@@ -28,9 +29,11 @@ const NAV = [
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 
-// Mobile bottom bar: exactly these three tabs. Everything else is reachable
-// from the desktop sidebar or the Settings page.
-const MOBILE_NAV = NAV.filter((n) => ["/", "/transactions", "/settings"].includes(n.to));
+// Mobile bottom bar: Dashboard and Transactions, the centred Add button, then More and Settings.
+// The remaining destinations sit behind More.
+const MOBILE_LEFT = NAV.filter((n) => ["/", "/transactions"].includes(n.to));
+const MOBILE_RIGHT = NAV.filter((n) => ["/settings"].includes(n.to));
+const MORE_NAV = NAV.filter((n) => ["/accounts", "/networth", "/cards", "/lending", "/contacts"].includes(n.to));
 
 /** Redirects anonymous visitors to /login, preserving where they were headed. */
 export function RequireAuth({ children }: { children: ReactNode }) {
@@ -55,6 +58,9 @@ export function AppShell() {
   const categories = useCategories();
   const transactions = useTransactions();
   const [adding, setAdding] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const location = useLocation();
+  const moreActive = MORE_NAV.some((n) => location.pathname.startsWith(n.to));
   const closeAdd = useCallback(() => setAdding(false), []);
   const hasAccounts = (accounts.data ?? []).length > 0;
 
@@ -112,15 +118,39 @@ export function AppShell() {
         </div>
       </main>
 
-      {/* Mobile floating action button: the one primary action on phones. */}
+      {/* Mobile floating action button: the one primary action on phones, centred over the bar. */}
       <Button
         type="button"
         onClick={onAdd}
         aria-label="Add transaction"
-        className="fixed right-md z-[100] h-[56px] w-[56px] rounded-full px-0 shadow-float md:hidden bottom-[calc(72px+env(safe-area-inset-bottom)+8px)]"
+        className="fixed left-1/2 z-[100] h-[56px] w-[56px] -translate-x-1/2 rounded-full px-0 shadow-float md:hidden bottom-[calc(72px+env(safe-area-inset-bottom)+8px)]"
       >
         <Plus size={24} aria-hidden="true" />
       </Button>
+
+      <Modal open={moreOpen} title="More" onClose={() => setMoreOpen(false)}>
+        <nav aria-label="More pages">
+          <ul className="flex flex-col gap-xs">
+            {MORE_NAV.map((item) => (
+              <li key={item.to}>
+                <NavLink
+                  to={item.to}
+                  onClick={() => setMoreOpen(false)}
+                  className={({ isActive }) =>
+                    cn(
+                      "flex min-h-[44px] items-center gap-sm rounded-md px-sm text-[14px] font-medium text-secondary hover:text-on-surface",
+                      isActive && "bg-surface-muted text-on-surface",
+                    )
+                  }
+                >
+                  <item.icon size={18} aria-hidden="true" />
+                  {item.label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </Modal>
 
       <Modal open={adding} title="Add transaction" onClose={closeAdd}>
         {adding && (
@@ -137,8 +167,42 @@ export function AppShell() {
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-[100] border-t border-border-subtle bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        <ul className="mx-auto flex max-w-[560px] justify-around">
-          {MOBILE_NAV.map((item) => (
+        <ul className="mx-auto grid max-w-[560px] grid-cols-5">
+          {MOBILE_LEFT.map((item) => (
+            <li key={item.to} className="flex-1">
+              <NavLink
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) =>
+                  cn(
+                    "flex min-h-[56px] flex-col items-center justify-center gap-xs text-[12px] font-medium text-secondary",
+                    isActive && "text-on-surface",
+                  )
+                }
+              >
+                <item.icon size={20} aria-hidden="true" />
+                {item.label}
+              </NavLink>
+            </li>
+          ))}
+          {/* Gap for the centred Add button. */}
+          <li aria-hidden="true" />
+          <li className="flex-1">
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen(true)}
+              className={cn(
+                "flex min-h-[56px] w-full flex-col items-center justify-center gap-xs text-[12px] font-medium text-secondary",
+                (moreActive || moreOpen) && "text-on-surface",
+              )}
+            >
+              <Ellipsis size={20} aria-hidden="true" />
+              More
+            </button>
+          </li>
+          {MOBILE_RIGHT.map((item) => (
             <li key={item.to} className="flex-1">
               <NavLink
                 to={item.to}
