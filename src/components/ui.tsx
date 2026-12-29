@@ -24,7 +24,7 @@ export function Button({ variant = 'primary', className = '', ...props }: Button
   }[variant];
   return (
     <button
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${styles} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-[transform,background-color,color,border-color] duration-[160ms] ease-out-strong active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${styles} ${className}`}
       {...props}
     />
   );
@@ -65,7 +65,7 @@ export function Chip({ selected, onClick, children }: { selected: boolean; onCli
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`min-h-11 shrink-0 rounded-lg border px-4 text-sm font-medium transition-colors ${selected ? 'border-gray-500 bg-gray-100 text-gray-900' : 'border-gray-300 bg-white text-gray-900 hover:bg-gray-50'}`}
+      className={`min-h-11 shrink-0 rounded-lg border px-4 text-sm font-medium transition-[transform,background-color,color,border-color] duration-[160ms] ease-out-strong active:scale-[0.97] motion-reduce:active:scale-100 ${selected ? 'border-gray-500 bg-gray-100 text-gray-900' : 'border-gray-300 bg-white text-gray-900 hover:bg-gray-50'}`}
     >
       {children}
     </button>
