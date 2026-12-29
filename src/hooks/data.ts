@@ -10,6 +10,7 @@ import type {
   Category,
   Contact,
   HiddenItem,
+  Budget,
   HideableType,
   Loan,
   LoanPayment,
@@ -41,6 +42,7 @@ export const qk = {
   snapshots: ["networth_snapshots"] as const,
   paymentMethods: ["payment_methods"] as const,
   hidden: ["user_hidden_items"] as const,
+  budgets: ["budgets"] as const,
 };
 
 /* ------------------------------- reads --------------------------------- */
@@ -205,5 +207,16 @@ export function useSetHidden() {
       );
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.hidden }),
+  });
+}
+
+/** Budgets for one month. `month` is yyyy-MM. */
+export function useBudgets(month: string) {
+  return useQuery({
+    queryKey: [...qk.budgets, month],
+    queryFn: async (): Promise<Budget[]> =>
+      (await must(
+        supabase.from("budgets").select("id, category_id, month, amount").eq("month", `${month}-01`),
+      )).map((r: Row): Budget => ({ ...r, month: String(r.month).slice(0, 7), amount: num(r.amount) })),
   });
 }

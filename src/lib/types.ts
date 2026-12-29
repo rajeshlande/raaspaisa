@@ -38,6 +38,15 @@ export interface Category {
   name: string;
   kind: "income" | "expense";
   is_system: boolean;
+  /** Set for subcategories (one level deep). Null for top-level categories. */
+  parent_id: string | null;
+}
+
+export interface Budget {
+  id: string;
+  category_id: string;
+  month: string; // yyyy-MM-01
+  amount: number;
 }
 
 export interface Transaction {
