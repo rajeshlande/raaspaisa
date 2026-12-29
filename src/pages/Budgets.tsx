@@ -3,6 +3,7 @@ import { format, parseISO } from "date-fns";
 import { useBudgets, useCategories, useHiddenItems, useTableWrite, useTransactions } from "@/hooks/data";
 import type { Category } from "@/lib/types";
 import { inr, monthKey } from "@/lib/format";
+import { spendByCategoryTree } from "@/lib/finance";
 import { Button, Card, Field, Input, LoadingBlock, Select, StatCard } from "@/components/ui";
 import { errorMessage } from "@/lib/utils";
 
@@ -25,22 +26,10 @@ export function Budgets() {
     [hidden.data],
   );
 
-  // Spend for each category in the selected month, rolled up from its subcategories.
-  const spentFor = useMemo(() => {
-    const childIds = new Map<string, string[]>();
-    for (const c of cats) {
-      if (c.parent_id) childIds.set(c.parent_id, [...(childIds.get(c.parent_id) ?? []), c.id]);
-    }
-    const byCat = new Map<string, number>();
-    for (const t of transactions.data ?? []) {
-      if (t.type !== "expense" || !t.category_id || !t.occurred_on.startsWith(month)) continue;
-      byCat.set(t.category_id, (byCat.get(t.category_id) ?? 0) + t.amount);
-    }
-    return (categoryId: string) => {
-      const ids = [categoryId, ...(childIds.get(categoryId) ?? [])];
-      return ids.reduce((sum, id) => sum + (byCat.get(id) ?? 0), 0);
-    };
-  }, [cats, transactions.data, month]);
+  const spentFor = useMemo(
+    () => spendByCategoryTree(cats, transactions.data ?? [], month),
+    [cats, transactions.data, month],
+  );
 
   const label = (c: Category | undefined) => {
     if (!c) return "Category";

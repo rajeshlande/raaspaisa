@@ -178,3 +178,27 @@ export function loanStatus(loan: Loan, payments: LoanPayment[], asOf: Date): Loa
     daysOverdue,
   };
 }
+
+/* ------------------------------- budgets ------------------------------- */
+
+/**
+ * Returns a function giving expense spend for a category in a yyyy-MM month.
+ * A category's spend includes its direct subcategories (one level deep).
+ */
+export function spendByCategoryTree(
+  categories: { id: string; parent_id: string | null }[],
+  txs: Transaction[],
+  month: string,
+): (categoryId: string) => number {
+  const children = new Map<string, string[]>();
+  for (const c of categories) {
+    if (c.parent_id) children.set(c.parent_id, [...(children.get(c.parent_id) ?? []), c.id]);
+  }
+  const byCat = new Map<string, number>();
+  for (const t of txs) {
+    if (t.type !== "expense" || !t.category_id || !t.occurred_on.startsWith(month)) continue;
+    byCat.set(t.category_id, (byCat.get(t.category_id) ?? 0) + t.amount);
+  }
+  return (categoryId: string) =>
+    [categoryId, ...(children.get(categoryId) ?? [])].reduce((sum, id) => sum + (byCat.get(id) ?? 0), 0);
+}
