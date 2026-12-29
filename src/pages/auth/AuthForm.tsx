@@ -63,7 +63,7 @@ function AuthShell({ title, footer, children }: { title: string; footer: React.R
   return (
     <main className="grid min-h-dvh place-items-center bg-gray-50 p-4">
       <div className="w-full max-w-sm space-y-6">
-        <div className="text-center"><img src="/logo.png" alt="Raas Paisa" className="mx-auto h-12 w-auto" /><h1 className="mt-2 text-2xl font-semibold">{title}</h1></div>
+        <div className="text-center"><img src="/logo.png" alt="Raas Paisa" className="mx-auto h-12 w-auto dark:invert" /><h1 className="mt-2 text-2xl font-semibold">{title}</h1></div>
         <Card>{children}</Card>
         <p className="text-center text-sm text-gray-600">{footer}</p>
       </div>

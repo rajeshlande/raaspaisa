@@ -2,7 +2,8 @@ import { Link } from 'react-router';
 import { UserCircle, Settings2, ChevronRight } from 'lucide-react';
 import { useAccounts } from '../hooks/data';
 import { PREF_KEYS, usePref } from '../hooks/prefs';
-import { Card, Field, Page, Select } from '../components/ui';
+import { useTheme, type Theme } from '../hooks/theme';
+import { Card, Field, Page, Segmented, Select } from '../components/ui';
 
 const APP_VERSION = '0.1.0';
 
@@ -11,6 +12,7 @@ export function Settings() {
   const [defaultAccount, setDefaultAccount] = usePref(PREF_KEYS.defaultAccount);
   const [sidebar, setSidebar] = usePref(PREF_KEYS.sidebar);
   const collapsedAtStart = sidebar === 'collapsed';
+  const [theme, setTheme] = useTheme();
 
   return (
     <Page title="Settings">
@@ -23,6 +25,17 @@ export function Settings() {
           </Select>
         </Field>
         <p className="text-sm text-gray-600">Used to pre-fill the account on the Add transaction page. Stored on this device only.</p>
+      </Card>
+
+      <Card className="space-y-4">
+        <h2 className="font-medium">Appearance</h2>
+        <Segmented<Theme>
+          label="Theme"
+          value={theme}
+          onChange={setTheme}
+          options={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'system', label: 'System' }]}
+        />
+        <p className="text-sm text-gray-600">System follows your device setting. Your choice is saved on this device.</p>
       </Card>
 
       <Card className="space-y-4">
