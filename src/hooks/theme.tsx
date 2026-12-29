@@ -27,6 +27,11 @@ function systemPrefersDark(): boolean {
   return typeof window !== "undefined" && window.matchMedia(DARK_QUERY).matches;
 }
 
+/** Sets the theme class on <html> synchronously, so chart colors read by components rendering next are current. */
+function applyThemeClass(dark: boolean) {
+  document.documentElement.classList.toggle("dark", dark);
+}
+
 /** Light/dark/system theme. The class on <html> drives all color tokens. */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreferenceState] = useState<ThemePreference>(readPreference);
@@ -35,7 +40,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // Follow OS changes while the preference is "system".
   useEffect(() => {
     const mql = window.matchMedia(DARK_QUERY);
-    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    const onChange = (e: MediaQueryListEvent) => {
+      // Apply the class now, so components rendering next read the live theme.
+      if (readPreference() === "system") applyThemeClass(e.matches);
+      setSystemDark(e.matches);
+    };
     mql.addEventListener("change", onChange);
     return () => mql.removeEventListener("change", onChange);
   }, []);
@@ -58,6 +67,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         } catch {
           /* storage unavailable: keep the in-memory choice only */
         }
+        const dark = p === "dark" || (p === "system" && systemPrefersDark());
+        applyThemeClass(dark);
         setPreferenceState(p);
       },
     }),
