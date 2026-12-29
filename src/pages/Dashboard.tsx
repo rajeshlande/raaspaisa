@@ -4,7 +4,7 @@ import { Plus } from 'lucide-react';
 import { useAccounts, useCategories, useTransactionsSince } from '../hooks/data';
 import { formatINR } from '../lib/format';
 import { todayISO } from '../lib/dates';
-import { Card, Empty, ErrorText, Field, Input, Segmented } from '../components/ui';
+import { Card, Empty, ErrorText, Input, Segmented } from '../components/ui';
 
 type PeriodMode = 'month' | 'range';
 
@@ -17,11 +17,6 @@ function greeting(hour: number): string {
 function shortDate(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-}
-
-function longDate(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function monthStart(month: string): string {
@@ -39,11 +34,6 @@ function currentMonth(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-function monthLabel(month: string): string {
-  const [y, m] = month.split('-').map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-}
-
 export function Dashboard() {
   const now = new Date();
   const [mode, setMode] = useState<PeriodMode>('month');
@@ -54,9 +44,6 @@ export function Dashboard() {
   const rangeError = mode === 'range' && rangeFrom > rangeTo ? 'The start date must be on or before the end date.' : null;
   const start = mode === 'month' ? monthStart(month) : rangeFrom;
   const end = mode === 'month' ? monthEnd(month) : rangeTo;
-  const periodLabel = mode === 'month'
-    ? monthLabel(month)
-    : `${longDate(rangeFrom)} to ${longDate(rangeTo)}`;
 
   // Load from the earliest date so the balance is complete. The query covers all rows up to the limit.
   const accounts = useAccounts();
@@ -113,30 +100,26 @@ export function Dashboard() {
         </Link>
       </header>
 
-      <Card className="space-y-4">
-        <Segmented<PeriodMode>
-          label="Period"
-          value={mode}
-          onChange={setMode}
-          options={[{ value: 'month', label: 'Month' }, { value: 'range', label: 'Date range' }]}
-        />
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="w-fit">
+          <Segmented<PeriodMode>
+            label="Period"
+            value={mode}
+            onChange={setMode}
+            options={[{ value: 'month', label: 'Month' }, { value: 'range', label: 'Date range' }]}
+          />
+        </div>
         {mode === 'month' ? (
-          <Field label="Month">
-            <Input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
-          </Field>
+          <Input type="month" aria-label="Month" className="w-44" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="From">
-              <Input type="date" value={rangeFrom} max={rangeTo} onChange={(e) => e.target.value && setRangeFrom(e.target.value)} />
-            </Field>
-            <Field label="To">
-              <Input type="date" value={rangeTo} min={rangeFrom} onChange={(e) => e.target.value && setRangeTo(e.target.value)} />
-            </Field>
-          </div>
+          <>
+            <Input type="date" className="w-40" aria-label="From" value={rangeFrom} max={rangeTo} onChange={(e) => e.target.value && setRangeFrom(e.target.value)} />
+            <span aria-hidden="true" className="pb-3 text-sm text-gray-500">to</span>
+            <Input type="date" className="w-40" aria-label="To" value={rangeTo} min={rangeFrom} onChange={(e) => e.target.value && setRangeTo(e.target.value)} />
+          </>
         )}
-        <ErrorText error={rangeError ? new Error(rangeError) : null} />
-        <p className="text-sm text-gray-600">Showing <span className="font-medium text-gray-900">{periodLabel}</span></p>
-      </Card>
+      </div>
+      {rangeError && <ErrorText error={new Error(rangeError)} />}
 
       <Card className="p-5">
         <p className="text-sm text-gray-600">Total balance</p>
