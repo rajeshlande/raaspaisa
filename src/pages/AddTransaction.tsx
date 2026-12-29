@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { X } from 'lucide-react';
-import { useAccounts, useCategories, useCreateMutation, usePaymentMethods, type TxKind } from '../hooks/data';
+import { useAccounts, useCategories, useCreateMutation, usePaymentMethods, useTransactions, type TxKind } from '../hooks/data';
 import { PREF_KEYS, readPref } from '../hooks/prefs';
 import { todayISO } from '../lib/dates';
 import { formatINR } from '../lib/format';
-import { Button, Chip, ErrorText, Field, Input, Segmented } from '../components/ui';
+import { suggestNotes } from '../lib/notes';
+import { Button, Chip, ErrorText, Input, Segmented } from '../components/ui';
 
 type EntryKind = TxKind | 'transfer';
 
@@ -26,6 +27,7 @@ export function AddTransaction() {
   const accounts = useAccounts();
   const categories = useCategories();
   const paymentMethods = usePaymentMethods();
+  const history = useTransactions();
   const create = useCreateMutation<Record<string, unknown>>('transactions', ['transactions', 'accounts']);
 
   const [kind, setKind] = useState<EntryKind>('expense');
@@ -46,6 +48,11 @@ export function AddTransaction() {
   const today = todayISO();
   const yesterday = shiftISO(today, -1);
   const value = Number(amount);
+  const noteChips = useMemo(
+    () => suggestNotes(history.data ?? [], kind, isTransfer ? null : categoryId || null, 8),
+    [history.data, kind, isTransfer, categoryId],
+  );
+  const noteOptions = useMemo(() => suggestNotes(history.data ?? [], kind, null, 100), [history.data, kind]);
 
   function chooseKind(next: EntryKind) {
     setKind(next);
@@ -216,9 +223,31 @@ export function AddTransaction() {
               </div>
             </div>
 
-            <Field label="Note">
-              <Input name="note" maxLength={200} placeholder={isTransfer ? 'Optional, for example: card bill' : 'Optional, for example: milk and bread'} value={note} onChange={(e) => setNote(e.target.value)} />
-            </Field>
+            <div className="space-y-2">
+              <label htmlFor="note" className="text-sm font-medium text-gray-800">Note</label>
+              <Input
+                id="note"
+                name="note"
+                maxLength={200}
+                list="note-suggestions"
+                autoComplete="off"
+                placeholder={isTransfer ? 'Optional, for example: card bill' : 'Optional, for example: milk and bread'}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+              <datalist id="note-suggestions">
+                {noteOptions.map((n) => (
+                  <option key={n} value={n} />
+                ))}
+              </datalist>
+              {noteChips.length > 0 && (
+                <div role="group" aria-label="Notes from past entries" className="flex flex-wrap gap-2 pt-1">
+                  {noteChips.map((n) => (
+                    <Chip key={n} selected={note.trim() === n} onClick={() => setNote(n)}>{n}</Chip>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <ErrorText error={formError ? new Error(formError) : create.error} />
             {saved && !formError && <p role="status" className="text-sm text-green-700">{saved}</p>}

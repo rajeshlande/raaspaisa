@@ -65,7 +65,7 @@ export function Chip({ selected, onClick, children }: { selected: boolean; onCli
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`min-h-11 shrink-0 rounded-full border px-4 text-sm font-medium transition-colors ${selected ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 bg-white text-gray-800 hover:bg-gray-50'}`}
+      className={`min-h-11 shrink-0 rounded-full border px-4 text-sm font-medium transition-colors ${selected ? 'border-gray-500 bg-gray-100 text-gray-900' : 'border-gray-300 bg-white text-gray-800 hover:bg-gray-50'}`}
     >
       {children}
     </button>
