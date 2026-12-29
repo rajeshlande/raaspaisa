@@ -6,6 +6,7 @@ All notable changes to Raas Paisa are documented here. Versions follow CalVer
 ## [Unreleased]
 
 ### Changed
+- Dashboard leads with the networth trend from saved snapshots. This month's spend is a line of text. Income and expenses for this month are one ruled list. Networth moved into the hero, so the list has two rows (a change from the spec). The six-month income and expense chart moved to Reports.
 - Transactions list is paged: 50 rows at a time with Load more, and the filters run on the server. The In and Out totals now cover the whole selected month, so they no longer narrow with the type or account filter. Transfers stay out of the totals.
 - Redesign signature: all numerals are tabular, so rupee amounts align in columns on every screen (`src/index.css`).
 - Theme reverted to Calm Default (DESIGN.md) for light colors. Body text is Inter and headings are Nunito, self-hosted. The Dusk palette and Wix Madefor fonts are removed. The dark palette is provisional and pending approval. See `docs/design-deviations.md`.

@@ -1,9 +1,12 @@
 import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { format, parseISO } from "date-fns";
 import { useAccounts, useCategories, usePaymentMethods, useTransactions } from "@/hooks/data";
 import { buildReport, periodFor, reportCsv, type CategoryLine, type MethodLine, type Period, type PeriodPreset } from "@/lib/reports";
 import { inr, signedInr } from "@/lib/format";
 import { Button, Card, Field, Input, LoadingBlock, Select, StatCard } from "@/components/ui";
+import { useChartColors } from "@/lib/theme";
 import { errorMessage } from "@/lib/utils";
 
 const PRESETS: { value: PeriodPreset; label: string }[] = [
@@ -124,6 +127,7 @@ export function Reports() {
             </Card>
           ) : (
             <>
+              <MonthlyChart monthly={report.monthly} />
               <Card className="flex flex-col gap-sm">
                 <h2>By month</h2>
                 <div className="overflow-x-auto">
@@ -225,5 +229,32 @@ function Bar({ share, label }: { share: number; label: string }) {
     <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={width} className="h-[6px] w-full overflow-hidden rounded-full bg-surface-muted">
       <div className="h-full rounded-full bg-primary" style={{ width: `${width}%` }} />
     </div>
+  );
+}
+
+/** Monthly income and expense lines for the period (the dashboard's former six-month chart). */
+function MonthlyChart({ monthly }: { monthly: { month: string; income: number; expense: number }[] }) {
+  const chartColors = useChartColors();
+  const data = monthly.map((m) => ({
+    name: format(parseISO(`${m.month}-01`), "MMM yy"),
+    Income: m.income,
+    Expense: m.expense,
+  }));
+  return (
+    <Card className="flex flex-col gap-sm">
+      <h2>Income and expenses by month</h2>
+      <div className="h-[200px] w-full" role="img" aria-label="Line chart of income and expenses by month in this period">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+            <CartesianGrid vertical={false} stroke={chartColors.grid} />
+            <XAxis dataKey="name" tick={{ fill: chartColors.axis, fontSize: 12 }} axisLine={false} tickLine={false} />
+            <YAxis hide />
+            <Tooltip formatter={(v) => inr(Number(v))} />
+            <Line type="monotone" dataKey="Income" stroke={chartColors.muted} strokeWidth={2} dot={false} />
+            <Line type="monotone" dataKey="Expense" stroke={chartColors.primary} strokeWidth={2} dot={false} />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </Card>
   );
 }

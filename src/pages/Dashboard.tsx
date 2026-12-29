@@ -1,8 +1,8 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router";
-import { ArrowDownRight, ArrowUpRight, ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { addMonths, format, startOfDay } from "date-fns";
+import { addMonths, format, parseISO, startOfDay } from "date-fns";
 import {
   useAccounts,
   useBudgets,
@@ -10,6 +10,7 @@ import {
   useContacts,
   useLoanPayments,
   useLoans,
+  useNetworthSnapshots,
   useTransactions,
 } from "@/hooks/data";
 import {
@@ -22,13 +23,13 @@ import {
   networth,
   spendByCategoryTree,
 } from "@/lib/finance";
-import { inr, monthKey, signedInr } from "@/lib/format";
+import { inr, monthKey } from "@/lib/format";
 import { useChartColors } from "@/lib/theme";
 import { Badge, Card, EmptyState, LoadingBlock } from "@/components/ui";
 import { errorMessage } from "@/lib/utils";
 
 /**
- * Calm dashboard: spend hero with a six-month trend, income and expense tiles,
+ * Calm dashboard: networth trend hero, this month's income and expenses,
  * an account strip, recent activity, budget progress, and what needs attention.
  * Colors come from Calm Default tokens only. Flows use a text sign (+ or −).
  */
@@ -41,10 +42,21 @@ export function Dashboard() {
   const contacts = useContacts();
   const categories = useCategories();
   const budgets = useBudgets(monthKey());
+  const snapshots = useNetworthSnapshots();
 
   const loading =
-    accounts.isLoading || txs.isLoading || loans.isLoading || payments.isLoading || categories.isLoading || budgets.isLoading;
-  const error = accounts.error ?? txs.error ?? loans.error ?? payments.error ?? categories.error ?? budgets.error;
+    accounts.isLoading || txs.isLoading || loans.isLoading || payments.isLoading || categories.isLoading || budgets.isLoading || snapshots.isLoading;
+  const error = accounts.error ?? txs.error ?? loans.error ?? payments.error ?? categories.error ?? budgets.error ?? snapshots.error;
+
+  // Networth trend from saved snapshots (the hero chart).
+  const nwSeries = useMemo(
+    () =>
+      (snapshots.data ?? []).map((s) => ({
+        name: format(parseISO(s.snapshot_date), "d MMM"),
+        Networth: s.networth,
+      })),
+    [snapshots.data],
+  );
 
   const today = useMemo(() => startOfDay(new Date()), []);
   const thisMonth = monthKey(today);
@@ -120,36 +132,56 @@ export function Dashboard() {
 
       {!loading && !error && data.hasAccounts && (
         <>
-          {/* Hero: spend this month with a six-month trend */}
+          {/* Hero: networth trend from saved snapshots; this month's spend as text */}
           <Card className="flex flex-col gap-md">
             <div className="flex flex-wrap items-end justify-between gap-md">
               <div>
-                <p className="text-[12px] font-medium uppercase tracking-caps text-secondary">Spent this month</p>
-                <p className="tabular text-[32px] font-medium tracking-[-0.01em]">{inr(data.flow.expense)}</p>
+                <p className="text-[12px] font-medium uppercase tracking-caps text-secondary">Networth</p>
+                <p className="tabular text-[32px] font-medium tracking-[-0.01em]">{inr(data.nw.networth)}</p>
+                <p className="tabular text-[12px] text-secondary">
+                  {inr(data.nw.assets)} assets · {inr(data.nw.liabilities)} owed
+                </p>
               </div>
               <p className="text-[14px] text-secondary">
-                Net <span className="tabular font-medium text-on-surface">{signedInr(data.flow.net)}</span>
+                Spent this month <span className="tabular font-medium text-on-surface">{inr(data.flow.expense)}</span>
               </p>
             </div>
-            <div className="h-[200px] w-full" role="img" aria-label="Line chart of income and expenses for the last six months">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={data.series} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid vertical={false} stroke={chartColors.grid} />
-                  <XAxis dataKey="name" tick={{ fill: chartColors.axis, fontSize: 12 }} axisLine={false} tickLine={false} />
-                  <YAxis hide />
-                  <Tooltip formatter={(v) => inr(Number(v))} />
-                  <Line type="monotone" dataKey="Income" stroke={chartColors.muted} strokeWidth={2} dot={false} />
-                  <Line type="monotone" dataKey="Expense" stroke={chartColors.primary} strokeWidth={2} dot={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
+            {nwSeries.length === 0 && (
+              <p className="text-[14px] text-secondary">
+                Save a snapshot on the{" "}
+                <Link to="/networth" className="font-medium text-on-surface underline">Networth page</Link> to start the trend.
+              </p>
+            )}
+            {nwSeries.length === 1 && (
+              <p className="text-[14px] text-secondary">Save snapshots on different days to see a trend line.</p>
+            )}
+            {nwSeries.length >= 2 && (
+              <div className="h-[200px] w-full" role="img" aria-label="Line chart of networth over saved snapshots">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={nwSeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                    <CartesianGrid vertical={false} stroke={chartColors.grid} />
+                    <XAxis dataKey="name" tick={{ fill: chartColors.axis, fontSize: 12 }} axisLine={false} tickLine={false} />
+                    <YAxis hide />
+                    <Tooltip formatter={(v) => inr(Number(v))} />
+                    <Line type="monotone" dataKey="Networth" stroke={chartColors.primary} strokeWidth={2} dot={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            )}
           </Card>
 
-          {/* Income, expense, networth tiles */}
-          <section aria-label="Key numbers" className="grid grid-cols-1 gap-sm sm:grid-cols-3">
-            <Tile label="Income" value={`+${inr(data.flow.income)}`} icon={<ArrowUpRight size={18} aria-hidden="true" />} hint="This month" />
-            <Tile label="Expenses" value={`−${inr(data.flow.expense)}`} icon={<ArrowDownRight size={18} aria-hidden="true" />} hint="This month" />
-            <Tile label="Networth" value={inr(data.nw.networth)} hint={`${inr(data.nw.assets)} assets · ${inr(data.nw.liabilities)} owed`} />
+          {/* Income and expense for this month, as one ruled list */}
+          <section aria-label="This month" className="rounded-md bg-surface">
+            <ul className="divide-y divide-border-subtle">
+              <li className="flex items-center justify-between gap-md px-md py-sm">
+                <span className="text-[14px] text-secondary">Income this month</span>
+                <span className="tabular text-[16px] font-medium">+{inr(data.flow.income)}</span>
+              </li>
+              <li className="flex items-center justify-between gap-md px-md py-sm">
+                <span className="text-[14px] text-secondary">Expenses this month</span>
+                <span className="tabular text-[16px] font-medium">−{inr(data.flow.expense)}</span>
+              </li>
+            </ul>
           </section>
 
           {/* Accounts strip */}
@@ -279,15 +311,3 @@ function SectionHead({ title, to }: { title: string; to: string }) {
   );
 }
 
-function Tile({ label, value, hint, icon }: { label: string; value: string; hint: string; icon?: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-xs rounded-md bg-surface p-md">
-      <span className="flex items-center justify-between text-[12px] font-medium uppercase tracking-caps text-secondary">
-        {label}
-        {icon}
-      </span>
-      <span className="tabular text-[20px] font-medium">{value}</span>
-      <span className="text-[12px] text-secondary">{hint}</span>
-    </div>
-  );
-}
