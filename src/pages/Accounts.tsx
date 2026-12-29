@@ -167,7 +167,7 @@ export function AccountForm({
       </Field>
 
       {isCard && (
-        <div className="flex flex-col gap-md rounded-lg bg-surface-muted p-md">
+        <div className="flex flex-col gap-md rounded-md bg-surface-muted p-md">
           <Badge>Card details</Badge>
           <Field label="Credit limit (₹)">{(id) => <Input id={id} inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} />}</Field>
           <div className="grid grid-cols-2 gap-sm">

@@ -158,7 +158,7 @@ export function Dashboard() {
             <ul className="-mx-md flex snap-x gap-sm overflow-x-auto px-md pb-xs">
               {(accounts.data ?? []).map((a) => (
                 <li key={a.id} className="snap-start">
-                  <Link to="/accounts" className="flex min-w-[200px] flex-col gap-sm rounded-lg bg-surface p-md hover:bg-surface-muted">
+                  <Link to="/accounts" className="flex min-w-[200px] flex-col gap-sm rounded-md bg-surface p-md hover:bg-surface-muted">
                     <span className="flex items-center justify-between gap-sm">
                       <span className="truncate text-[14px] font-medium">{a.name}</span>
                       <Badge>{isLiability(a) ? "Owed" : "Asset"}</Badge>
@@ -281,7 +281,7 @@ function SectionHead({ title, to }: { title: string; to: string }) {
 
 function Tile({ label, value, hint, icon }: { label: string; value: string; hint: string; icon?: ReactNode }) {
   return (
-    <div className="flex flex-col gap-xs rounded-lg bg-surface p-md">
+    <div className="flex flex-col gap-xs rounded-md bg-surface p-md">
       <span className="flex items-center justify-between text-[12px] font-medium uppercase tracking-caps text-secondary">
         {label}
         {icon}

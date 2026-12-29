@@ -80,7 +80,7 @@ export function Transactions() {
       )}
 
       {rows.length > 0 && (
-        <ul className="flex flex-col divide-y divide-border-subtle overflow-hidden rounded-lg bg-surface">
+        <ul className="flex flex-col divide-y divide-border-subtle overflow-hidden rounded-md bg-surface">
           {rows.map((t) => (
             <li key={t.id}>
               <button

@@ -55,7 +55,7 @@ export function Button({
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <section className={cn("rounded-lg bg-surface p-md motion-enter", className)}>
+    <section className={cn("rounded-md bg-surface p-md motion-enter", className)}>
       {children}
     </section>
   );
@@ -156,7 +156,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-start gap-sm rounded-lg bg-surface-muted p-lg">
+    <div className="flex flex-col items-start gap-sm rounded-md bg-surface-muted p-lg">
       <h3>{title}</h3>
       <p className="text-[14px] text-secondary">{body}</p>
       {action && <div className="mt-xs">{action}</div>}
@@ -176,7 +176,7 @@ export function StatCard({
   hint?: string;
 }) {
   return (
-    <div className="flex flex-col gap-xs rounded-lg bg-surface p-md">
+    <div className="flex flex-col gap-xs rounded-md bg-surface p-md">
       <span className="text-[12px] font-medium uppercase tracking-caps text-secondary">{label}</span>
       <span className="tabular text-[24px] font-medium tracking-[-0.01em] text-on-surface">{value}</span>
       {hint && <span className="text-[12px] text-secondary">{hint}</span>}
