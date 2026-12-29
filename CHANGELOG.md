@@ -17,6 +17,7 @@ All notable changes to Raas Paisa are documented here. Versions follow CalVer
 - Settings → Categories and payment methods (`/settings/config`): add and delete
   your own income and expense categories and payment methods; hide built-in ones
   for your own pickers.
+- Phone dialogs can be dismissed by dragging their grab handle down. The sheet follows the finger 1:1, uses release velocity to decide, and settles back if the drag is short. Reduced motion is respected.
 - Reports page (`/reports`): pick a period (this or last month, calendar year, last 12 months, or a custom range). Shows income, expenses, net, savings rate, a month-by-month table, spending and income by category (subcategories roll up), spending by payment method, and a CSV export.
 - Dashboard redesign: spend hero with a six-month line chart, income and expense tiles, an account strip, recent activity, budget progress, and attention cards. Calm Default tokens only.
 - Budgets page (`/budgets`): a monthly limit per expense category, with spent, left, and over-budget text. Subcategory spending counts toward its parent.

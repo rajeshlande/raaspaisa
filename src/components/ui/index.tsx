@@ -193,6 +193,73 @@ export function StatCard({
 /** Dialogs with fewer than this many input fields open full screen instead of as a popup. */
 export const FULL_SCREEN_BELOW_FIELDS = 3;
 
+/** Projected travel (px) of a flick, using UIKit's normal-scroll decay (rate 0.998). */
+const project = (velocityPxPerSec: number) => ((velocityPxPerSec / 1000) * 0.998) / (1 - 0.998);
+
+/**
+ * Phone sheet dismissal by dragging its handle. The sheet tracks the pointer 1:1,
+ * reads its live transform when a new grab starts (so an in-flight settle is
+ * caught without a jump), and on release projects where momentum would carry it.
+ * Past 40% of its height it dismisses, otherwise it settles back. Written to the
+ * DOM directly so tracking stays off the React render path.
+ */
+function useSheetGesture(sheetRef: React.RefObject<HTMLDivElement | null>, onClose: () => void) {
+  const drag = useRef<{ startY: number; startOffset: number; samples: { y: number; t: number }[] } | null>(null);
+  const offset = useRef(0);
+
+  const apply = (px: number, duration: string | null) => {
+    const el = sheetRef.current;
+    if (!el) return;
+    el.style.transition = duration ? `transform ${duration} var(--ease-calm)` : "none";
+    el.style.transform = `translateY(${px}px)`;
+    offset.current = px;
+  };
+
+  const isPhone = () => typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches;
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isPhone() || !sheetRef.current) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    // Start from where the sheet is right now, even if it is mid-settle.
+    const t = getComputedStyle(sheetRef.current).transform;
+    const current = new DOMMatrixReadOnly(t === "none" ? undefined : t).m42;
+    apply(current, null);
+    drag.current = { startY: e.clientY, startOffset: current, samples: [{ y: e.clientY, t: e.timeStamp }] };
+  };
+
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    d.samples.push({ y: e.clientY, t: e.timeStamp });
+    d.samples = d.samples.filter((s) => e.timeStamp - s.t <= 100);
+    apply(Math.max(0, d.startOffset + (e.clientY - d.startY)), null);
+  };
+
+  const onPointerEnd = () => {
+    const d = drag.current;
+    drag.current = null;
+    const el = sheetRef.current;
+    if (!d || !el) return;
+    const first = d.samples[0];
+    const last = d.samples[d.samples.length - 1];
+    const dt = last && first ? last.t - first.t : 0;
+    const velocity = dt > 0 ? ((last.y - first.y) / dt) * 1000 : 0;
+    const projected = offset.current + project(velocity);
+    if (projected > el.offsetHeight * 0.4) {
+      apply(el.offsetHeight, "var(--duration-exit)");
+      window.setTimeout(onClose, 140);
+    } else {
+      apply(0, "var(--duration-enter)");
+    }
+  };
+
+  return {
+    onPointerDown,
+    onPointerMove,
+    onPointerEnd,
+  };
+}
+
 export function Modal({
   open,
   title,
@@ -205,6 +272,7 @@ export function Modal({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const sheetRef = ref;
   const [fullScreen, setFullScreen] = useState(false);
 
   useEffect(() => {
@@ -225,16 +293,17 @@ export function Modal({
     if (next !== fullScreen) setFullScreen(next);
   });
 
+  const sheet = useSheetGesture(sheetRef, onClose);
   if (!open) return null;
   if (fullScreen) {
     return (
-      <div className="fixed inset-0 z-[300] overflow-y-auto bg-background">
+      <div className="fixed inset-0 z-[300] overflow-y-auto bg-background motion-enter">
         <div
           ref={ref}
           role="dialog"
           aria-modal="true"
           aria-label={title}
-          className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col gap-md p-md pt-[max(16px,env(safe-area-inset-top))] motion-enter"
+          className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col gap-md p-md pt-[max(16px,env(safe-area-inset-top))]"
         >
           <div className="flex items-center gap-sm">
             <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
@@ -248,14 +317,25 @@ export function Modal({
     );
   }
   return (
-    <div className="fixed inset-0 z-[300] flex items-end justify-center bg-primary/40 p-0 sm:items-center sm:p-md">
+    <div className="fixed inset-0 z-[300] flex items-end justify-center bg-primary/40 p-0 motion-enter sm:items-center sm:p-md">
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[92vh] w-full overflow-y-auto rounded-t-lg bg-surface p-lg motion-enter sm:max-w-[520px] sm:rounded-lg"
+        className="max-h-[92vh] w-full overflow-y-auto rounded-t-lg bg-surface p-lg sm:max-w-[520px] sm:rounded-lg"
       >
+        {/* Phone-only grab handle. Dragging it down follows the finger and dismisses past the threshold. */}
+        <div
+          aria-hidden="true"
+          onPointerDown={sheet.onPointerDown}
+          onPointerMove={sheet.onPointerMove}
+          onPointerUp={sheet.onPointerEnd}
+          onPointerCancel={sheet.onPointerEnd}
+          className="-mx-lg -mt-lg mb-sm flex h-[32px] cursor-grab touch-none items-center justify-center sm:hidden"
+        >
+          <span className="h-[4px] w-[36px] rounded-full bg-field-border" />
+        </div>
         <div className="mb-md flex items-center justify-between">
           <h2>{title}</h2>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
