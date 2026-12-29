@@ -4,7 +4,7 @@ import { useAccounts, useCategories, useHiddenItems, usePaymentMethods, useTable
 import { monthKey, fmtDate, inrPrecise, parseAmount, todayISO } from "@/lib/format";
 import { monthTotals } from "@/lib/finance";
 import { inr } from "@/lib/format";
-import type { Account, Transaction, TxType } from "@/lib/types";
+import type { Account, Category, Transaction, TxType } from "@/lib/types";
 import { errorMessage } from "@/lib/utils";
 
 const TYPE_LABEL: Record<TxType, string> = { income: "Income", expense: "Expense", transfer: "Transfer" };
@@ -163,9 +163,16 @@ export function TransactionForm({
   // Hidden items are left out of pickers, except the one already on this transaction.
   const hiddenCats = new Set((hidden.data ?? []).filter((h) => h.item_type === "category").map((h) => h.item_id));
   const hiddenPms = new Set((hidden.data ?? []).filter((h) => h.item_type === "payment_method").map((h) => h.item_id));
+  const catById = new Map((categories.data ?? []).map((c) => [c.id, c]));
+  // A subcategory is left out when it or its parent is hidden.
+  const isCatHidden = (c: Category) => hiddenCats.has(c.id) || (c.parent_id !== null && hiddenCats.has(c.parent_id));
   const cats = (categories.data ?? []).filter(
-    (c) => c.kind === kind && (!hiddenCats.has(c.id) || c.id === initial?.category_id),
+    (c) => c.kind === kind && (!isCatHidden(c) || c.id === initial?.category_id),
   );
+  const catLabel = (c: Category) => {
+    const parent = c.parent_id ? catById.get(c.parent_id) : undefined;
+    return parent ? `${parent.name} › ${c.name}` : c.name;
+  };
   const pmOptions = (paymentMethods.data ?? []).filter(
     (p) => !hiddenPms.has(p.id) || p.id === initial?.payment_method_id,
   );
@@ -250,7 +257,7 @@ export function TransactionForm({
             {(id) => (
               <Select id={id} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
                 <option value="">Uncategorised</option>
-                {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                {cats.map((c) => <option key={c.id} value={c.id}>{catLabel(c)}</option>)}
               </Select>
             )}
           </Field>

@@ -9,7 +9,7 @@ import {
   useTableWrite,
 } from "@/hooks/data";
 import type { Category, HideableType, PaymentMethod } from "@/lib/types";
-import { Badge, Button, Card, Field, Input } from "@/components/ui";
+import { Badge, Button, Card, Field, Input, Select } from "@/components/ui";
 import { errorMessage } from "@/lib/utils";
 
 /**
@@ -68,16 +68,17 @@ function CategorySection({ kind, title }: { kind: "income" | "expense"; title: s
   const hidden = useHiddenItems();
   const write = useTableWrite("categories");
   const [name, setName] = useState("");
+  const [parentId, setParentId] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const all = categories.data ?? [];
+  const rows = useMemo(() => (categories.data ?? []).filter((c) => c.kind === kind), [categories.data, kind]);
+  const roots = rows.filter((c) => !c.parent_id);
+  const childrenOf = (id: string) => rows.filter((c) => c.parent_id === id);
   const hiddenIds = useMemo(
     () => new Set((hidden.data ?? []).filter((h) => h.item_type === "category").map((h) => h.item_id)),
     [hidden.data],
   );
-  const rows = all.filter((c) => c.kind === kind);
-  const system = rows.filter((c) => c.is_system);
-  const custom = rows.filter((c) => !c.is_system);
+  const customCount = rows.filter((c) => !c.is_system).length;
 
   async function onAdd(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -88,43 +89,68 @@ function CategorySection({ kind, title }: { kind: "income" | "expense"; title: s
       return setError("A category with this name already exists for this type.");
     }
     try {
-      await write.mutateAsync({ values: { name: clean, kind } });
+      await write.mutateAsync({ values: { name: clean, kind, parent_id: parentId || null } });
       setName("");
+      setParentId("");
     } catch (err) {
       setError(errorMessage(err));
     }
+  }
+
+  function onDelete(c: Category) {
+    const kids = childrenOf(c.id);
+    if (kids.length > 0 && !window.confirm(`Delete "${c.name}" and its ${kids.length} subcategor${kids.length === 1 ? "y" : "ies"}?`)) {
+      return;
+    }
+    write.mutate({ id: c.id, remove: true });
   }
 
   return (
     <Card className="flex flex-col gap-md">
       <div>
         <h2>{title}</h2>
-        <p className="text-[14px] text-secondary">{system.length} built in · {custom.length} yours</p>
+        <p className="text-[14px] text-secondary">
+          {roots.length} top-level · {customCount} yours. Add a subcategory by choosing a parent.
+        </p>
       </div>
 
-      <form onSubmit={onAdd} noValidate className="grid grid-cols-1 gap-sm sm:grid-cols-[1fr_auto] sm:items-end">
+      <form onSubmit={onAdd} noValidate className="grid grid-cols-1 gap-sm sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <Field label="Add your own">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Tuition for kids" />}</Field>
+        <Field label="Under (optional)" hint="Leave as Top level for a new category.">
+          {(id) => (
+            <Select id={id} value={parentId} onChange={(e) => setParentId(e.target.value)}>
+              <option value="">Top level</option>
+              {roots.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </Select>
+          )}
+        </Field>
         <Button type="submit" disabled={write.isPending}>Add</Button>
       </form>
       {error && <p role="alert" className="text-[14px]">{error}</p>}
 
-      {custom.length > 0 && (
-        <ul className="flex flex-col gap-xs" aria-label={`Your ${kind} categories`}>
-          {custom.map((c) => (
-            <ItemRow key={c.id} label={c.name}>
-              <Button variant="ghost" size="sm" onClick={() => write.mutate({ id: c.id, remove: true })}>Delete</Button>
-            </ItemRow>
-          ))}
-        </ul>
-      )}
-
-      <ul className="flex flex-col gap-xs" aria-label={`Built-in ${kind} categories`}>
-        {system.map((c: Category) => {
+      <ul className="flex flex-col gap-sm" aria-label={`${title} list`}>
+        {roots.map((c) => {
           const isHidden = hiddenIds.has(c.id);
+          const kids = childrenOf(c.id);
           return (
-            <ItemRow key={c.id} label={c.name} muted={isHidden} badge={isHidden ? "Hidden" : undefined}>
-              <HideToggle type="category" id={c.id} hidden={isHidden} />
-            </ItemRow>
+            <li key={c.id} className="flex flex-col gap-xs">
+              <ItemRow label={c.name} muted={isHidden} badge={isHidden ? "Hidden" : c.is_system ? undefined : "Yours"}>
+                {c.is_system ? (
+                  <HideToggle type="category" id={c.id} hidden={isHidden} />
+                ) : (
+                  <Button variant="ghost" size="sm" onClick={() => onDelete(c)}>Delete</Button>
+                )}
+              </ItemRow>
+              {kids.length > 0 && (
+                <ul className="ml-md flex flex-col gap-xs border-l border-border-subtle pl-sm" aria-label={`Subcategories of ${c.name}`}>
+                  {kids.map((k) => (
+                    <ItemRow key={k.id} label={`↳ ${k.name}`} muted={isHidden}>
+                      <Button variant="ghost" size="sm" onClick={() => onDelete(k)}>Delete</Button>
+                    </ItemRow>
+                  ))}
+                </ul>
+              )}
+            </li>
           );
         })}
       </ul>
