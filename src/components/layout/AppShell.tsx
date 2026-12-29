@@ -10,6 +10,9 @@ import {
   HandCoins,
   Landmark,
   LineChart,
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Settings,
   Users,
@@ -38,6 +41,8 @@ const MOBILE_LEFT = NAV.filter((n) => ["/", "/transactions"].includes(n.to));
 const MOBILE_RIGHT = NAV.filter((n) => ["/settings"].includes(n.to));
 const MORE_NAV = NAV.filter((n) => ["/accounts", "/networth", "/cards", "/lending", "/contacts", "/budgets", "/reports"].includes(n.to));
 
+const SIDEBAR_KEY = "raaspaisa-sidebar";
+
 /** Redirects anonymous visitors to /login, preserving where they were headed. */
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { session, loading } = useAuth();
@@ -64,17 +69,54 @@ export function AppShell() {
     navigate((accounts.data ?? []).length > 0 ? "/transactions/new" : "/accounts");
   };
   const [moreOpen, setMoreOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_KEY) === "collapsed";
+    } catch {
+      return false;
+    }
+  });
+  const toggleCollapsed = () => {
+    setCollapsed((c) => {
+      const next = !c;
+      try {
+        localStorage.setItem(SIDEBAR_KEY, next ? "collapsed" : "expanded");
+      } catch {
+        /* storage unavailable: the choice lasts for this visit only */
+      }
+      return next;
+    });
+  };
   const location = useLocation();
   const moreActive = MORE_NAV.some((n) => location.pathname.startsWith(n.to));
 
   return (
     <div className="min-h-dvh bg-background md:flex">
-      {/* Desktop sidebar */}
-      <aside className="hidden w-[218px] shrink-0 flex-col gap-xs border-r border-border-subtle bg-background p-md md:sticky md:top-0 md:flex md:h-dvh">
-        <div className="mb-md flex items-center gap-sm px-sm">
-          <span aria-hidden="true" className="flex h-[32px] w-[32px] items-center justify-center rounded-md bg-primary text-[16px] font-medium text-on-primary">₹</span>
-          <span className="text-[16px] font-medium">Raas Paisa</span>
+      {/* Desktop sidebar: full width, or a 64 px icon rail when collapsed (remembered per browser). */}
+      <aside
+        className={cn(
+          "hidden shrink-0 flex-col gap-xs border-r border-border-subtle bg-background md:sticky md:top-0 md:flex md:h-dvh [transition-property:width] [transition-duration:var(--duration-enter)] ease-calm",
+          collapsed ? "md:w-[64px] md:p-sm" : "md:w-[218px] md:p-md",
+        )}
+      >
+        <div className={cn("mb-md flex items-center gap-sm", collapsed ? "justify-center" : "px-sm")}>
+          <span aria-hidden="true" className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-md bg-primary text-[16px] font-medium text-on-primary">₹</span>
+          {!collapsed && <span className="truncate text-[16px] font-medium">Raas Paisa</span>}
         </div>
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!collapsed}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          className={cn(
+            "flex min-h-[44px] items-center gap-sm rounded-md text-[14px] font-medium text-secondary hover:text-on-surface",
+            collapsed ? "justify-center" : "px-sm",
+          )}
+        >
+          {collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
+          {!collapsed && <span>Collapse</span>}
+        </button>
         <nav aria-label="Main">
           <ul className="flex flex-col gap-xs">
             {NAV.map((item) => (
@@ -82,28 +124,35 @@ export function AppShell() {
                 <NavLink
                   to={item.to}
                   end={item.end}
+                  title={collapsed ? item.label : undefined}
                   className={({ isActive }) =>
                     cn(
-                      "flex min-h-[44px] items-center gap-sm rounded-md px-sm text-[14px] font-medium text-secondary transition-[transform,color] [transition-duration:var(--duration-exit)] active:scale-[0.98] hover:text-on-surface",
+                      "flex min-h-[44px] items-center gap-sm rounded-md text-[14px] font-medium text-secondary transition-[transform,color] [transition-duration:var(--duration-exit)] active:scale-[0.98] hover:text-on-surface",
+                      collapsed ? "justify-center px-0" : "px-sm",
                       isActive && "bg-surface-muted text-on-surface",
                     )
                   }
                 >
-                  <item.icon size={18} aria-hidden="true" />
-                  {item.label}
+                  <item.icon size={18} aria-hidden="true" className="shrink-0" />
+                  {collapsed ? <span className="sr-only">{item.label}</span> : item.label}
                 </NavLink>
               </li>
             ))}
           </ul>
         </nav>
-        <div className="mt-auto flex flex-col gap-sm px-sm">
-          <span className="truncate text-[12px] text-secondary">{email}</span>
+        <div className={cn("mt-auto flex flex-col gap-sm", collapsed ? "items-center" : "px-sm")}>
+          {!collapsed && <span className="truncate text-[12px] text-secondary">{email}</span>}
           <button
             type="button"
             onClick={() => void signOut()}
-            className="min-h-[44px] rounded-md text-left text-[14px] font-medium text-secondary hover:text-on-surface"
+            aria-label="Sign out"
+            title="Sign out"
+            className={cn(
+              "flex min-h-[44px] items-center gap-sm rounded-md text-[14px] font-medium text-secondary hover:text-on-surface",
+              collapsed ? "justify-center" : "text-left",
+            )}
           >
-            Sign out
+            {collapsed ? <LogOut size={18} aria-hidden="true" /> : "Sign out"}
           </button>
         </div>
       </aside>
