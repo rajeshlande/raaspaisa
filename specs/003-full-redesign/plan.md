@@ -4,12 +4,17 @@
 
 | Resource | Use | Licence | Status |
 | --- | --- | --- | --- |
-| shadcn/ui | Component structure (Button, Card, Input, Dialog, Tabs, Table, Badge, Tooltip) copied into `src/components/ui` | MIT | Allowed |
+| shadcn/ui | Repository licence checked via GitHub API: MIT (shadcn-ui/ui). Component structure (Button, Card, Input, Dialog, Tabs, Table, Badge, Tooltip) copied into `src/components/ui` | MIT | Allowed |
 | unDraw | Illustrations for empty states, sign-in, 404 | Free for commercial use, no attribution; bans AI training and redistribution as a pack | Allowed (FR-005) |
 | Aceternity UI (free tier) | Components that pass the DESIGN.md rules (for example Notch for the mobile tab bar, if it has no glow) | Aceternity licence: commercial use, no source redistribution, third-party parts keep their own licence | Allowed per component, after review |
-| 21st.dev | Not yet reviewed | Unknown | Blocked until licence is read |
-| magicui | Not yet reviewed | Unknown (commonly MIT, to be verified) | Blocked until licence is read |
+| 21st.dev | Not reviewed; site not reachable from this sandbox | Unknown | Blocked until licence is read |
+| magicui | Repository licence checked via GitHub API: MIT (magicuidesign/magicui). Per-component files not yet reviewed | MIT | Allowed; review each component before copying |
 | getdesign.md, awesome-design-md | Reference only; no code copied | n/a | Reference |
+
+## Blockers in this sandbox
+
+- Only github.com, api.github.com, registry.npmjs.org, pypi.org, and files.pythonhosted.org are reachable. undraw.co, ui.aceternity.com, 21st.dev, and ui.shadcn.com were not reachable, so unDraw SVGs cannot be downloaded here.
+- Options: (a) the user downloads the needed unDraw SVGs and adds them to `public/illustrations/`, (b) the user allows the host, or (c) phase 2 illustrations wait.
 
 ## Phases (one commit per step, each with tsc, build, and detect)
 
