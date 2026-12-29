@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/auth";
 import { useTheme, type ThemePreference } from "@/hooks/theme";
+import { usePrivacy } from "@/hooks/privacy";
 import { Link } from "react-router";
 import { ChevronRight } from "lucide-react";
 import { useUpdateProfile } from "@/hooks/data";
@@ -30,6 +31,8 @@ export function Settings() {
       </header>
 
       <AppearanceCard />
+
+      <PrivacyCard />
 
       <ProfileCard
         key={profile.data?.display_name ?? "none"}
@@ -85,6 +88,46 @@ function ProfileCard({ id, displayName, email }: { id: string; displayName: stri
         {message && <p role="status" className="text-[14px]">{message}</p>}
         <div><Button type="submit" disabled={update.isPending}>Save profile</Button></div>
       </form>
+    </Card>
+  );
+}
+
+function PrivacyCard() {
+  const { hidden, setHidden } = usePrivacy();
+  return (
+    <Card className="flex flex-col gap-md">
+      <div>
+        <h2>Privacy</h2>
+        <p className="text-[14px] text-secondary">
+          Hide money amounts across the app, for example when someone is looking at your screen. Saved on this device.
+        </p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={hidden}
+        onClick={() => setHidden(!hidden)}
+        className="flex min-h-[44px] items-center justify-between gap-md rounded-md bg-surface-muted px-md text-left text-[14px] font-medium"
+      >
+        <span>Hide values</span>
+        <span
+          aria-hidden="true"
+          className={
+            "relative inline-flex h-[24px] w-[44px] shrink-0 items-center rounded-full transition-colors [transition-duration:var(--duration-enter)] " +
+            (hidden ? "bg-tertiary" : "bg-field-border")
+          }
+        >
+          <span
+            className={
+              "inline-block h-[18px] w-[18px] rounded-full bg-surface transition-transform [transition-duration:var(--duration-enter)] " +
+              (hidden ? "translate-x-[22px]" : "translate-x-[3px]")
+            }
+          />
+        </span>
+      </button>
+      <p className="text-[12px] text-secondary">
+        Amounts show as ₹•••••• in lists, cards, and charts. CSV exports still contain the real numbers.
+      </p>
     </Card>
   );
 }

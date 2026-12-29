@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/hooks/auth";
 import { useAccounts } from "@/hooks/data";
+import { usePrivacy } from "@/hooks/privacy";
 import { cn } from "@/lib/utils";
 import { Button, LoadingBlock, Modal } from "@/components/ui";
 
@@ -68,6 +69,7 @@ export function AppShell() {
     if (accounts.isLoading) return;
     navigate((accounts.data ?? []).length > 0 ? "/transactions/new" : "/accounts");
   };
+  const { hidden } = usePrivacy();
   const [moreOpen, setMoreOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
@@ -159,7 +161,8 @@ export function AppShell() {
 
       <main id="main" className="w-full min-w-0 flex-1 px-md pb-[96px] pt-md md:px-lg md:pb-lg md:pt-lg">
         <div className="mx-auto w-full max-w-[960px]">
-          <Outlet />
+          {/* Keyed on the hide-values flag, so every page re-renders its amounts when it changes. */}
+          <Outlet key={hidden ? "values-hidden" : "values-shown"} />
         </div>
       </main>
 

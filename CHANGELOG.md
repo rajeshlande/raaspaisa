@@ -6,6 +6,7 @@ All notable changes to Raas Paisa are documented here. Versions follow CalVer
 ## [Unreleased]
 
 ### Added
+- "Hide values" in Settings → Privacy: money amounts across the app show as ₹•••••• (lists, cards, charts, and tooltips). Saved on this device. CSV exports still contain the real numbers.
 - Collapsible desktop sidebar: a Collapse button turns the 218 px sidebar into a 64 px icon rail with labels as tooltips and screen-reader text. The choice is remembered in this browser. Mobile is unchanged.
 - Schema 1.2.0: monthly budgets per expense category (`budgets`) and one level of
   subcategories (`categories.parent_id`).

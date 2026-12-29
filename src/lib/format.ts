@@ -13,11 +13,35 @@ const inrPreciseFormatter = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 2,
 });
 
-/** ₹1,00,000 — Indian digit grouping, no decimals. */
-export const inr = (n: number) => inrFormatter.format(Math.round(n));
+const HIDE_KEY = "raaspaisa-hide-values";
+const MASK = "₹••••••"; // fixed length, so the mask does not reveal the size of a figure
 
-/** ₹1,234.50 — two decimals, for balances and loan figures. */
-export const inrPrecise = (n: number) => inrPreciseFormatter.format(n);
+// Module state read by every money formatter, so the hide option needs no
+// per-call prop. The PrivacyProvider keeps it in sync with localStorage.
+let valuesHidden = (() => {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem(HIDE_KEY) === "1";
+  } catch {
+    return false;
+  }
+})();
+
+export function setValuesHidden(hidden: boolean) {
+  valuesHidden = hidden;
+  try {
+    localStorage.setItem(HIDE_KEY, hidden ? "1" : "0");
+  } catch {
+    /* storage unavailable: the choice lasts for this visit only */
+  }
+}
+
+export const getValuesHidden = () => valuesHidden;
+
+/** ₹1,00,000 — Indian digit grouping, no decimals. Masked when values are hidden. */
+export const inr = (n: number) => (valuesHidden ? MASK : inrFormatter.format(Math.round(n)));
+
+/** ₹1,234.50 — two decimals, for balances and loan figures. Masked when values are hidden. */
+export const inrPrecise = (n: number) => (valuesHidden ? MASK : inrPreciseFormatter.format(n));
 
 /** Signed display for flows: "+₹500" / "−₹500" (sign carries meaning, not color). */
 export const signedInr = (n: number) => `${n < 0 ? "−" : "+"}${inr(Math.abs(n))}`;

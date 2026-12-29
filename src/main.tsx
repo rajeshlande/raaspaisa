@@ -7,6 +7,7 @@ import { RouterProvider } from "react-router/dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "@/hooks/auth";
 import { ThemeProvider } from "@/hooks/theme";
+import { PrivacyProvider } from "@/hooks/privacy";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { router } from "@/App";
 import { EmptyState } from "@/components/ui";
@@ -36,11 +37,13 @@ ReactDOM.createRoot(root).render(
   <React.StrictMode>
     {isSupabaseConfigured ? (
       <ThemeProvider>
-        <QueryClientProvider client={queryClient}>
-          <AuthProvider>
-            <RouterProvider router={router} />
-          </AuthProvider>
-        </QueryClientProvider>
+        <PrivacyProvider>
+          <QueryClientProvider client={queryClient}>
+            <AuthProvider>
+              <RouterProvider router={router} />
+            </AuthProvider>
+          </QueryClientProvider>
+        </PrivacyProvider>
       </ThemeProvider>
     ) : (
       <ConfigError />
