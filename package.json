@@ -3,14 +3,12 @@
   "version": "2026.12.29",
   "private": true,
   "type": "module",
-  "description": "Raas Paisa — Indian personal finance PWA (income/expense, networth, credit cards, friends & family lending).",
+  "description": "Raas Paisa \u2014 Indian personal finance PWA (income/expense, networth, credit cards, friends & family lending).",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "lint": "tsc --noEmit",
-    "db:generate": "drizzle-kit generate",
-    "db:push": "drizzle-kit push"
+    "lint": "tsc --noEmit"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.47.10",

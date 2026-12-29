@@ -3,6 +3,16 @@
 All notable changes to Raas Paisa are documented here. Versions follow CalVer
 (`YYYY.MM.DD`, matching `package.json`); history uses Conventional Commits.
 
+## [Unreleased]
+
+### Changed
+- Database schema is now a single versioned, idempotent file: `db/schema.sql`
+  (schema version 1.0.0). It replaces `supabase/migrations/0001_init.sql`.
+- Removed the Drizzle migration scripts (`db:generate`, `db:push`). Drizzle is
+  used for TypeScript types only.
+- Added explicit `authenticated` grants so the schema does not depend on
+  Supabase default privileges.
+
 ## [2026.12.29] - 2026-12-29
 
 ### Added

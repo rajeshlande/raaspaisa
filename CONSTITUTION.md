@@ -15,11 +15,11 @@ Supabase Row Level Security — the app never reads another user's rows. No
 personal data leaves Supabase except through first-party queries.
 
 ### II. Single source of truth for data
-The Drizzle schema in `db/schema.ts` is the canonical data model. The Supabase
-SQL migration (`supabase/migrations/0001_init.sql`) is generated to match it.
-Client data access goes through `@supabase/supabase-js` with RLS; Drizzle is the
-type/migration authority, not a second runtime client. Types flow from one
-schema to avoid drift.
+`db/schema.sql` is the single source of truth for the database. It is versioned
+(semver, changelog at the top) and idempotent, so it both creates a new database
+and upgrades an existing one. There are no migration folders. Client data access
+goes through `@supabase/supabase-js` with RLS. Drizzle (`db/schema.ts`) provides
+TypeScript types only, and must mirror `db/schema.sql` in the same commit.
 
 ### III. Calm Default design system (hybrid)
 UI uses shadcn-style component structure and astryx component patterns, themed
@@ -65,8 +65,9 @@ follows GitHub Flow on `main`.
 ## Development Workflow
 
 - `npm run dev` (Vite), `npm run build` (typecheck + bundle), `npm run preview`.
-- `npm run db:generate` (drizzle-kit) regenerates SQL from `db/schema.ts`;
-  `supabase/migrations/0001_init.sql` is the file applied in Supabase.
+- Schema changes: edit `db/schema.sql` (idempotent, versioned, changelogged),
+  then mirror the change in `db/schema.ts`. Apply by running the file in the
+  Supabase SQL Editor.
 - `npm run lint` runs `tsc --noEmit`; keep it clean.
 - Every PR documents its spec/plan impact and updates the changelog.
 

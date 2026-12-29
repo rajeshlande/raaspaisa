@@ -1,10 +1,10 @@
 /**
- * Drizzle ORM schema — the canonical data model for Raas Paisa.
+ * Drizzle ORM table definitions: TypeScript types for the database.
  *
- * Mirrors supabase/migrations/0001_init.sql (RLS, trigger, and default
- * categories live in that SQL file). The browser app talks to Supabase with
- * the anon key under RLS; Drizzle provides the typed schema and drizzle-kit
- * generates migrations from it. `user_id` defaults to auth.uid() in Postgres.
+ * db/schema.sql is the SINGLE SOURCE OF TRUTH for the database. This file
+ * mirrors its tables for types only. It does not create or migrate anything.
+ * When db/schema.sql changes, update this file in the same commit.
+ * Mirrors schema version 1.0.0. RLS, triggers, and seed rows live in the SQL.
  */
 import { sql } from "drizzle-orm";
 import {

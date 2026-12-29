@@ -50,10 +50,10 @@ service-role key in any of these files.
 
 ### 1. Create the database
 
-In the Supabase dashboard, open **SQL Editor** and run
-`supabase/migrations/0001_init.sql`. It creates all tables, enables RLS, adds
-per-user policies, a signup trigger that creates a `profiles` row, and the
-protected system default categories.
+The database schema is defined in one file, `db/schema.sql` (version
+1.0.0 at the top). In the Supabase dashboard, open **SQL Editor**, paste that
+file, and run it. It is safe to run again: it creates what is missing and
+updates the policies and triggers. It never drops user data.
 
 ### 2. Run locally
 
@@ -68,17 +68,22 @@ npm run build      # typecheck + bundle to dist/
 npm run preview
 ```
 
-## Database workflow (Drizzle)
+## Database workflow
 
-`db/schema.ts` is the source of truth. To regenerate SQL after schema edits:
+`db/schema.sql` is the **single source of truth** for the database. It is
+versioned with semver and has a changelog at the top.
 
-```bash
-npm run db:generate   # drizzle-kit generate → db/migrations
-```
+- To change the schema, edit `db/schema.sql` only. Keep it idempotent (`if not
+  exists`, `drop policy if exists`, and so on). Bump the version and add a
+  changelog line.
+- Mirror table changes in `db/schema.ts`, which holds Drizzle types only, in the
+  same commit.
+- Apply it by pasting the file into the Supabase SQL Editor.
+- Do not add migration folders or `drizzle-kit generate` output. Those would
+  create a second history.
 
-Then apply the generated SQL in Supabase (or merge into
-`supabase/migrations/0001_init.sql`). The app itself talks to Supabase via the
-anon client under RLS, so no service-role key is needed in the browser.
+The app talks to Supabase with the anon key under RLS, so no service-role key is
+needed in the browser.
 
 ## Deploy to Cloudflare Workers
 
@@ -102,8 +107,7 @@ src/
   components/  ui/ (shadcn-style, Calm Default) + layout/
   pages/       dashboard, transactions, accounts, networth,
                credit-cards, lending, contacts, settings, auth, not-found
-db/            drizzle schema + config
-supabase/      SQL migration (tables + RLS + trigger + views)
+db/            schema.sql (single source of truth) + schema.ts (types)
 worker/        Cloudflare Worker (SPA fallback)
 specs/         spec-kit planning docs (spec / plan / tasks)
 ```
@@ -116,7 +120,6 @@ specs/         spec-kit planning docs (spec / plan / tasks)
 | `npm run build` | `tsc --noEmit` + `vite build` |
 | `npm run preview` | Preview the production build |
 | `npm run lint` | Typecheck only |
-| `npm run db:generate` | Regenerate Drizzle SQL migration |
 
 ## Known design gaps (flagged, not invented)
 

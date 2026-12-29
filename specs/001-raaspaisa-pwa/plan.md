@@ -109,8 +109,7 @@ db/
 ├── schema.ts                # Drizzle schema (source of truth)
 └── drizzle.config.ts
 
-supabase/migrations/
-└── 0001_init.sql           # Tables + RLS + signup trigger + views
+db/schema.sql               # SINGLE SOURCE OF TRUTH: tables, RLS, trigger, seeds (versioned)
 
 public/
 ├── manifest.webmanifest
@@ -131,7 +130,7 @@ package.json
 
 **Structure Decision**: Single SPA project at repo root (Vite). The Cloudflare
 Worker is a thin static-file server with SPA fallback; no server runtime logic
-in v1, so Drizzle is used for schema/types/migrations while Supabase JS handles
+in v1, so `db/schema.sql` is the schema source of truth, Drizzle provides types, and Supabase JS handles
 runtime CRUD under RLS.
 
 ## Complexity Tracking

@@ -25,7 +25,7 @@ tested independently. Format: `[ID] [P?] [Story] Description`.
 ## Phase 2: Foundational (Blocking Prerequisites)
 
 - [x] T008 [P] `db/schema.ts` — Drizzle schema for all entities
-- [x] T009 [P] `supabase/migrations/0001_init.sql` — tables + RLS + signup
+- [x] T009 [P] `db/schema.sql` (now the single source; formerly 0001_init.sql) — tables + RLS + signup
       trigger + loan/card views; `db/drizzle.config.ts`
 - [x] T010 [P] `src/lib/supabase.ts` — env-driven browser client + config error
 - [x] T011 [P] `src/lib/queryClient.ts`, `src/lib/utils.ts` (cn), `src/lib/currency.ts`
