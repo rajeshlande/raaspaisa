@@ -15,6 +15,7 @@
 - [x] T009b Static focus and label audit across all pages: no unlabelled inputs, no positive tabindex, no clickable non-buttons, one h1 per page, tables use scope. Appearance radios gained arrow-key navigation (roving tabindex)
 - [ ] T009c Browser check of focus order on signed-in pages (user testing)
 - [x] T013 Sidebar check (user, 2026-12-29): working.
+- [x] T015 schema_version check (user, 2026-12-29): `select version` returned 1.3.0 as the latest row.
 - [x] T014 Schema 1.3.0 run on the user's Supabase project (user, 2026-12-29): succeeded with no errors. Local PGlite checks also passed (see CHANGELOG 1.3.0).
 - [x] T012 Dark palette approved 2026-12-29 and applied to :root.dark. Checked headlessly on the login page: background #0f141c and text #f3f4f6, as specified. DESIGN.md is not in the repo, so the approval is recorded in docs/design-deviations.md
 - [x] T009 Motion and accessibility pass (FR-008, SC-003): reduced motion keeps fades (existing); modal focus trap and return (existing); skip link (new)

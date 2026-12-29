@@ -1,3 +1,5 @@
+> **Superseded in part (2026-12-29):** the Dusk theme was reverted to Calm Default, which is normative. The Dusk references below are historical. R005 (Constitution amendment for Dusk) was reversed, and Principle III is back to Calm Default. See `specs/003-full-redesign/` and `docs/design-deviations.md`.
+
 # Implementation Plan: Design audit and remediation
 
 **Spec**: [spec.md](./spec.md)
