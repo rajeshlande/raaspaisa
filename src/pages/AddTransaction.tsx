@@ -1,10 +1,30 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { X } from 'lucide-react';
 import { useAccounts, useCategories, useCreateMutation, type TxKind } from '../hooks/data';
 import { PREF_KEYS, readPref } from '../hooks/prefs';
 import { todayISO } from '../lib/dates';
-import { Button, ErrorText, Field, Input, Select } from '../components/ui';
+import { formatINR } from '../lib/format';
+import { Button, ErrorText, Field, Input } from '../components/ui';
+
+function shiftISO(iso: string, days: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + days);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+
+function Chip({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      className={`min-h-11 rounded-full border px-4 text-sm font-medium transition-colors ${selected ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 bg-white text-gray-800 hover:bg-gray-50'}`}
+    >
+      {children}
+    </button>
+  );
+}
 
 export function AddTransaction() {
   const navigate = useNavigate();
@@ -23,10 +43,13 @@ export function AddTransaction() {
 
   const kindCategories = categories.data?.filter((c) => c.kind === kind) ?? [];
   const noAccounts = accounts.data?.length === 0;
+  const today = todayISO();
+  const yesterday = shiftISO(today, -1);
+  const value = Number(amount);
 
   function chooseKind(next: TxKind) {
     setKind(next);
-    setCategoryId(''); // a category belongs to one kind, so clear it when the kind changes
+    setCategoryId(''); // a category belongs to one kind
   }
 
   function resetForAnother() {
@@ -37,7 +60,6 @@ export function AddTransaction() {
   }
 
   function submit(another: boolean) {
-    const value = Number(amount);
     if (!amount || !Number.isFinite(value) || value <= 0) {
       setFormError('Enter an amount greater than zero.');
       return;
@@ -51,6 +73,7 @@ export function AddTransaction() {
       return;
     }
     setFormError(null);
+    setSaved(null);
     create.mutate(
       {
         kind,
@@ -63,7 +86,7 @@ export function AddTransaction() {
       {
         onSuccess: () => {
           if (another) {
-            setSaved('Saved. Add another below.');
+            setSaved(`Saved ${formatINR(Math.round(value * 100) / 100)}. Add another below.`);
             resetForAnother();
           } else {
             navigate('/transactions');
@@ -90,8 +113,8 @@ export function AddTransaction() {
             Add an account first, on the <Link className="underline" to="/accounts">Accounts</Link> page.
           </p>
         ) : (
-          <form onSubmit={(e) => { e.preventDefault(); submit(false); }} className="grid gap-4" noValidate>
-            <div role="radiogroup" aria-label="Type" className="grid grid-cols-2 gap-2">
+          <form onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); submit(false); }} className="grid gap-6" noValidate>
+            <div role="radiogroup" aria-label="Type" className="grid grid-cols-2 gap-2 rounded-xl bg-gray-100 p-1">
               {(['expense', 'income'] as const).map((k) => (
                 <button
                   type="button"
@@ -99,47 +122,63 @@ export function AddTransaction() {
                   role="radio"
                   aria-checked={kind === k}
                   onClick={() => chooseKind(k)}
-                  className={`min-h-11 rounded-lg border text-sm font-medium ${kind === k ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300'}`}
+                  className={`min-h-11 rounded-lg text-sm font-medium ${kind === k ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600'}`}
                 >
                   {k === 'expense' ? 'Expense' : 'Income'}
                 </button>
               ))}
             </div>
 
-            <Field label="Amount (₹)">
-              <Input
-                name="amount"
-                type="number"
-                inputMode="decimal"
-                step="0.01"
-                min="0.01"
-                placeholder="0.00"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                autoFocus
-              />
-            </Field>
+            <div className="space-y-1">
+              <label htmlFor="amount" className="text-sm font-medium text-gray-800">Amount</label>
+              <div className="flex items-center gap-2 border-b-2 border-gray-300 focus-within:border-gray-900">
+                <span aria-hidden="true" className="text-3xl font-semibold text-gray-500">₹</span>
+                <input
+                  id="amount"
+                  name="amount"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  min="0.01"
+                  placeholder="0"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  autoFocus
+                  className="min-h-14 w-full bg-transparent text-4xl font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none"
+                />
+              </div>
+            </div>
 
-            <Field label="Account">
-              <Select name="account_id" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-                <option value="" disabled>Choose an account</option>
-                {accounts.data?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-              </Select>
-            </Field>
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-gray-800" id="account-label">Account</p>
+              <div role="group" aria-labelledby="account-label" className="flex flex-wrap gap-2">
+                {accounts.data?.map((a) => (
+                  <Chip key={a.id} selected={accountId === a.id} onClick={() => setAccountId(a.id)}>{a.name}</Chip>
+                ))}
+              </div>
+            </div>
 
-            <Field label="Category">
-              <Select name="category_id" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                <option value="">Uncategorised</option>
-                {kindCategories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </Select>
-            </Field>
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-gray-800" id="category-label">Category</p>
+              <div role="group" aria-labelledby="category-label" className="flex flex-wrap gap-2">
+                <Chip selected={categoryId === ''} onClick={() => setCategoryId('')}>Uncategorised</Chip>
+                {kindCategories.map((c) => (
+                  <Chip key={c.id} selected={categoryId === c.id} onClick={() => setCategoryId(c.id)}>{c.name}</Chip>
+                ))}
+              </div>
+            </div>
 
-            <Field label="Date">
-              <Input name="occurred_on" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-            </Field>
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-gray-800" id="date-label">Date</p>
+              <div role="group" aria-labelledby="date-label" className="flex flex-wrap items-center gap-2">
+                <Chip selected={date === today} onClick={() => setDate(today)}>Today</Chip>
+                <Chip selected={date === yesterday} onClick={() => setDate(yesterday)}>Yesterday</Chip>
+                <input name="occurred_on" type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" required className="min-h-11 rounded-lg border border-gray-300 bg-white px-3 text-base text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600" />
+              </div>
+            </div>
 
             <Field label="Note">
-              <Input name="note" maxLength={200} placeholder="Optional" value={note} onChange={(e) => setNote(e.target.value)} />
+              <Input name="note" maxLength={200} placeholder="Optional, for example: milk and bread" value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>
 
             <ErrorText error={formError ? new Error(formError) : create.error} />
@@ -147,9 +186,7 @@ export function AddTransaction() {
 
             <div className="grid gap-2 sm:grid-cols-2">
               <Button type="submit" disabled={create.isPending}>{create.isPending ? 'Saving…' : 'Save'}</Button>
-              <Button type="button" variant="ghost" disabled={create.isPending} onClick={() => submit(true)}>
-                Save and add another
-              </Button>
+              <Button type="button" variant="ghost" disabled={create.isPending} onClick={() => submit(true)}>Save and add another</Button>
             </div>
           </form>
         )}
