@@ -159,3 +159,42 @@ export function usePaymentMethods() {
       unwrap<PaymentMethod[]>(await supabase.from('payment_methods').select('id,name').order('name')),
   });
 }
+
+export interface Budget { id: string; category_id: string; month: string; amount: number }
+
+export function useBudgets(month: string) {
+  return useQuery({
+    queryKey: ['budgets', month],
+    queryFn: async () =>
+      unwrap<Budget[]>(await supabase.from('budgets').select('id,category_id,month,amount').eq('month', month)),
+  });
+}
+
+/** Creates or replaces the budget for a category in a month. */
+export function useSaveBudget() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ category_id, month, amount }: { category_id: string; month: string; amount: number }) => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Not signed in');
+      unwrap(
+        await supabase
+          .from('budgets')
+          .upsert({ user_id: auth.user.id, category_id, month, amount }, { onConflict: 'user_id,category_id,month' })
+          .select()
+          .single(),
+      );
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['budgets'] }),
+  });
+}
+
+export function useDeleteBudget() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      unwrap(await supabase.from('budgets').delete().eq('id', id));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['budgets'] }),
+  });
+}

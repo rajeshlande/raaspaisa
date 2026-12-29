@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.6.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.7.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -306,3 +306,49 @@ end;
 $$;
 
 insert into public.schema_version (version) values ('0.6.0') on conflict do nothing;
+
+-- Monthly budgets (0.7.0): one amount per expense category per month.
+create table if not exists public.budgets (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  category_id uuid not null references public.categories (id) on delete cascade,
+  month date not null check (extract(day from month) = 1),
+  amount numeric(14,2) not null check (amount > 0),
+  created_at timestamptz not null default now(),
+  unique (user_id, category_id, month)
+);
+
+create index if not exists budgets_user_id_idx on public.budgets (user_id);
+create index if not exists budgets_category_id_idx on public.budgets (category_id);
+
+alter table public.budgets enable row level security;
+
+drop policy if exists "owner budgets" on public.budgets;
+create policy "owner budgets" on public.budgets
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+-- A budget can only be set on an expense category that belongs to the same user.
+create or replace function public.check_budget_category()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from public.categories c
+    where c.id = new.category_id and c.kind = 'expense' and c.user_id = new.user_id
+  ) then
+    raise exception 'budget must be on an expense category you own';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists budgets_category_check on public.budgets;
+create trigger budgets_category_check
+  before insert or update on public.budgets
+  for each row execute function public.check_budget_category();
+
+insert into public.schema_version (version) values ('0.7.0') on conflict do nothing;
