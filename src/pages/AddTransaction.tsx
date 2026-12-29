@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { X } from 'lucide-react';
 import { useAccounts, useCategories, useCreateMutation, usePaymentMethods, useTransactions, type TxKind } from '../hooks/data';
 import { PREF_KEYS, readPref } from '../hooks/prefs';
 import { todayISO } from '../lib/dates';
 import { formatINR } from '../lib/format';
 import { suggestNotes } from '../lib/notes';
+import { USAGE_FIELDS, sortByUsage } from '../lib/usage';
+import { useRecordUsage, useUsage } from '../hooks/usage';
 import { Button, Chip, ErrorText, Input, Segmented } from '../components/ui';
 
 type EntryKind = TxKind | 'transfer';
@@ -28,6 +29,7 @@ export function AddTransaction() {
   const categories = useCategories();
   const paymentMethods = usePaymentMethods();
   const history = useTransactions();
+  const recordUsage = useRecordUsage();
   const create = useCreateMutation<Record<string, unknown>>('transactions', ['transactions', 'accounts']);
 
   const [kind, setKind] = useState<EntryKind>('expense');
@@ -52,6 +54,15 @@ export function AddTransaction() {
     () => suggestNotes(history.data ?? [], kind, isTransfer ? null : categoryId || null, 8),
     [history.data, kind, isTransfer, categoryId],
   );
+  const accountUsage = useUsage(USAGE_FIELDS.account);
+  const toAccountUsage = useUsage(USAGE_FIELDS.toAccount);
+  const categoryUsage = useUsage(USAGE_FIELDS.category(kind === 'income' ? 'income' : 'expense'));
+  const methodUsage = useUsage(USAGE_FIELDS.paymentMethod);
+  // Most used first on this device; ties keep the default order.
+  const sortedAccounts = sortByUsage(accounts.data ?? [], (a) => a.id, accountUsage);
+  const sortedToAccounts = sortByUsage(accounts.data ?? [], (a) => a.id, toAccountUsage);
+  const sortedCategories = sortByUsage(kindCategories, (c) => c.id, categoryUsage);
+  const sortedMethods = sortByUsage(paymentMethods.data ?? [], (m) => m.id, methodUsage);
   const noteOptions = useMemo(() => suggestNotes(history.data ?? [], kind, null, 100), [history.data, kind]);
 
   function chooseKind(next: EntryKind) {
@@ -91,6 +102,16 @@ export function AddTransaction() {
     setFormError(null);
     setSaved(null);
     const rounded = Math.round(value * 100) / 100;
+    const picks = isTransfer
+      ? [
+          { field: USAGE_FIELDS.account, value: accountId },
+          { field: USAGE_FIELDS.toAccount, value: toAccountId },
+        ]
+      : [
+          { field: USAGE_FIELDS.account, value: accountId },
+          ...(categoryId ? [{ field: USAGE_FIELDS.category(kind === 'income' ? 'income' : 'expense'), value: categoryId }] : []),
+          ...(paymentMethodId ? [{ field: USAGE_FIELDS.paymentMethod, value: paymentMethodId }] : []),
+        ];
     create.mutate(
       isTransfer
         ? {
@@ -115,6 +136,7 @@ export function AddTransaction() {
           },
       {
         onSuccess: () => {
+          recordUsage(picks);
           if (another) {
             setSaved(`Saved ${formatINR(rounded)}${isTransfer ? ' transfer' : ''}. Add another below.`);
             resetForAnother();
@@ -129,11 +151,8 @@ export function AddTransaction() {
   return (
     <main className="min-h-dvh bg-white p-4 md:p-8">
       <div className="mx-auto max-w-lg space-y-6">
-        <header className="flex items-center justify-between">
+        <header>
           <h1 className="text-2xl font-semibold">Add transaction</h1>
-          <Link to="/transactions" aria-label="Close" className="grid min-h-11 min-w-11 place-items-center rounded-lg text-gray-700 hover:bg-gray-100">
-            <X size={22} aria-hidden="true" />
-          </Link>
         </header>
 
         {accounts.isLoading && <p className="text-sm text-gray-600">Loading accounts…</p>}
@@ -169,7 +188,7 @@ export function AddTransaction() {
             <div className="space-y-2">
               <p className="text-sm font-medium text-gray-800" id="account-label">{isTransfer ? 'From account' : 'Account'}</p>
               <div role="group" aria-labelledby="account-label" className="flex flex-wrap gap-2">
-                {accounts.data?.map((a) => (
+                {sortedAccounts.map((a) => (
                   <Chip key={a.id} selected={accountId === a.id} onClick={() => setAccountId(a.id)}>{a.name}</Chip>
                 ))}
               </div>
@@ -182,7 +201,7 @@ export function AddTransaction() {
                   <p className="text-sm text-gray-700">A transfer needs two accounts. Add another on the <Link className="underline" to="/accounts">Accounts</Link> page.</p>
                 ) : (
                   <div role="group" aria-labelledby="to-label" className="flex flex-wrap gap-2">
-                    {accounts.data?.filter((a) => a.id !== accountId).map((a) => (
+                    {sortedToAccounts.filter((a) => a.id !== accountId).map((a) => (
                       <Chip key={a.id} selected={toAccountId === a.id} onClick={() => setToAccountId(a.id)}>{a.name}</Chip>
                     ))}
                   </div>
@@ -194,7 +213,7 @@ export function AddTransaction() {
                   <p className="text-sm font-medium text-gray-800" id="category-label">Category</p>
                   <div role="group" aria-labelledby="category-label" className="flex flex-wrap gap-2">
                     <Chip selected={categoryId === ''} onClick={() => setCategoryId('')}>Uncategorised</Chip>
-                    {kindCategories.map((c) => (
+                    {sortedCategories.map((c) => (
                       <Chip key={c.id} selected={categoryId === c.id} onClick={() => setCategoryId(c.id)}>{c.parent_id ? `${kindCategories.find((k) => k.id === c.parent_id)?.name ?? ''} › ${c.name}` : c.name}</Chip>
                     ))}
                   </div>
@@ -205,7 +224,7 @@ export function AddTransaction() {
                     <p className="text-sm font-medium text-gray-800" id="method-label">Payment method</p>
                     <div role="group" aria-labelledby="method-label" className="flex flex-wrap gap-2">
                       <Chip selected={paymentMethodId === ''} onClick={() => setPaymentMethodId('')}>Not set</Chip>
-                      {paymentMethods.data.map((m) => (
+                      {sortedMethods.map((m) => (
                         <Chip key={m.id} selected={paymentMethodId === m.id} onClick={() => setPaymentMethodId(m.id)}>{m.name}</Chip>
                       ))}
                     </div>
@@ -252,9 +271,10 @@ export function AddTransaction() {
             <ErrorText error={formError ? new Error(formError) : create.error} />
             {saved && !formError && <p role="status" className="text-sm text-green-700">{saved}</p>}
 
-            <div className="grid gap-2 sm:grid-cols-2">
-              <Button type="submit" disabled={create.isPending || needTwoAccounts}>{create.isPending ? 'Saving…' : 'Save'}</Button>
-              <Button type="button" variant="ghost" disabled={create.isPending || needTwoAccounts} onClick={() => submit(true)}>Save and add another</Button>
+            <div className="flex gap-2">
+              <Button type="button" variant="ghost" className="flex-1 px-3" disabled={create.isPending} onClick={() => navigate('/transactions')}>Cancel</Button>
+              <Button type="button" variant="ghost" className="flex-1 px-3" disabled={create.isPending || needTwoAccounts} onClick={() => submit(true)}>Save and add another</Button>
+              <Button type="submit" className="flex-1 px-3" disabled={create.isPending || needTwoAccounts}>{create.isPending ? 'Saving…' : 'Save'}</Button>
             </div>
           </form>
         )}

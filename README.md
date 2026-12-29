@@ -27,6 +27,7 @@ Layout: on desktop, a collapsible sidebar. On a phone, a bottom bar with Home, T
 - Tailwind CSS 4
 - React Router 8 and TanStack Query 5
 - Supabase (Postgres, email and password auth, row-level security) via `@supabase/supabase-js` 2
+- PGlite (Postgres in the browser) for on-device usage counts on Add Transaction; loaded only when that screen opens
 - PWA via `vite-plugin-pwa`
 - Icons: `lucide-react` (ISC)
 - Hosting: Cloudflare Workers with static assets (`wrangler.jsonc`)
