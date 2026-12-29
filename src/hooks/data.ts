@@ -117,3 +117,34 @@ export function useLoanPayments() {
       unwrap<LoanPayment[]>(await supabase.from('loan_payments').select('id,loan_id,amount,paid_on,kind').order('paid_on', { ascending: false })),
   });
 }
+
+export interface TxSummaryRow { account_id: string; kind: TxKind; amount: number }
+
+/** Every transaction's account, kind and amount, fetched in pages (PostgREST returns at most 1000 rows per request). */
+export function useAccountTotals() {
+  return useQuery({
+    queryKey: ['transactions', 'account-totals'],
+    queryFn: async () => {
+      const page = 1000;
+      const rows: TxSummaryRow[] = [];
+      for (let from = 0; ; from += page) {
+        const batch = unwrap<TxSummaryRow[]>(
+          await supabase.from('transactions').select('account_id,kind,amount').order('id').range(from, from + page - 1),
+        );
+        rows.push(...batch.map((r) => ({ ...r, amount: Number(r.amount) })));
+        if (batch.length < page) break;
+      }
+      return rows;
+    },
+  });
+}
+
+export function useUpdateMutation<T extends object>(table: string, keys: string[]) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, values }: { id: string; values: T }) => {
+      unwrap(await supabase.from(table).update(values).eq('id', id));
+    },
+    onSuccess: () => keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
+  });
+}
