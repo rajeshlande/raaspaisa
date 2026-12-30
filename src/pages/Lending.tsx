@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useContacts, useCreateMutation, useLoanPayments, useLoans, type Loan } from '../hooks/data';
 import { formatINR } from '../lib/format';
 import { todayISO } from '../lib/dates';
 import { loanState } from '../lib/lending';
-import { Button, Card, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
+import { Button, Card, Empty, ErrorText, Field, Input, Page, ListSkeleton, Select } from '../components/ui';
 
 type Tab = 'all' | 'lent' | 'borrowed' | 'overdue' | 'settled';
 
@@ -16,7 +17,7 @@ const TABS: { value: Tab; label: string }[] = [
   { value: 'settled', label: 'Settled' },
 ];
 
-const PAGE_SIZE = 10;
+const PAGE_SIZES = [10, 20, 50] as const;
 const DESKTOP_QUERY = '(min-width: 768px)';
 
 type Row = { loan: Loan; principal: number; left: number; repaid: number; settlement: number | null; writtenOff: number; settled: boolean };
@@ -44,6 +45,7 @@ export function Lending() {
   const contacts = useContacts();
   const [tab, setTab] = useState<Tab>('all');
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState<number>(10);
   const isDesktop = useIsDesktop();
   const today = todayISO();
 
@@ -79,17 +81,24 @@ export function Lending() {
     }
   });
 
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, pageCount - 1);
-  const pageRows = filtered.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
-  const from = filtered.length === 0 ? 0 : safePage * PAGE_SIZE + 1;
-  const to = safePage * PAGE_SIZE + pageRows.length;
+  const pageRows = filtered.slice(safePage * pageSize, safePage * pageSize + pageSize);
+  const from = filtered.length === 0 ? 0 : safePage * pageSize + 1;
+  const to = safePage * pageSize + pageRows.length;
+  // Money still owed across the filtered loans. Settled loans count as zero.
+  const sumLeft = filtered.reduce((s, r) => s + (r.settled ? 0 : r.left), 0);
 
   const name = (id: string) => contacts.data?.find((c) => c.id === id)?.name ?? 'Unknown contact';
   const isLoading = loans.isLoading || payments.isLoading;
 
   function chooseTab(next: Tab) {
     setTab(next);
+    setPage(0);
+  }
+
+  function choosePageSize(next: number) {
+    setPageSize(next);
     setPage(0);
   }
 
@@ -159,7 +168,7 @@ export function Lending() {
                   </h2>
                   <ul className="divide-y divide-gray-100">
                     {g.rows.map((r) => (
-                      <MobileLoan key={r.loan.id} row={r} name={name(r.loan.contact_id)} today={today} />
+                      <MobileLoan key={r.loan.id} row={r} name={name(r.loan.contact_id)} />
                     ))}
                   </ul>
                 </section>
@@ -169,17 +178,65 @@ export function Lending() {
         </Card>
       )}
 
-      {filtered.length > PAGE_SIZE && (
-        <nav aria-label="Loan pages" className="flex items-center justify-between gap-3 text-sm">
-          <p className="tabular-nums text-gray-600">{from}–{to} of {filtered.length}</p>
-          <div className="flex gap-2">
-            <Button variant="ghost" className="min-h-11 px-3" onClick={() => setPage(safePage - 1)} disabled={safePage === 0}>Previous</Button>
-            <Button variant="ghost" className="min-h-11 px-3" onClick={() => setPage(safePage + 1)} disabled={safePage >= pageCount - 1}>Next</Button>
+      {filtered.length > 0 && (
+        <Card className="p-0">
+          <div className="flex items-center justify-between gap-4 px-4 py-3 text-sm sm:px-5">
+            <p className="font-medium">Sum · {filtered.length} loan{filtered.length === 1 ? '' : 's'}</p>
+            <p className="font-medium tabular-nums">{formatINR(sumLeft)}</p>
           </div>
-        </nav>
+          <nav aria-label="Loan pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-4 py-3 text-sm sm:px-5">
+            <div className="flex items-center gap-3">
+              <label className="flex items-center gap-2 text-gray-600">
+                <span>Rows</span>
+                <Select value={pageSize} onChange={(e) => choosePageSize(Number(e.target.value))} aria-label="Loans per page">
+                  {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+                </Select>
+              </label>
+              <p className="tabular-nums text-gray-600">{from}–{to} of {filtered.length}</p>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => setPage(safePage - 1)} disabled={safePage === 0} aria-label="Previous page">
+                <ChevronLeft size={18} aria-hidden="true" />
+              </Button>
+              <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => setPage(safePage + 1)} disabled={safePage >= pageCount - 1} aria-label="Next page">
+                <ChevronRight size={18} aria-hidden="true" />
+              </Button>
+            </div>
+          </nav>
+        </Card>
       )}
     </Page>
   );
+}
+
+const AVATAR_TONES = [
+  'bg-rose-100 text-rose-800',
+  'bg-emerald-100 text-emerald-800',
+  'bg-sky-100 text-sky-800',
+  'bg-amber-100 text-amber-900',
+  'bg-violet-100 text-violet-800',
+];
+
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return parts.slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?';
+}
+
+/** Initials in a colour picked from the name, so the same contact always gets the same colour. */
+function Avatar({ name }: { name: string }) {
+  const hash = [...name].reduce((h, c) => h + c.charCodeAt(0), 0);
+  return (
+    <span aria-hidden="true" className={`grid size-10 shrink-0 place-items-center rounded-full text-xs font-semibold ${AVATAR_TONES[hash % AVATAR_TONES.length]}`}>
+      {initialsOf(name)}
+    </span>
+  );
+}
+
+/** A small date label, as in the reference list. */
+function DateChip({ iso }: { iso: string }) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const label = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return <span className="rounded border border-gray-200 bg-gray-50 px-1.5 py-0.5 text-xs tabular-nums text-gray-700">{label}</span>;
 }
 
 type GroupKey = 'overdue' | 'lent' | 'borrowed' | 'settled';
@@ -308,7 +365,7 @@ function LoanRow({ row, name, today }: { row: Row; name: string; today: string }
 }
 
 /** Phone card: name, due date, status and balance. Tap to open the rest, the actions, and the forms. */
-function MobileLoan({ row, name, today }: { row: Row; name: string; today: string }) {
+function MobileLoan({ row, name }: { row: Row; name: string }) {
   const { loan, principal, left, repaid } = row;
   const { mode, buttons, forms } = useLoanActions(row);
   const [open, setOpen] = useState(false);
@@ -322,16 +379,17 @@ function MobileLoan({ row, name, today }: { row: Row; name: string; today: strin
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((o) => !o)}
-        className="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left"
+        className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left"
       >
-        <span className="min-w-0">
+        <Avatar name={name} />
+        <span className="min-w-0 flex-1">
           <span className="block truncate font-medium text-gray-900">{name}</span>
           <span className="mt-0.5 flex flex-wrap items-center gap-2 text-gray-600">
-            {loan.due_on ? <span>Due {shortDate(loan.due_on)}</span> : <span>No due date</span>}
-            <StatusChip row={row} today={today} />
+            <DateChip iso={loan.due_on ?? loan.given_on} />
+            <span>{direction}</span>
           </span>
         </span>
-        <span className="shrink-0 text-right font-medium tabular-nums">
+        <span className={`shrink-0 text-right font-medium tabular-nums ${row.settled ? 'text-gray-600' : loan.direction === 'lent' ? 'text-green-700' : 'text-red-700'}`}>
           {row.settled ? 'Settled' : formatINR(left)}
         </span>
       </button>
