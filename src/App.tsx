@@ -4,7 +4,7 @@ import { useAuth } from './hooks/auth';
 import { Landing } from './pages/Landing';
 import { Inbox } from './pages/Inbox';
 import { AppShell } from './components/AppShell';
-import { Login, Register } from './pages/auth/AuthForm';
+import { ForgotPassword, Login, Register, ResetPassword } from './pages/auth/AuthForm';
 import { Dashboard } from './pages/Dashboard';
 import { Transactions } from './pages/Transactions';
 import { AddTransaction } from './pages/AddTransaction';
@@ -41,6 +41,8 @@ export function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/" element={<Home />} />
       <Route path="/transactions" element={<Protected><Transactions /></Protected>} />
       <Route path="/inbox" element={<Protected><Inbox /></Protected>} />

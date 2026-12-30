@@ -13,6 +13,7 @@ Each release below notes the schema version it needs.
 
 ### Added
 
+- Forgot password: a "Forgot password?" link on the sign-in screen opens a page that emails a reset link. The link opens a page to choose a new password. Requires the reset page address to be listed under Redirect URLs in the Supabase Auth settings.
 - Pasted bank messages: paste an SMS or email (you copy it yourself; the app does not read your messages). The app reads the amount, type, date, merchant and card ending, then you check it and add it. Available on Add Transaction (Paste a bank message) and on the new Inbox screen.
 - Inbox: To review, Imported and Ignored tabs. A draft shows possible matches (same amount, type and date within two days); Link attaches the message to that transaction without changing totals.
 - Schema 0.13.0: a `pending_messages` table for pasted messages, visible only to its owner. Run `db/schema.sql` in the Supabase SQL editor before using the Inbox.
