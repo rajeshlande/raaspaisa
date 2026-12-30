@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.12.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.13.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -537,3 +537,58 @@ create trigger loan_payments_owner_check
   for each row execute function public.check_loan_payment_owner();
 
 insert into public.schema_version (version) values ('0.12.0') on conflict do nothing;
+
+-- Pasted bank messages (0.13.0). The user copies an email or SMS in; the app reads it into a draft.
+-- A row is visible only to its owner. A row can only link to records the same user owns.
+create table if not exists public.pending_messages (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  source text not null check (source in ('email', 'sms')),
+  raw_text text not null check (char_length(raw_text) between 1 and 5000),
+  draft jsonb not null default '{}'::jsonb,
+  status text not null default 'pending' check (status in ('pending', 'linked', 'added', 'ignored')),
+  account_id uuid references public.accounts (id) on delete set null,
+  matched_transaction_id uuid references public.transactions (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists pending_messages_user_id_idx on public.pending_messages (user_id, created_at desc);
+create index if not exists pending_messages_account_id_idx on public.pending_messages (account_id);
+create index if not exists pending_messages_matched_transaction_id_idx on public.pending_messages (matched_transaction_id);
+
+alter table public.pending_messages enable row level security;
+
+drop policy if exists "owner pending_messages" on public.pending_messages;
+create policy "owner pending_messages" on public.pending_messages
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+create or replace function public.check_pending_message_refs()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.account_id is not null and not exists (
+    select 1 from public.accounts a
+    where a.id = new.account_id and a.user_id = new.user_id
+  ) then
+    raise exception 'account must belong to you';
+  end if;
+  if new.matched_transaction_id is not null and not exists (
+    select 1 from public.transactions t
+    where t.id = new.matched_transaction_id and t.user_id = new.user_id
+  ) then
+    raise exception 'transaction must belong to you';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists pending_messages_refs_check on public.pending_messages;
+create trigger pending_messages_refs_check
+  before insert or update on public.pending_messages
+  for each row execute function public.check_pending_message_refs();
+
+insert into public.schema_version (version) values ('0.13.0') on conflict do nothing;
