@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { RequireAuth } from './components/RequireAuth';
 import { useAuth } from './hooks/auth';
 import { Landing } from './pages/Landing';
+import { Inbox } from './pages/Inbox';
 import { AppShell } from './components/AppShell';
 import { Login, Register } from './pages/auth/AuthForm';
 import { Dashboard } from './pages/Dashboard';
@@ -42,6 +43,7 @@ export function App() {
       <Route path="/register" element={<Register />} />
       <Route path="/" element={<Home />} />
       <Route path="/transactions" element={<Protected><Transactions /></Protected>} />
+      <Route path="/inbox" element={<Protected><Inbox /></Protected>} />
       <Route path="/transactions/new" element={<RequireAuth><AddTransaction /></RequireAuth>} />
       <Route path="/accounts" element={<Protected><Accounts /></Protected>} />
       <Route path="/contacts" element={<Protected><Contacts /></Protected>} />
