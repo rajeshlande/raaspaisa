@@ -66,9 +66,12 @@ export function Accounts() {
       }
     >
       {accounts.data && accounts.data.length > 0 && (
-        <Card>
-          <p className="text-sm text-gray-600">Total across accounts</p>
-          <p className="text-2xl font-medium">{formatINR(grandTotal)}</p>
+        <Card className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p className="text-sm text-gray-600">Total balance</p>
+            <p className="mt-1 text-3xl font-medium tabular-nums">{formatINR(grandTotal)}</p>
+          </div>
+          <p className="text-sm text-gray-600">{accounts.data.length} account{accounts.data.length === 1 ? '' : 's'}</p>
         </Card>
       )}
 
@@ -87,11 +90,15 @@ export function Accounts() {
       {accounts.isLoading && <ListSkeleton rows={3} label="Loading accounts" />}
       {accounts.data?.length === 0 && !open && <Empty>No accounts yet. Add a bank, cash, or wallet account to start.</Empty>}
 
-      <ul className="grid gap-3">
-        {accounts.data?.map((a) => (
-          <AccountRow key={a.id} account={a} balance={Number(a.opening_balance) + (balances.get(a.id)?.balance ?? 0)} txCount={balances.get(a.id)?.count ?? 0} />
-        ))}
-      </ul>
+      {(accounts.data?.length ?? 0) > 0 && (
+        <Card className="p-0">
+          <ul className="divide-y divide-gray-200">
+            {accounts.data?.map((a) => (
+              <AccountRow key={a.id} account={a} balance={Number(a.opening_balance) + (balances.get(a.id)?.balance ?? 0)} txCount={balances.get(a.id)?.count ?? 0} />
+            ))}
+          </ul>
+        </Card>
+      )}
     </Page>
   );
 }
@@ -134,18 +141,18 @@ function AccountRow({ account, balance, txCount }: { account: Account; balance: 
   }
 
   return (
-    <li>
-      <Card className="space-y-3">
+    <li className="space-y-3 p-4">
+      <div>
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-gray-100 text-gray-900"><Icon size={20} aria-hidden="true" /></span>
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-gray-200 bg-white text-gray-900"><Icon size={20} aria-hidden="true" /></span>
             <div className="min-w-0">
               <p className="truncate font-medium">{account.name}</p>
               <p className="text-sm text-gray-600">{info.label} · {txCount} transaction{txCount === 1 ? '' : 's'}</p>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <p className="mr-2 font-medium">{formatINR(balance)}</p>
+            <p className="mr-2 font-medium tabular-nums">{formatINR(balance)}</p>
             <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => setEditing(true)} aria-label={`Edit ${account.name}`}><Pencil size={18} aria-hidden="true" /></Button>
             <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => setConfirming((c) => !c)} aria-label={`Delete ${account.name}`}><Trash2 size={18} aria-hidden="true" /></Button>
           </div>
@@ -160,7 +167,7 @@ function AccountRow({ account, balance, txCount }: { account: Account; balance: 
             <ErrorText error={del.error} />
           </div>
         )}
-      </Card>
+      </div>
     </li>
   );
 }
