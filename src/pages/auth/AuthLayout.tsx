@@ -1,5 +1,20 @@
+import { useEffect, useState } from 'react';
 import { MotionConfig, motion } from 'motion/react';
 import { Outlet, useLocation } from 'react-router';
+
+const DESKTOP_QUERY = '(min-width: 1024px)';
+
+/** True on desktop widths, where the two halves sit side by side. */
+function useIsDesktop(): boolean {
+  const [is, setIs] = useState(() => window.matchMedia(DESKTOP_QUERY).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(DESKTOP_QUERY);
+    const onChange = () => setIs(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return is;
+}
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -11,6 +26,10 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 export function AuthLayout() {
   const { pathname } = useLocation();
   const panelRight = pathname === '/register';
+  const desktop = useIsDesktop();
+  // Transforms move the halves without changing layout. Phones have no slide: the form stays in normal flow.
+  const panelX = desktop ? (panelRight ? '100%' : '0%') : '0%';
+  const formX = desktop ? (panelRight ? '-100%' : '0%') : '0%';
 
   return (
     <MotionConfig reducedMotion="user">
@@ -18,9 +37,9 @@ export function AuthLayout() {
         <motion.aside
           aria-hidden="true"
           initial={false}
-          animate={{ left: panelRight ? '50%' : '0%' }}
+          animate={{ x: panelX }}
           transition={{ duration: 0.7, ease: EASE }}
-          className="hidden overflow-hidden bg-gray-900 text-white lg:absolute lg:inset-y-0 lg:flex lg:w-1/2 lg:flex-col lg:justify-between lg:p-12"
+          className="hidden overflow-hidden bg-gray-900 text-white lg:absolute lg:inset-y-0 lg:left-0 lg:flex lg:w-1/2 lg:flex-col lg:justify-between lg:p-12"
         >
           <img src="/logo.png" alt="" className="h-10 w-auto brightness-0 invert" />
           <BrandIllustration />
@@ -38,9 +57,9 @@ export function AuthLayout() {
 
         <motion.div
           initial={false}
-          animate={{ left: panelRight ? '0%' : '50%' }}
+          animate={{ x: formX }}
           transition={{ duration: 0.7, ease: EASE }}
-          className="flex min-h-dvh flex-col lg:absolute lg:inset-y-0 lg:min-h-0 lg:w-1/2"
+          className="flex min-h-dvh flex-col lg:absolute lg:inset-y-0 lg:left-1/2 lg:min-h-0 lg:w-1/2"
         >
           <div className="flex flex-1 items-center justify-center p-4 lg:p-10">
             <Outlet />

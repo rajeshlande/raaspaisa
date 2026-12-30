@@ -13,6 +13,7 @@ Each release below notes the schema version it needs.
 
 ### Changed
 
+- Performance: the sign in / create account panel slide now moves with transforms instead of the left position, and only on desktop widths.
 - Sign in and create account: the savings graphic has a rupee sign on its coin.
 - App motion: the signed-in shell (sidebar and bottom tabs) now stays on screen between pages. Each page fades and slides in when you open it. The active highlight slides between sidebar items and bottom tabs. Reduced-motion settings turn it off.
 - Landing page motion: the hero text fades up in sequence and the dashboard preview slides in. Headings and cards fade up as they scroll into view, with the cards staggered. Feature cards lift slightly on hover. Reduced-motion settings turn it off.
