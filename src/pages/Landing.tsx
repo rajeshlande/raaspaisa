@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { MotionConfig, motion } from 'motion/react';
 import { Link } from 'react-router';
 import { ArrowRight, BarChart3, Coins, CreditCard, HandCoins, Inbox, PiggyBank, Repeat, Wallet, type LucideIcon } from 'lucide-react';
 import { formatINR } from '../lib/format';
@@ -63,34 +64,41 @@ function useSampleReady(delayMs: number): boolean {
   return ready;
 }
 
+const EASE = [0.22, 1, 0.36, 1] as const;
+const FADE_UP = { hidden: { opacity: 0, y: 24 }, show: { opacity: 1, y: 0, transition: { duration: 0.6, ease: EASE } } };
+const STAGGER = { hidden: {}, show: { transition: { staggerChildren: 0.1 } } };
+/** Scroll reveal: plays once, when the element is a quarter visible. */
+const REVEAL = { initial: 'hidden', whileInView: 'show', viewport: { once: true, amount: 0.25 } } as const;
+
 const CTA_PRIMARY = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-gray-900 px-6 text-base font-medium text-white hover:bg-gray-800';
 const CTA_SECONDARY = 'inline-flex min-h-12 items-center justify-center rounded-lg border border-gray-300 px-6 text-base font-medium text-gray-900 hover:bg-gray-50';
 
 export function Landing() {
   const previewReady = useSampleReady(1000);
   return (
+    <MotionConfig reducedMotion="user">
     <main className="min-h-dvh bg-white text-gray-900">
       <Header />
 
       <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-12 pt-12 sm:px-6 md:pb-16 md:pt-20 lg:grid-cols-2 lg:gap-12">
-        <div className="text-center lg:text-left">
-          <p className="mb-4 inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-medium text-gray-700">Personal finance, kept simple</p>
-          <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl lg:text-6xl">Know where every rupee goes.</h1>
-          <p className="mx-auto mt-5 max-w-xl text-base text-gray-600 sm:text-lg lg:mx-0">
+        <motion.div variants={STAGGER} initial="hidden" animate="show" className="text-center lg:text-left">
+          <motion.p variants={FADE_UP} className="mb-4 inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-medium text-gray-700">Personal finance, kept simple</motion.p>
+          <motion.h1 variants={FADE_UP} className="text-4xl font-semibold tracking-tight sm:text-5xl lg:text-6xl">Know where every rupee goes.</motion.h1>
+          <motion.p variants={FADE_UP} className="mx-auto mt-5 max-w-xl text-base text-gray-600 sm:text-lg lg:mx-0">
             Raas Paisa tracks your accounts, budgets, cards and loans in one quiet place. Add an entry in a few taps and see the month at a glance.
-          </p>
-          <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row lg:justify-start">
+          </motion.p>
+          <motion.div variants={FADE_UP} className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row lg:justify-start">
             <Link to="/register" className={CTA_PRIMARY}>
               Create account <ArrowRight size={18} aria-hidden="true" />
             </Link>
             <Link to="/login" className={CTA_SECONDARY}>Sign in</Link>
-          </div>
-          <p className="mt-4 text-sm text-gray-600">Your entries stay in your account.</p>
-        </div>
+          </motion.div>
+          <motion.p variants={FADE_UP} className="mt-4 text-sm text-gray-600">Your entries stay in your account.</motion.p>
+        </motion.div>
 
         <div className="relative">
           {previewReady ? (
-            <div className="landing-fade-in"><DashboardPreview /></div>
+            <motion.div initial={{ opacity: 0, x: 40, scale: 0.97 }} animate={{ opacity: 1, x: 0, scale: 1 }} transition={{ duration: 0.8, delay: 0.3, ease: EASE }}><DashboardPreview /></motion.div>
           ) : (
             <DashboardSkeleton />
           )}
@@ -98,63 +106,65 @@ export function Landing() {
       </section>
 
       <section aria-label="Product facts" className="border-y border-gray-200">
-        <dl className="mx-auto grid max-w-6xl gap-6 px-4 py-8 text-center sm:grid-cols-3 sm:px-6">
+        <motion.dl {...REVEAL} variants={STAGGER} className="mx-auto grid max-w-6xl gap-6 px-4 py-8 text-center sm:grid-cols-3 sm:px-6">
           {SAMPLE_STATS_STRIP.map((item) => (
-            <div key={item.label}>
+            <motion.div key={item.label} variants={FADE_UP}>
               <dt className="sr-only">{item.label}</dt>
               <dd className="text-3xl font-semibold tabular-nums">{item.value}</dd>
               <dd className="mt-1 text-sm text-gray-600">{item.label}</dd>
-            </div>
+            </motion.div>
           ))}
-        </dl>
+        </motion.dl>
       </section>
 
       <section id="how" aria-labelledby="how-heading" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24">
         <p className="text-sm font-medium text-gray-600">How it works</p>
-        <h2 id="how-heading" className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Three steps to a clear month.</h2>
-        <ol className="mt-10 grid gap-4 md:grid-cols-3">
+        <motion.h2 {...REVEAL} variants={FADE_UP} id="how-heading" className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Three steps to a clear month.</motion.h2>
+        <motion.ol {...REVEAL} variants={STAGGER} className="mt-10 grid gap-4 md:grid-cols-3">
           {STEPS.map((step, i) => (
-            <li key={step.title} className="rounded-2xl border border-gray-200 p-6">
+            <motion.li key={step.title} variants={FADE_UP} className="rounded-2xl border border-gray-200 p-6">
               <span className="text-sm font-medium tabular-nums text-gray-600">{String(i + 1).padStart(2, '0')}</span>
               <h3 className="mt-3 text-lg font-semibold">{step.title}</h3>
               <p className="mt-2 text-sm text-gray-600">{step.body}</p>
-            </li>
+            </motion.li>
           ))}
-        </ol>
+        </motion.ol>
       </section>
 
       <section id="features" aria-labelledby="features-heading" className="border-t border-gray-200 bg-gray-50">
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24">
-          <h2 id="features-heading" className="text-3xl font-semibold tracking-tight sm:text-4xl">Everything you need, nothing you do not.</h2>
-          <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <motion.h2 {...REVEAL} variants={FADE_UP} id="features-heading" className="text-3xl font-semibold tracking-tight sm:text-4xl">Everything you need, nothing you do not.</motion.h2>
+          <motion.ul {...REVEAL} variants={STAGGER} className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {FEATURES.map(({ icon: Icon, title, body }) => (
-              <li key={title} className="rounded-2xl border border-gray-200 bg-white p-6">
+              <motion.li key={title} variants={FADE_UP} whileHover={{ y: -4 }} transition={{ duration: 0.2 }} className="rounded-2xl border border-gray-200 bg-white p-6">
                 <span className="grid size-10 place-items-center rounded-lg bg-gray-900 text-white"><Icon size={20} aria-hidden="true" /></span>
                 <h3 className="mt-5 font-semibold">{title}</h3>
                 <p className="mt-2 text-sm text-gray-600">{body}</p>
-              </li>
+              </motion.li>
             ))}
-          </ul>
+          </motion.ul>
         </div>
       </section>
 
       <section id="faq" aria-labelledby="faq-heading" className="mx-auto max-w-3xl px-4 py-16 sm:px-6 md:py-24">
-        <h2 id="faq-heading" className="text-3xl font-semibold tracking-tight sm:text-4xl">Questions</h2>
-        <div className="mt-8 divide-y divide-gray-200 border-y border-gray-200">
+        <motion.h2 {...REVEAL} variants={FADE_UP} id="faq-heading" className="text-3xl font-semibold tracking-tight sm:text-4xl">Questions</motion.h2>
+        <motion.div {...REVEAL} variants={STAGGER} className="mt-8 divide-y divide-gray-200 border-y border-gray-200">
           {FAQ.map((item) => (
-            <details key={item.q} className="group py-4">
+            <motion.div key={item.q} variants={FADE_UP}>
+            <details className="group py-4">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 text-left font-medium">
                 {item.q}
                 <span aria-hidden="true" className="text-xl text-gray-600 transition-transform group-open:rotate-45">+</span>
               </summary>
               <p className="mt-2 text-sm text-gray-600">{item.a}</p>
             </details>
+            </motion.div>
           ))}
-        </div>
+        </motion.div>
       </section>
 
       <section aria-labelledby="cta-heading" className="mx-auto max-w-6xl px-4 py-16 text-center sm:px-6 md:py-24">
-        <h2 id="cta-heading" className="text-3xl font-semibold tracking-tight sm:text-4xl">Start with your first account.</h2>
+        <motion.h2 {...REVEAL} variants={FADE_UP} id="cta-heading" className="text-3xl font-semibold tracking-tight sm:text-4xl">Start with your first account.</motion.h2>
         <p className="mx-auto mt-4 max-w-xl text-gray-600">It takes a minute to set up. Add an account, then your first entry.</p>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
           <Link to="/register" className={CTA_PRIMARY}>Create account</Link>
@@ -175,6 +185,7 @@ export function Landing() {
         </div>
       </footer>
     </main>
+    </MotionConfig>
   );
 }
 

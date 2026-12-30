@@ -13,6 +13,7 @@ Each release below notes the schema version it needs.
 
 ### Changed
 
+- Landing page motion: the hero text fades up in sequence and the dashboard preview slides in. Headings and cards fade up as they scroll into view, with the cards staggered. Feature cards lift slightly on hover. Reduced-motion settings turn it off.
 - Sign in and create account now animate: the brand panel slides between the left and right sides (desktop), the copy fades in, and the form fades in. The motion library is used (motion.dev). Reduced-motion settings turn it off. On mobile there is no panel.
 - Fixed: the Versions panel asked for schema 0.19.0 while the database was on 0.20.0. The app now expects 0.20.0, the credit card statement and colour change.
 - Sign in and create account redesigned: a brand panel with an abstract savings graphic sits on the left for sign in and slides to the right on create account (desktop). On mobile the graphic is removed and the logo sits above the form. Motion is turned off when reduced motion is on.
