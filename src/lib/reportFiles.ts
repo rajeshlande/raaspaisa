@@ -1,14 +1,15 @@
 import type { Cell, ColKind, ReportDoc, ReportTable } from './reports';
+import { embedPdfFonts, PDF_FONT } from './pdfFonts';
 import { workbook, type SheetData } from './xlsx';
 
 // Exports the view on screen. The PDF library is loaded only when it is needed.
 
 const money2 = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** Text for a cell in the PDF. jsPDF's built-in fonts have no rupee sign, so money uses "Rs.". */
+/** Text for a cell in the PDF. Money uses the rupee sign, which the embedded Hind font provides. */
 export function pdfText(kind: ColKind, value: Cell): string {
   if (typeof value === 'string') return value;
-  if (kind === 'money') return `${value < 0 ? '-' : ''}Rs. ${money2.format(Math.abs(value))}`;
+  if (kind === 'money') return `${value < 0 ? '-' : ''}₹${money2.format(Math.abs(value))}`;
   if (kind === 'pct') return `${(value * 100).toFixed(1)}%`;
   return String(value);
 }
@@ -71,6 +72,7 @@ const ACCENT: [number, number, number] = [37, 99, 235];
 export async function pdfBlob(doc: ReportDoc, generatedAt: Date = new Date()): Promise<Blob> {
   const [{ jsPDF }, { autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+  await embedPdfFonts(pdf);
   const pageWidth = pdf.internal.pageSize.getWidth();
   const margin = 14;
   const contentWidth = pageWidth - margin * 2;
@@ -81,13 +83,13 @@ export async function pdfBlob(doc: ReportDoc, generatedAt: Date = new Date()): P
   pdf.setFillColor(...ACCENT);
   pdf.rect(0, 30, pageWidth, 1.2, 'F');
   pdf.setTextColor(255, 255, 255);
-  pdf.setFont('helvetica', 'normal');
+  pdf.setFont(PDF_FONT, 'normal');
   pdf.setFontSize(9);
   pdf.text('RAAS PAISA', margin, 9);
-  pdf.setFont('helvetica', 'bold');
+  pdf.setFont(PDF_FONT, 'bold');
   pdf.setFontSize(20);
   pdf.text(doc.title, margin, 19);
-  pdf.setFont('helvetica', 'normal');
+  pdf.setFont(PDF_FONT, 'normal');
   pdf.setFontSize(9);
   pdf.setTextColor(209, 213, 219);
   pdf.text(doc.subtitle, margin, 25.5, { maxWidth: contentWidth });
@@ -105,11 +107,11 @@ export async function pdfBlob(doc: ReportDoc, generatedAt: Date = new Date()): P
       pdf.setDrawColor(...LINE);
       pdf.roundedRect(x, y, tileWidth, 20, 2, 2, 'FD');
       pdf.setTextColor(...MUTED);
-      pdf.setFont('helvetica', 'normal');
+      pdf.setFont(PDF_FONT, 'normal');
       pdf.setFontSize(8);
       pdf.text(k.label, x + 4, y + 7);
       pdf.setTextColor(...(k.kind === 'money' && k.value < 0 ? ([185, 28, 28] as [number, number, number]) : INK));
-      pdf.setFont('helvetica', 'bold');
+      pdf.setFont(PDF_FONT, 'bold');
       pdf.setFontSize(12);
       pdf.text(kpiText(k), x + 4, y + 15.5, { maxWidth: tileWidth - 8 });
     });
@@ -119,7 +121,7 @@ export async function pdfBlob(doc: ReportDoc, generatedAt: Date = new Date()): P
   for (const table of doc.tables) {
     if (doc.tables.length > 1) {
       pdf.setTextColor(...INK);
-      pdf.setFont('helvetica', 'bold');
+      pdf.setFont(PDF_FONT, 'bold');
       pdf.setFontSize(11);
       pdf.text(table.name, margin, y + 4);
       y += 7;
@@ -132,7 +134,7 @@ export async function pdfBlob(doc: ReportDoc, generatedAt: Date = new Date()): P
       head: [table.headers],
       body: table.rows.map((row) => row.map((cell, i) => pdfText(table.kinds[i] ?? 'text', cell))),
       theme: 'plain',
-      styles: { fontSize: 9, cellPadding: 2.8, textColor: INK, lineColor: LINE, lineWidth: 0.1, font: 'helvetica' },
+      styles: { fontSize: 9, cellPadding: 2.8, textColor: INK, lineColor: LINE, lineWidth: 0.1, font: PDF_FONT },
       headStyles: { fillColor: INK, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8.5 },
       alternateRowStyles: { fillColor: TINT },
       columnStyles: Object.fromEntries(table.headers.map((_, i) => [i, { halign: alignRight[i] ? 'right' : 'left' }])),
@@ -156,7 +158,7 @@ export async function pdfBlob(doc: ReportDoc, generatedAt: Date = new Date()): P
     const h = pdf.internal.pageSize.getHeight();
     pdf.setDrawColor(...LINE);
     pdf.line(margin, h - 12, pageWidth - margin, h - 12);
-    pdf.setFont('helvetica', 'normal');
+    pdf.setFont(PDF_FONT, 'normal');
     pdf.setFontSize(8);
     pdf.setTextColor(...MUTED);
     pdf.text(`Generated ${stamp}`, margin, h - 7);
