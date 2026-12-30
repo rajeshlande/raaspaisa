@@ -3,7 +3,6 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { MotionConfig } from 'motion/react';
 import { RequireAuth } from './components/RequireAuth';
 import { useAuth } from './hooks/auth';
-import { Landing } from './pages/Landing';
 import { AppShell } from './components/AppShell';
 import { ListSkeleton } from './components/ui';
 import { ForgotPassword, Login, Register, ResetPassword } from './pages/auth/AuthForm';
@@ -11,6 +10,8 @@ import { AuthLayout } from './pages/auth/AuthLayout';
 import { Dashboard } from './pages/Dashboard';
 import { NotFound } from './pages/NotFound';
 
+// The landing page is for signed-out visitors. Signed-in users never download it.
+const Landing = lazy(() => import('./pages/Landing').then((m) => ({ default: m.Landing })));
 // Screens other than the dashboard load on first visit, so the first page view ships less JavaScript.
 const Inbox = lazy(() => import('./pages/Inbox').then((m) => ({ default: m.Inbox })));
 const Rewards = lazy(() => import('./pages/Rewards').then((m) => ({ default: m.Rewards })));
@@ -42,7 +43,13 @@ function ScreenFallback() {
 function ShellLayout() {
   const { user, loading } = useAuth();
   const { pathname } = useLocation();
-  if (pathname === '/' && !loading && !user) return <Landing />;
+  if (pathname === '/' && !loading && !user) {
+    return (
+      <Suspense fallback={<div className="min-h-dvh bg-white" role="status"><span className="sr-only">Loading…</span></div>}>
+        <Landing />
+      </Suspense>
+    );
+  }
   return (
     <RequireAuth>
       <AppShell>
