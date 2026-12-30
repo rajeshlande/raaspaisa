@@ -13,6 +13,7 @@ Each release below notes the schema version it needs.
 
 ### Changed
 
+- Side menu: Profile removed from the Account section. Profile is reached from Settings. Settings stays in the menu.
 - Accounts screen: a single list with the balance column, an Edit button per account, and a total balance row at the foot. Delete moved into the edit form, behind the same confirmation. Balances are unchanged.
 - Contacts redesigned as a people list: filter tabs by relation with counts, a search by name or phone, rows with a status chip (Owes you, You owe, Overdue, Settled) and the balance. Loans, payments and settlements work as before. Delete moved into the expanded row.
 - Settings rebuilt as sections with their own sidebar: Profile (name, email, password, sign out), Appearance (Light, Dark, Match system; Density; Reduce motion, all saved on this device), and General (default account, sidebar, categories link, versions). `/profile` now redirects to `/settings/profile`.
