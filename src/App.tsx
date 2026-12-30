@@ -1,5 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router';
 import { RequireAuth } from './components/RequireAuth';
+import { useAuth } from './hooks/auth';
+import { Landing } from './pages/Landing';
 import { AppShell } from './components/AppShell';
 import { Login, Register } from './pages/auth/AuthForm';
 import { Dashboard } from './pages/Dashboard';
@@ -25,12 +27,20 @@ function Protected({ children }: { children: React.ReactNode }) {
   );
 }
 
+// "/" shows the landing page to signed-out visitors and the dashboard to signed-in users.
+function Home() {
+  const { user, loading } = useAuth();
+  if (loading) return <div className="min-h-dvh bg-white" role="status"><span className="sr-only">Loading…</span></div>;
+  if (!user) return <Landing />;
+  return <AppShell><Dashboard /></AppShell>;
+}
+
 export function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
-      <Route path="/" element={<Protected><Dashboard /></Protected>} />
+      <Route path="/" element={<Home />} />
       <Route path="/transactions" element={<Protected><Transactions /></Protected>} />
       <Route path="/transactions/new" element={<RequireAuth><AddTransaction /></RequireAuth>} />
       <Route path="/accounts" element={<Protected><Accounts /></Protected>} />

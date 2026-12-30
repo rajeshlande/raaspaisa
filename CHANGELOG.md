@@ -13,6 +13,7 @@ Each release below notes the schema version it needs.
 
 ### Added
 
+- Landing page at `/` for signed-out visitors: a short description of the app, what it does, and Sign in and Create account buttons. Signed-in users still see the dashboard at `/`.
 - Add Transaction: notes from past entries as chips, and autocomplete in the Note field. Category chips follow the chosen category.
 - Add Transaction: accounts, categories, and payment methods you use most appear first. Usage is counted on this device only, in a per-user PGlite database, and is not sent to Supabase.
 
