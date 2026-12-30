@@ -11,6 +11,10 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+### Changed
+
+- Dashboard redesigned: a period dropdown (All dates by default, Month, Date range), a summary strip with net cash flow, income, expenses and transfers, the cash flow chart beside "Where the money went", and recent transactions below. Total balance moves to the header. Calculations are unchanged.
+
 ### Added
 
 - Refunds, cashback and reward credits: an income entry can point to the purchase it reduces. That purchase shows its net cost on the Dashboard, Reports and Budgets. These credits are not counted as income.

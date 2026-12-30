@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { Plus } from 'lucide-react';
+import { CalendarDays, Plus } from 'lucide-react';
 import { useAccounts, useCategories, useTransactionsSince } from '../hooks/data';
 import { formatINR } from '../lib/format';
 import { isOffset } from '../lib/finance';
 import { todayISO } from '../lib/dates';
-import { Empty, ErrorText, Field, Input, Segmented, ListSkeleton, Skeleton } from '../components/ui';
+import { Empty, ErrorText, Field, Input, ListSkeleton, Skeleton } from '../components/ui';
 
-type PeriodMode = 'month' | 'range';
+type PeriodMode = 'all' | 'month' | 'range';
+
+const ALL_FROM = '1970-01-01';
+const ALL_TO = '9999-12-31';
 
 function greeting(hour: number): string {
   if (hour < 12) return 'Good morning';
@@ -47,17 +50,19 @@ function monthLabel(month: string): string {
 
 export function Dashboard() {
   const now = new Date();
-  const [mode, setMode] = useState<PeriodMode>('month');
+  const [mode, setMode] = useState<PeriodMode>('all');
   const [month, setMonth] = useState(currentMonth());
   const [rangeFrom, setRangeFrom] = useState(monthStart(currentMonth()));
   const [rangeTo, setRangeTo] = useState(todayISO());
 
   const rangeError = mode === 'range' && rangeFrom > rangeTo ? 'The start date must be on or before the end date.' : null;
-  const start = mode === 'month' ? monthStart(month) : rangeFrom;
-  const end = mode === 'month' ? monthEnd(month) : rangeTo;
-  const periodLabel = mode === 'month'
-    ? monthLabel(month)
-    : `${longDate(rangeFrom)} to ${longDate(rangeTo)}`;
+  const start = mode === 'all' ? ALL_FROM : mode === 'month' ? monthStart(month) : rangeFrom;
+  const end = mode === 'all' ? ALL_TO : mode === 'month' ? monthEnd(month) : rangeTo;
+  const periodLabel = mode === 'all'
+    ? 'All dates'
+    : mode === 'month'
+      ? monthLabel(month)
+      : `${longDate(rangeFrom)} to ${longDate(rangeTo)}`;
 
   // Load from the earliest date so the balance is complete. The query covers all rows up to the limit.
   const accounts = useAccounts();
@@ -111,7 +116,7 @@ export function Dashboard() {
   }, [inPeriod, catById, allById]);
   const topMax = topSpend[0]?.total ?? 0;
 
-  const recent = inPeriod.slice(0, 5);
+  const recent = inPeriod.slice(0, 6);
   const loaded = !txs.isPending && !accounts.isPending;
   const hasData = inPeriod.length > 0;
 
@@ -139,63 +144,75 @@ export function Dashboard() {
   const accountName = (id: string) => (accounts.data ?? []).find((a) => a.id === id)?.name ?? '';
 
   return (
-    <section className="mx-auto w-full max-w-[1600px] space-y-6 p-4 md:p-8 xl:px-10">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
+    <section className="mx-auto w-full max-w-[1600px] space-y-5 p-4 md:p-8 xl:px-10">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-2xl font-medium text-gray-900">Overview</h1>
-          <p className="text-sm text-gray-600">{greeting(now.getHours())} · {now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <p className="text-sm text-gray-600">
+            {greeting(now.getHours())} · {now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
+            {' · '}Total balance <span className="font-medium tabular-nums text-gray-900">{loaded ? formatINR(balance) : '…'}</span>
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Segmented<PeriodMode>
-            label="Period"
-            value={mode}
-            onChange={setMode}
-            options={[{ value: 'month', label: 'Month' }, { value: 'range', label: 'Date range' }]}
-          />
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <label className="relative flex min-h-11 min-w-0 flex-1 items-center sm:flex-none">
+            <span className="sr-only">Period</span>
+            <CalendarDays size={16} aria-hidden="true" className="pointer-events-none absolute left-3 text-gray-600" />
+            <select
+              value={mode}
+              onChange={(e) => setMode(e.target.value as PeriodMode)}
+              className="min-h-11 w-full appearance-none rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-8 text-sm font-medium text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600 sm:w-44"
+            >
+              <option value="all">All dates</option>
+              <option value="month">Month</option>
+              <option value="range">Date range</option>
+            </select>
+          </label>
           <Link to="/transactions/new" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-gray-900 px-4 text-sm font-medium text-white hover:bg-gray-800">
-            <Plus size={18} aria-hidden="true" />Add transaction
+            <Plus size={18} aria-hidden="true" />
+            <span className="hidden sm:inline">Add transaction</span>
+            <span className="sm:hidden">Add</span>
           </Link>
         </div>
       </header>
 
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-3 rounded-xl border border-gray-200 bg-white p-4">
-        {mode === 'month' ? (
-          <div className="w-full sm:w-64">
-            <Field label="Month">
-              <Input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
-            </Field>
-          </div>
-        ) : (
-          <>
-            <div className="w-full sm:w-56">
-              <Field label="From">
-                <Input type="date" value={rangeFrom} max={rangeTo} onChange={(e) => e.target.value && setRangeFrom(e.target.value)} />
+      {mode !== 'all' && (
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-3 rounded-xl border border-gray-200 bg-white p-4">
+          {mode === 'month' ? (
+            <div className="w-full sm:w-64">
+              <Field label="Month">
+                <Input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
               </Field>
             </div>
-            <div className="w-full sm:w-56">
-              <Field label="To">
-                <Input type="date" value={rangeTo} min={rangeFrom} onChange={(e) => e.target.value && setRangeTo(e.target.value)} />
-              </Field>
-            </div>
-          </>
-        )}
-        {/* Same height as the inputs, so the text centres on them. */}
-        <p className="flex min-h-11 items-center text-sm text-gray-600">
-          Showing&nbsp;<span className="font-medium text-gray-900">{periodLabel}</span>
-        </p>
-        <ErrorText error={rangeError ? new Error(rangeError) : null} />
-      </div>
+          ) : (
+            <>
+              <div className="w-full sm:w-56">
+                <Field label="From">
+                  <Input type="date" value={rangeFrom} max={rangeTo} onChange={(e) => e.target.value && setRangeFrom(e.target.value)} />
+                </Field>
+              </div>
+              <div className="w-full sm:w-56">
+                <Field label="To">
+                  <Input type="date" value={rangeTo} min={rangeFrom} onChange={(e) => e.target.value && setRangeTo(e.target.value)} />
+                </Field>
+              </div>
+            </>
+          )}
+          <p className="flex min-h-11 items-center text-sm text-gray-600">
+            Showing&nbsp;<span className="font-medium text-gray-900">{periodLabel}</span>
+          </p>
+          <ErrorText error={rangeError ? new Error(rangeError) : null} />
+        </div>
+      )}
 
-      {/* Stats strip */}
-      <div className="grid grid-cols-2 divide-x divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-200 bg-white lg:grid-cols-5 lg:divide-y-0">
-        <Stat label="Total balance" sub="All accounts, all dates" value={loaded ? formatINR(balance) : null} />
+      {/* Summary strip: two columns on phones, one row on desktop */}
+      <div className="grid grid-cols-2 divide-x divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-200 bg-white lg:grid-cols-4 lg:divide-y-0">
         <Stat label="Net cash flow" sub={`${inPeriod.length} transactions`} value={loaded ? `${net >= 0 ? '+' : '−'}${formatINR(Math.abs(net))}` : null} tone={net >= 0 ? 'text-green-700' : 'text-red-700'} />
         <Stat label="Income" sub={`${incomeCount} transaction${incomeCount === 1 ? '' : 's'}`} value={loaded ? formatINR(income) : null} tone="text-green-700" />
         <Stat label="Expenses" sub={offsetCount > 0 ? `${expenseCount} transactions, after ${offsetCount} refund or cashback` : `${expenseCount} transaction${expenseCount === 1 ? '' : 's'}`} value={loaded ? formatINR(expense) : null} />
         <Stat label="Transfers" sub={`${transfers.length} transaction${transfers.length === 1 ? '' : 's'}, not counted above`} value={loaded ? formatINR(transferTotal) : null} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-5 lg:grid-cols-3">
         {/* Cash flow */}
         <section aria-labelledby="cashflow-heading" className="rounded-xl border border-gray-200 bg-white p-5 lg:col-span-2">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -261,7 +278,7 @@ export function Dashboard() {
         {!loaded ? (
           <div className="px-5 pb-5"><ListSkeleton rows={4} label="Loading transactions" /></div>
         ) : !hasData ? (
-          <div className="px-5 pb-5"><Empty>No transactions in this period. Try another month or range, or add one with +.</Empty></div>
+          <div className="px-5 pb-5"><Empty>No transactions in this period. Try another period, or add one with +.</Empty></div>
         ) : (
           <ul className="divide-y divide-gray-200 border-t border-gray-200">
             {recent.map((t) => {
@@ -287,9 +304,9 @@ export function Dashboard() {
 
 function Stat({ label, sub, value, tone = '' }: { label: string; sub: string; value: string | null; tone?: string }) {
   return (
-    <div className="p-5">
+    <div className="p-4 md:p-5">
       <p className="text-sm text-gray-600">{label}</p>
-      <p className={`mt-1 text-2xl font-medium tabular-nums ${tone}`}>{value ?? <Skeleton className="h-7 w-28" />}</p>
+      <p className={`mt-1 text-xl font-medium tabular-nums md:text-2xl ${tone}`}>{value ?? <Skeleton className="h-7 w-28" />}</p>
       <p className="mt-1 text-xs text-gray-600">{sub}</p>
     </div>
   );
