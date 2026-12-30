@@ -97,8 +97,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const initial = (displayName[0] ?? '?').toUpperCase();
   const location = useLocation();
   const moreItems = MENU_SECTIONS.flatMap((s) => s.items).filter((m) => !BOTTOM.includes(m.to));
-  // The desktop sidebar is hidden on the Profile screen. The bottom bar on phones stays.
-  const hideSidebar = location.pathname === '/settings/profile' || location.pathname === '/profile';
   const moreActive = moreItems.some((m) => location.pathname === m.to || location.pathname.startsWith(`${m.to}/`));
 
   // Close the More sheet when the route changes. Escape, focus and scroll lock come from the Drawer.
@@ -113,7 +111,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Drawer.Root open={moreOpen} onOpenChange={setMoreOpen} swipeDirection="down">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:p-2">Skip to content</a>
 
-      {!hideSidebar && <aside className={`fixed inset-y-0 left-0 hidden border-r border-gray-200 bg-white transition-[width] duration-200 md:flex md:flex-col ${collapsed ? 'md:w-16' : 'md:w-56'}`}>
+      <aside className={`fixed inset-y-0 left-0 hidden border-r border-gray-200 bg-white transition-[width] duration-200 md:flex md:flex-col ${collapsed ? 'md:w-16' : 'md:w-56'}`}>
         <div className={`flex h-14 shrink-0 items-center px-3 ${collapsed ? 'justify-center' : 'justify-between'}`}>
           <span className="flex min-w-0 items-center gap-2">
             <img src="/app-icon-white.png" alt={collapsed ? 'Raas Paisa' : ''} aria-hidden={collapsed ? undefined : true} className="size-8 shrink-0 rounded-lg" />
@@ -167,9 +165,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
           </Link>
         </div>
-      </aside>}
+      </aside>
 
-      <div className={`transition-[padding] duration-200 ${hideSidebar ? '' : collapsed ? 'md:pl-16' : 'md:pl-56'}`}>
+      <div className={`transition-[padding] duration-200 ${collapsed ? 'md:pl-16' : 'md:pl-56'}`}>
         <main id="main" tabIndex={-1} className="pb-28 md:pb-8">{children}</main>
       </div>
 
