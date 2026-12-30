@@ -13,6 +13,7 @@ Each release below notes the schema version it needs.
 
 ### Changed
 
+- Performance: screens other than the dashboard now load when first opened. The first page view ships about 18% less JavaScript (285.6 KB → 234.6 KB gzipped). See PERF.md.
 - Reduced motion is now set once for the whole app, instead of separately on each animated screen.
 - Cleanup: removed unused fade-in animation styles left over from the landing page preview.
 - Performance: the credit card tilt updates without re-rendering the screen on each mouse move, and the card's will-change hint applies only while the pointer is over it.
