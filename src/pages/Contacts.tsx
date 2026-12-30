@@ -10,6 +10,12 @@ import { loanState } from '../lib/lending';
 import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, Segmented, ListSkeleton } from '../components/ui';
 
 const RELATIONS: [Relation, string][] = [['family', 'Family'], ['friend', 'Friend'], ['colleague', 'Colleague'], ['other', 'Other']];
+type Tab = 'all' | Relation;
+
+// Columns on desktop: name, relation, phone, status, balance. Phones show name and status only.
+const ROW_GRID = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto_minmax(0,1fr)] md:px-5';
+
+type Status = { label: string; tone: string };
 
 export function Contacts() {
   const contacts = useContacts();
@@ -20,6 +26,9 @@ export function Contacts() {
   const [open, setOpen] = useState(false);
   const [relation, setRelation] = useState<Relation>('family');
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>('all');
+  const [query, setQuery] = useState('');
+  const today = todayISO();
 
   // Outstanding amount per loan, from the shared lending rules (0 once settled).
   const outstanding = useMemo(() => {
@@ -28,15 +37,35 @@ export function Contacts() {
     return out;
   }, [loans.data, payments.data]);
 
-  // Net per contact: positive means they owe you, negative means you owe them.
-  function netFor(contactId: string): number {
-    return (loans.data ?? [])
-      .filter((l) => l.contact_id === contactId)
-      .reduce((s, l) => {
-        const o = outstanding.get(l.id) ?? 0;
-        return s + (l.direction === 'lent' ? o : -o);
-      }, 0);
-  }
+  // Per contact: net balance (positive means they owe you) and whether any open loan is past its due date.
+  const summary = useMemo(() => {
+    const map = new Map<string, { net: number; overdue: boolean }>();
+    for (const c of contacts.data ?? []) map.set(c.id, { net: 0, overdue: false });
+    for (const l of loans.data ?? []) {
+      const s = map.get(l.contact_id);
+      if (!s) continue;
+      const o = outstanding.get(l.id) ?? 0;
+      s.net += l.direction === 'lent' ? o : -o;
+      if (o > 0 && l.due_on && l.due_on < today) s.overdue = true;
+    }
+    return map;
+  }, [contacts.data, loans.data, outstanding, today]);
+
+  const relationOf = (c: Contact): Relation => c.relation ?? 'other';
+  const counts = useMemo(() => {
+    const m: Record<string, number> = { all: contacts.data?.length ?? 0 };
+    for (const [v] of RELATIONS) m[v] = 0;
+    for (const c of contacts.data ?? []) m[relationOf(c)] += 1;
+    return m;
+  }, [contacts.data]);
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (contacts.data ?? []).filter((c) =>
+      (tab === 'all' || relationOf(c) === tab) &&
+      (!q || c.name.toLowerCase().includes(q) || (c.phone ?? '').toLowerCase().includes(q)),
+    );
+  }, [contacts.data, tab, query]);
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -46,6 +75,8 @@ export function Contacts() {
       { onSuccess: () => { setOpen(false); setRelation('family'); e.currentTarget.reset(); } },
     );
   }
+
+  const tabs: { value: Tab; label: string }[] = [{ value: 'all', label: 'All' }, ...RELATIONS.map(([value, label]) => ({ value, label }))];
 
   return (
     <Page title="Contacts" action={<Button onClick={() => setOpen((o) => !o)}>{open ? <X size={18} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}{open ? 'Cancel' : 'Add contact'}</Button>}>
@@ -60,56 +91,126 @@ export function Contacts() {
           </form>
         </Card>
       )}
+
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div role="tablist" aria-label="Filter by relation" className="flex gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1">
+          {tabs.map((t) => {
+            const selected = tab === t.value;
+            return (
+              <button
+                key={t.value}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setTab(t.value)}
+                className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium ${selected ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}
+              >
+                {t.label}
+                <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-xs tabular-nums text-gray-600">{counts[t.value] ?? 0}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="w-full md:w-64">
+          <Input type="search" aria-label="Search by name or phone" placeholder="Name or phone" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+      </div>
+
       {contacts.isLoading && <ListSkeleton rows={4} label="Loading contacts" />}
       {contacts.data?.length === 0 && !open && <Empty>No contacts yet. Add family and friends you lend to or borrow from.</Empty>}
-      <ul className="grid gap-3">
-        {contacts.data?.map((c) => (
-          <ContactRow
-            key={c.id}
-            contact={c}
-            net={netFor(c.id)}
-            loans={(loans.data ?? []).filter((l) => l.contact_id === c.id)}
-            expanded={expanded === c.id}
-            onToggle={() => setExpanded(expanded === c.id ? null : c.id)}
-            onDelete={() => del.mutate(c.id)}
-          />
-        ))}
-      </ul>
+      {(contacts.data?.length ?? 0) > 0 && visible.length === 0 && <Empty>No contacts match this filter.</Empty>}
+
+      {visible.length > 0 && (
+        <Card className="overflow-hidden p-0">
+          <div aria-hidden="true" className={`${ROW_GRID} hidden h-10 border-b border-gray-200 text-xs text-gray-600 md:grid`}>
+            <span>Name</span>
+            <span>Relation</span>
+            <span>Phone</span>
+            <span>Status</span>
+            <span className="text-right">Balance</span>
+          </div>
+          <ul>
+            {visible.map((c) => (
+              <ContactRow
+                key={c.id}
+                contact={c}
+                summary={summary.get(c.id) ?? { net: 0, overdue: false }}
+                loans={(loans.data ?? []).filter((l) => l.contact_id === c.id)}
+                expanded={expanded === c.id}
+                onToggle={() => setExpanded(expanded === c.id ? null : c.id)}
+                onDelete={() => del.mutate(c.id)}
+              />
+            ))}
+          </ul>
+        </Card>
+      )}
       <ErrorText error={del.error} />
     </Page>
   );
 }
 
-function ContactRow({ contact, net, loans, expanded, onToggle, onDelete }: {
-  contact: Contact; net: number; loans: Loan[];
+function statusFor(summary: { net: number; overdue: boolean }): Status {
+  if (summary.overdue) return { label: 'Overdue', tone: 'bg-red-50 text-red-700' };
+  if (summary.net > 0) return { label: 'Owes you', tone: 'bg-green-50 text-green-700' };
+  if (summary.net < 0) return { label: 'You owe', tone: 'bg-amber-50 text-amber-800' };
+  return { label: 'Settled', tone: 'bg-gray-100 text-gray-700' };
+}
+
+function balanceCell(net: number): { text: string; tone: string } {
+  if (net === 0) return { text: 'Nothing', tone: 'text-gray-600' };
+  return net > 0
+    ? { text: `+${formatINR(net)}`, tone: 'text-green-700' }
+    : { text: `−${formatINR(-net)}`, tone: 'text-gray-900' };
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase() || '?';
+}
+
+function ContactRow({ contact, summary, loans, expanded, onToggle, onDelete }: {
+  contact: Contact; summary: { net: number; overdue: boolean }; loans: Loan[];
   expanded: boolean; onToggle: () => void; onDelete: () => void;
 }) {
   const relation = RELATIONS.find(([v]) => v === contact.relation)?.[1] ?? 'Other';
+  const status = statusFor(summary);
+  const balance = balanceCell(summary.net);
+  const panelId = `contact-panel-${contact.id}`;
   return (
-    <li>
-      <Card className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="font-medium">{contact.name}</p>
-            <p className="text-sm text-gray-600">{relation}{contact.phone ? ` · ${contact.phone}` : ''}</p>
-            <p className="text-sm">{balanceText(net)}</p>
-          </div>
-          <div className="flex items-center gap-1">
-            <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={onToggle} aria-expanded={expanded} aria-label={`${expanded ? 'Hide' : 'Show'} loans for ${contact.name}`}>
-              {expanded ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
+    <li className="border-t border-gray-200 first:border-t-0">
+      <div className={`${ROW_GRID} py-3 md:h-14 md:py-0`}>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={expanded}
+          aria-controls={panelId}
+          className="flex min-w-0 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+        >
+          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-gray-100 text-xs font-medium text-gray-700">{initials(contact.name)}</span>
+          <span className="min-w-0">
+            <span className="block truncate font-medium">{contact.name}</span>
+            <span className="block truncate text-sm text-gray-600 md:hidden">{relation} · <span className={balance.tone}>{balance.text}</span></span>
+          </span>
+          {expanded ? <ChevronUp size={16} aria-hidden="true" className="ml-1 shrink-0 text-gray-600" /> : <ChevronDown size={16} aria-hidden="true" className="ml-1 shrink-0 text-gray-600" />}
+        </button>
+        <span className="hidden truncate text-sm text-gray-600 md:block">{relation}</span>
+        <span className="hidden truncate text-sm text-gray-600 md:block">{contact.phone || '—'}</span>
+        <span className={`justify-self-end rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap ${status.tone}`}>{status.label}</span>
+        <span className={`hidden text-right text-sm font-medium tabular-nums md:block ${balance.tone}`}>{balance.text}</span>
+      </div>
+      {expanded && (
+        <div id={panelId} className="space-y-4 px-4 pb-5 md:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <p className="text-gray-600">{relation}{contact.phone ? ` · ${contact.phone}` : ''}</p>
+            <Button variant="danger" className="min-h-11 px-3" onClick={onDelete} aria-label={`Delete ${contact.name}`}>
+              <Trash2 size={16} aria-hidden="true" />Delete contact
             </Button>
-            <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={onDelete} aria-label={`Delete ${contact.name}`}><Trash2 size={18} aria-hidden="true" /></Button>
           </div>
+          <LoanPanel contact={contact} loans={loans} />
         </div>
-        {expanded && <LoanPanel contact={contact} loans={loans} />}
-      </Card>
+      )}
     </li>
   );
-}
-
-function balanceText(net: number): string {
-  if (net === 0) return 'Settled';
-  return net > 0 ? `Owes you ${formatINR(net)}` : `You owe ${formatINR(-net)}`;
 }
 
 function LoanPanel({ contact, loans }: { contact: Contact; loans: Loan[] }) {
