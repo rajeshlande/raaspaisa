@@ -102,7 +102,7 @@ export function Dashboard() {
   const hasData = inPeriod.length > 0;
 
   return (
-    <section className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-8">
+    <section className="mx-auto w-full max-w-[1600px] space-y-6 p-4 md:p-8 xl:px-10">
       <header className="flex items-end justify-between gap-4">
         <div>
           <p className="text-sm text-base-content/70">{now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
@@ -160,6 +160,7 @@ export function Dashboard() {
         </div>
       </div>
 
+      <div className="grid gap-6 xl:grid-cols-2 xl:items-start">
       <div className="card bg-base-100 border border-base-300 shadow-none">
         <div className="card-body p-5">
           <div className="mb-4 flex items-center justify-between">
@@ -223,6 +224,7 @@ export function Dashboard() {
             </ul>
           )}
         </div>
+      </div>
       </div>
     </section>
   );
