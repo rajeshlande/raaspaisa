@@ -13,9 +13,15 @@ Measured with the production build (`npm run build`). Sizes are gzipped JavaScri
 | Idea | Baseline → Result | Verdict | Why |
 |---|---|---|---|
 | Lazy-load signed-in screens except the dashboard (`React.lazy`, one `Suspense` in the shell) | entry 285.6 KB → 234.6 KB gzip (−18%) | kept | Largest single saving found. The dashboard stays eager so the first signed-in screen is not delayed. |
+| Load the "More" sheet only when first opened (it is the only user of the base UI drawer library) | entry 234.6 KB → 204.5 KB gzip (−13%) | kept | Largest remaining item found in a source-map breakdown. The sheet loads on first touch or focus of the More button. Focus returns to the More button on close. |
+
+## Remaining first-load breakdown (source-map, raw size)
+
+- React DOM 201 KB, Supabase client about 210 KB across its parts (auth, realtime, storage, PostgREST), motion about 90 KB, React Router 37 KB, TanStack Query 32 KB, app pages 37 KB.
+- The Supabase client includes realtime and storage code the app does not use. `createClient` imports them, so removing them needs a different client setup. Not attempted yet.
 
 ## Next candidates (not yet measured)
 
-- Find which libraries make up the remaining 235 KB (React DOM, Supabase client, TanStack Query, motion, base UI drawer). Candidates are the Landing page and the Supabase client, which are needed on the first page view.
+- Still above the 200 KB budget by about 4 KB gzip.
 - Check the Landing page's size on its own. Visitors reach it first, so only lazy-load it if the LCP cost is acceptable.
 - Runtime metrics (LCP, INP, CLS) were not measured. The sandbox has no browser, so these need a Lighthouse run on a deployed build.

@@ -13,6 +13,7 @@ Each release below notes the schema version it needs.
 
 ### Changed
 
+- Performance: the phone "More" sheet loads the first time it is opened. The first page view ships about 13% less JavaScript again (234.6 KB → 204.5 KB gzipped). Focus returns to the More button when the sheet closes.
 - Performance: screens other than the dashboard now load when first opened. The first page view ships about 18% less JavaScript (285.6 KB → 234.6 KB gzipped). See PERF.md.
 - Reduced motion is now set once for the whole app, instead of separately on each animated screen.
 - Cleanup: removed unused fade-in animation styles left over from the landing page preview.
