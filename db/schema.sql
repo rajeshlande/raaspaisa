@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.16.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.17.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -807,3 +807,59 @@ create trigger transactions_subscription_check
   for each row execute function public.check_transaction_subscription();
 
 insert into public.schema_version (version) values ('0.16.0') on conflict do nothing;
+
+-- Investment tracker (0.17.0). Values are entered by hand in phase 1. Prices can be fetched later.
+create table if not exists public.investments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 80),
+  kind text not null check (kind in ('stock', 'etf', 'reit', 'invit', 'mutual_fund', 'sip', 'elss', 'bond', 'fd', 'rd', 'corporate_deposit', 'ppf', 'nps', 'frsb', 'scss', 'pomis', 'gold', 'sgb', 'other')),
+  symbol text check (symbol is null or char_length(symbol) between 1 and 40),
+  account_id uuid references public.accounts (id) on delete set null,
+  invested numeric(14,2) not null check (invested >= 0),
+  units numeric(18,4) check (units is null or units >= 0),
+  current_value numeric(14,2) check (current_value is null or current_value >= 0),
+  value_as_of date,
+  rate numeric(6,3) check (rate is null or (rate >= 0 and rate <= 100)),
+  monthly_amount numeric(14,2) check (monthly_amount is null or monthly_amount > 0),
+  started_on date not null default current_date,
+  maturity_on date,
+  status text not null default 'active' check (status in ('active', 'matured', 'sold')),
+  notes text check (notes is null or char_length(notes) <= 200),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists investments_user_id_idx on public.investments (user_id, started_on desc);
+create index if not exists investments_account_id_idx on public.investments (account_id);
+
+alter table public.investments enable row level security;
+
+drop policy if exists "owner investments" on public.investments;
+create policy "owner investments" on public.investments
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+revoke all on public.investments from anon;
+
+create or replace function public.check_investment_refs()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.account_id is not null and not exists (
+    select 1 from public.accounts a where a.id = new.account_id and a.user_id = new.user_id
+  ) then
+    raise exception 'account must belong to you';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists investments_refs_check on public.investments;
+create trigger investments_refs_check
+  before insert or update on public.investments
+  for each row execute function public.check_investment_refs();
+
+insert into public.schema_version (version) values ('0.17.0') on conflict do nothing;

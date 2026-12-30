@@ -484,3 +484,38 @@ export function useLinkRenewal() {
     },
   });
 }
+
+export type InvestmentKind =
+  | 'stock' | 'etf' | 'reit' | 'invit' | 'mutual_fund' | 'sip' | 'elss' | 'bond' | 'fd' | 'rd' | 'corporate_deposit'
+  | 'ppf' | 'nps' | 'frsb' | 'scss' | 'pomis' | 'gold' | 'sgb' | 'other';
+export type InvestmentStatus = 'active' | 'matured' | 'sold';
+export interface Investment {
+  id: string;
+  name: string;
+  kind: InvestmentKind;
+  symbol: string | null;
+  account_id: string | null;
+  invested: number;
+  units: number | null;
+  current_value: number | null;
+  value_as_of: string | null;
+  rate: number | null;
+  monthly_amount: number | null;
+  started_on: string;
+  maturity_on: string | null;
+  status: InvestmentStatus;
+  notes: string | null;
+}
+
+export function useInvestments() {
+  return useQuery({
+    queryKey: ['investments'],
+    queryFn: async () =>
+      unwrap<Investment[]>(
+        await supabase
+          .from('investments')
+          .select('id,name,kind,symbol,account_id,invested,units,current_value,value_as_of,rate,monthly_amount,started_on,maturity_on,status,notes')
+          .order('started_on', { ascending: false }),
+      ),
+  });
+}

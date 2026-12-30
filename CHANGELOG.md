@@ -21,6 +21,8 @@ Each release below notes the schema version it needs.
 
 ### Added
 
+- Investments page (Phase 1, values entered by hand): stocks, ETFs, REITs, InvITs, mutual funds, SIPs, ELSS, bonds, FDs, RDs, corporate deposits, PPF, NPS, FRSB, SCSS, POMIS, gold, SGBs and other holdings. Each has an amount invested, optional units, current value with an as-of date, rate, monthly amount, start and maturity dates, and an optional account. Totals show invested, current value, gain or loss and holdings maturing within 90 days. Values are never fetched from the internet yet; live prices are planned for a later release.
+- Emergency fund card on the Investments page: target of 3, 6 or 12 months of expenses (6 by default). Saved balance counts bank, cash and wallet accounts. Expenses are the average of the last 3 full months, net of refunds. Schema 0.17.0 adds `investments`; run `db/schema.sql` in Supabase.
 - Subscriptions page for recurring payments in India: streaming, software, phone and broadband, utilities, insurance premiums, rent and SIPs. Each has a billing cycle (monthly, quarterly, half-yearly or yearly), a price before GST with GST stored separately (an "Add 18% GST" helper), a next renewal date, and an optional account.
 - Record a payment: adds an expense for the full amount and moves the renewal date on by one cycle. Suggested matches link an existing expense as a renewal without adding a second one. Matches need the same amount and the name or provider in the note.
 - Upcoming renewals (next 30 days) on the Dashboard. Subscription payments are normal expenses, so they count in the existing totals. Schema 0.16.0 adds `subscriptions` and `transactions.subscription_id`. Run `db/schema.sql` in Supabase.

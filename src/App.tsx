@@ -5,6 +5,7 @@ import { Landing } from './pages/Landing';
 import { Inbox } from './pages/Inbox';
 import { Rewards } from './pages/Rewards';
 import { Subscriptions } from './pages/Subscriptions';
+import { Investments } from './pages/Investments';
 import { AppShell } from './components/AppShell';
 import { ForgotPassword, Login, Register, ResetPassword } from './pages/auth/AuthForm';
 import { Dashboard } from './pages/Dashboard';
@@ -49,6 +50,7 @@ export function App() {
       <Route path="/inbox" element={<Protected><Inbox /></Protected>} />
       <Route path="/rewards" element={<Protected><Rewards /></Protected>} />
       <Route path="/subscriptions" element={<Protected><Subscriptions /></Protected>} />
+      <Route path="/investments" element={<Protected><Investments /></Protected>} />
       <Route path="/transactions/new" element={<RequireAuth><AddTransaction /></RequireAuth>} />
       <Route path="/accounts" element={<Protected><Accounts /></Protected>} />
       <Route path="/contacts" element={<Protected><Contacts /></Protected>} />

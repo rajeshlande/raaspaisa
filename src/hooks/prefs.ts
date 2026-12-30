@@ -5,6 +5,7 @@ export const PREF_KEYS = {
   sidebar: 'raaspaisa-sidebar',
   density: 'raaspaisa-density',
   reduceMotion: 'raaspaisa-reduce-motion',
+  emergencyMonths: 'raaspaisa-emergency-months',
 } as const;
 
 export function readPref(key: string): string | null {
