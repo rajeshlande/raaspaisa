@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { accountLabel } from '../lib/accounts';
-import { useAccountTotals, useAccounts, useContacts, useLoanPayments, useLoans, type Account } from '../hooks/data';
+import { useAccountTotals, useAccounts, useContacts, useInvestments, useLoanPayments, useLoans, type Account } from '../hooks/data';
+import { kindLabel as investmentKindLabel, valueOf } from '../lib/investments';
 import { loanState } from '../lib/lending';
 import { balanceDelta } from '../lib/finance';
 import { formatINR } from '../lib/format';
@@ -15,6 +16,7 @@ export function Networth() {
   const loans = useLoans();
   const payments = useLoanPayments();
   const contacts = useContacts();
+  const investments = useInvestments();
 
   const balanceByAccount = useMemo(() => {
     const map = new Map<string, number>();
@@ -27,7 +29,7 @@ export function Networth() {
     return map;
   }, [totals.data]);
 
-  const { assetLines, liabilityLines, assets, liabilities, net } = useMemo(() => {
+  const { assetLines, liabilityLines, investmentLines, assets, liabilities, investmentTotal, net } = useMemo(() => {
     const aLines: Line[] = [];
     const lLines: Line[] = [];
     for (const a of accounts.data ?? []) {
@@ -46,19 +48,27 @@ export function Networth() {
       if (l.direction === 'lent') aLines.push({ id: l.id, label: `Owed by ${nameOf(l.contact_id)}`, sub: 'Loan outstanding', amount: st.left });
       else lLines.push({ id: l.id, label: `You owe ${nameOf(l.contact_id)}`, sub: 'Loan outstanding', amount: st.left });
     }
+    // Held investments only. Matured and sold ones are no longer part of what you hold.
+    const iLines: Line[] = (investments.data ?? [])
+      .filter((i) => i.status === 'active')
+      .map((i) => ({ id: i.id, label: i.name, sub: investmentKindLabel(i.kind), amount: valueOf(i) }))
+      .filter((x) => x.amount !== 0);
     const assets = aLines.reduce((s, x) => s + x.amount, 0);
     const liabilities = lLines.reduce((s, x) => s + x.amount, 0);
+    const investmentTotal = iLines.reduce((s, x) => s + x.amount, 0);
     return {
       assetLines: aLines.sort((x, y) => y.amount - x.amount),
       liabilityLines: lLines.sort((x, y) => y.amount - x.amount),
+      investmentLines: iLines.sort((x, y) => y.amount - x.amount),
       assets,
       liabilities,
-      net: assets - liabilities,
+      investmentTotal,
+      net: assets + investmentTotal - liabilities,
     };
-  }, [accounts.data, balanceByAccount, loans.data, payments.data, contacts.data]);
+  }, [accounts.data, balanceByAccount, loans.data, payments.data, contacts.data, investments.data]);
 
-  const isLoading = accounts.isLoading || totals.isLoading || loans.isLoading || payments.isLoading;
-  const hasAnything = (accounts.data?.length ?? 0) > 0 || (loans.data?.length ?? 0) > 0;
+  const isLoading = accounts.isLoading || totals.isLoading || loans.isLoading || payments.isLoading || investments.isLoading;
+  const hasAnything = (accounts.data?.length ?? 0) > 0 || (loans.data?.length ?? 0) > 0 || (investments.data?.length ?? 0) > 0;
   return (
     <Page title="Net worth">
       {isLoading && <ListSkeleton rows={4} label="Loading net worth" />}
@@ -74,26 +84,28 @@ export function Networth() {
           <Card>
             <p className="text-sm text-gray-600">Net worth</p>
             <p className={`text-3xl font-medium ${net < 0 ? 'text-red-700' : ''}`}>{formatINR(net)}</p>
-            <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
+            <div className="mt-4 grid grid-cols-3 gap-4 text-sm">
               <div><p className="text-gray-600">Assets</p><p className="font-medium">{formatINR(assets)}</p></div>
+              <div><p className="text-gray-600">Investments</p><p className="font-medium">{formatINR(investmentTotal)}</p></div>
               <div><p className="text-gray-600">Liabilities</p><p className="font-medium">{formatINR(liabilities)}</p></div>
             </div>
           </Card>
 
           <Breakdown title="Assets" lines={assetLines} total={assets} />
+          <Breakdown title="Investments" lines={investmentLines} total={investmentTotal} emptyText="No active investments. Add them on the Investments page." />
           <Breakdown title="Liabilities" lines={liabilityLines} total={liabilities} />
-          <p className="text-xs text-gray-600">Assets include account balances (opening balance plus income minus spending) and loans owed to you. Liabilities include credit card balances owed and loans you owe. Trend over time is coming next.</p>
+          <p className="text-xs text-gray-600">Assets include account balances (opening balance plus income minus spending) and loans owed to you. Investments use the current value you entered, or the amount invested if none is entered. Matured and sold investments are left out. Liabilities include credit card balances owed and loans you owe. Trend over time is coming next.</p>
         </>
       )}
     </Page>
   );
 }
 
-function Breakdown({ title, lines, total }: { title: string; lines: Line[]; total: number }) {
+function Breakdown({ title, lines, total, emptyText = 'Nothing here yet.' }: { title: string; lines: Line[]; total: number; emptyText?: string }) {
   return (
     <Card className="space-y-3">
       <div className="flex justify-between"><h2 className="font-medium">{title}</h2><span className="text-sm text-gray-600">{formatINR(total)}</span></div>
-      {lines.length === 0 ? <p className="text-sm text-gray-600">Nothing here yet.</p> : (
+      {lines.length === 0 ? <p className="text-sm text-gray-600">{emptyText}</p> : (
         <ul className="space-y-3">
           {lines.map((l) => {
             const share = total ? (l.amount / total) * 100 : 0;
