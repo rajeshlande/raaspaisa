@@ -65,7 +65,7 @@ function BrandIllustration() {
       <rect x="252" y="216" width="112" height="8" rx="4" fill="#111827" fillOpacity="0.25" />
       <rect x="252" y="234" width="88" height="8" rx="4" fill="#111827" fillOpacity="0.25" />
       <circle cx="330" cy="70" r="26" fill="#ffffff" fillOpacity="0.9" />
-      <circle cx="330" cy="70" r="16" fill="none" stroke="#111827" strokeOpacity="0.5" strokeWidth="3" />
+      <text x="330" y="82" textAnchor="middle" fontSize="30" fontWeight="700" fontFamily="Arial, Helvetica, sans-serif" fill="#111827">₹</text>
       <circle cx="368" cy="104" r="14" fill="#ffffff" fillOpacity="0.55" />
       <circle cx="58" cy="236" r="18" fill="#ffffff" fillOpacity="0.35" />
       <circle cx="96" cy="256" r="10" fill="#ffffff" fillOpacity="0.2" />
