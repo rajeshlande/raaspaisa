@@ -45,6 +45,7 @@ export function Accounts() {
     (s, a) => s + Number(a.opening_balance) + (balances.get(a.id)?.balance ?? 0),
     0,
   );
+  const count = accounts.data?.length ?? 0;
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -65,16 +66,6 @@ export function Accounts() {
         </Button>
       }
     >
-      {accounts.data && accounts.data.length > 0 && (
-        <Card className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <p className="text-sm text-gray-600">Total balance</p>
-            <p className="mt-1 text-3xl font-medium tabular-nums">{formatINR(grandTotal)}</p>
-          </div>
-          <p className="text-sm text-gray-600">{accounts.data.length} account{accounts.data.length === 1 ? '' : 's'}</p>
-        </Card>
-      )}
-
       {open && (
         <Card>
           <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
@@ -87,18 +78,31 @@ export function Accounts() {
         </Card>
       )}
 
-      {accounts.isLoading && <ListSkeleton rows={3} label="Loading accounts" />}
-      {accounts.data?.length === 0 && !open && <Empty>No accounts yet. Add a bank, cash, or wallet account to start.</Empty>}
+      <section aria-labelledby="accounts-heading" className="space-y-3">
+        <div>
+          <h2 id="accounts-heading" className="font-medium">Accounts</h2>
+          <p className="text-sm text-gray-600">
+            {count > 0 ? `${count} account${count === 1 ? '' : 's'}. Each balance is the opening balance plus all its transactions.` : 'Each balance is the opening balance plus all its transactions.'}
+          </p>
+        </div>
 
-      {(accounts.data?.length ?? 0) > 0 && (
-        <Card className="p-0">
-          <ul className="divide-y divide-gray-200">
-            {accounts.data?.map((a) => (
-              <AccountRow key={a.id} account={a} balance={Number(a.opening_balance) + (balances.get(a.id)?.balance ?? 0)} txCount={balances.get(a.id)?.count ?? 0} />
-            ))}
-          </ul>
-        </Card>
-      )}
+        {accounts.isLoading && <ListSkeleton rows={3} label="Loading accounts" />}
+        {accounts.data?.length === 0 && !open && <Empty>No accounts yet. Add a bank, cash, or wallet account to start.</Empty>}
+
+        {count > 0 && (
+          <Card className="p-0">
+            <ul className="divide-y divide-gray-200">
+              {accounts.data?.map((a) => (
+                <AccountRow key={a.id} account={a} balance={Number(a.opening_balance) + (balances.get(a.id)?.balance ?? 0)} txCount={balances.get(a.id)?.count ?? 0} />
+              ))}
+            </ul>
+            <div className="flex items-center justify-between gap-4 border-t border-gray-200 px-4 py-4 sm:px-5">
+              <p className="font-medium">Total balance</p>
+              <p className="text-lg font-medium tabular-nums">{formatINR(grandTotal)}</p>
+            </div>
+          </Card>
+        )}
+      </section>
     </Page>
   );
 }
@@ -121,53 +125,57 @@ function AccountRow({ account, balance, txCount }: { account: Account; balance: 
     );
   }
 
+  function cancelEdit() {
+    setEditing(false);
+    setConfirming(false);
+    setEditKind(account.kind);
+  }
+
   if (editing) {
     return (
-      <li>
-        <Card>
-          <form onSubmit={onSave} className="grid gap-4 sm:grid-cols-2">
-            <Field label="Name"><Input name="name" required maxLength={80} defaultValue={account.name} /></Field>
-            <div className="sm:col-span-2"><ChipGroup label="Type" options={KINDS.map((k) => ({ value: k.value, label: k.label }))} value={editKind} onChange={setEditKind} /></div>
-            <Field label="Opening balance (₹)"><Input name="opening_balance" type="number" step="0.01" defaultValue={Number(account.opening_balance)} /></Field>
-            <div className="flex items-end gap-2">
-              <Button type="submit" disabled={update.isPending}>Save</Button>
-              <Button variant="ghost" type="button" onClick={() => setEditing(false)}>Cancel</Button>
+      <li className="p-4 sm:p-5">
+        <form onSubmit={onSave} className="grid gap-4 sm:grid-cols-2">
+          <Field label="Name"><Input name="name" required maxLength={80} defaultValue={account.name} /></Field>
+          <div className="sm:col-span-2"><ChipGroup label="Type" options={KINDS.map((k) => ({ value: k.value, label: k.label }))} value={editKind} onChange={setEditKind} /></div>
+          <Field label="Opening balance (₹)"><Input name="opening_balance" type="number" step="0.01" defaultValue={Number(account.opening_balance)} /></Field>
+          <div className="flex items-end gap-2">
+            <Button type="submit" disabled={update.isPending}>Save</Button>
+            <Button variant="ghost" type="button" onClick={cancelEdit}>Cancel</Button>
+          </div>
+          <div className="sm:col-span-2"><ErrorText error={update.error} /></div>
+        </form>
+        <div className="mt-5 border-t border-gray-200 pt-4">
+          {!confirming ? (
+            <Button variant="danger" className="min-h-11 px-3" onClick={() => setConfirming(true)} aria-label={`Delete ${account.name}`}>
+              <Trash2 size={16} aria-hidden="true" />Delete account
+            </Button>
+          ) : (
+            <div role="alert" className="space-y-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+              <p>Delete {account.name}? {txCount > 0 ? `Its ${txCount} transaction${txCount === 1 ? '' : 's'} will be deleted too. ` : ''}This cannot be undone.</p>
+              <div className="flex gap-2">
+                <Button variant="danger" className="bg-red-700 text-white hover:bg-red-800" onClick={() => del.mutate(account.id)} disabled={del.isPending}>Delete</Button>
+                <Button variant="ghost" onClick={() => setConfirming(false)}>Keep</Button>
+              </div>
+              <ErrorText error={del.error} />
             </div>
-            <div className="sm:col-span-2"><ErrorText error={update.error} /></div>
-          </form>
-        </Card>
+          )}
+        </div>
       </li>
     );
   }
 
   return (
-    <li className="space-y-3 p-4">
-      <div>
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-gray-200 bg-white text-gray-900"><Icon size={20} aria-hidden="true" /></span>
-            <div className="min-w-0">
-              <p className="truncate font-medium">{account.name}</p>
-              <p className="text-sm text-gray-600">{info.label} · {txCount} transaction{txCount === 1 ? '' : 's'}</p>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <p className="mr-2 font-medium tabular-nums">{formatINR(balance)}</p>
-            <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => setEditing(true)} aria-label={`Edit ${account.name}`}><Pencil size={18} aria-hidden="true" /></Button>
-            <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => setConfirming((c) => !c)} aria-label={`Delete ${account.name}`}><Trash2 size={18} aria-hidden="true" /></Button>
-          </div>
-        </div>
-        {confirming && (
-          <div role="alert" className="space-y-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">
-            <p>Delete {account.name}? {txCount > 0 ? `Its ${txCount} transaction${txCount === 1 ? '' : 's'} will be deleted too. ` : ''}This cannot be undone.</p>
-            <div className="flex gap-2">
-              <Button variant="danger" className="bg-red-700 text-white hover:bg-red-800" onClick={() => del.mutate(account.id)} disabled={del.isPending}>Delete</Button>
-              <Button variant="ghost" onClick={() => setConfirming(false)}>Keep</Button>
-            </div>
-            <ErrorText error={del.error} />
-          </div>
-        )}
+    <li className="flex items-center gap-3 p-4 sm:gap-4 sm:px-5">
+      <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-gray-200 bg-white text-gray-900"><Icon size={20} aria-hidden="true" /></span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium">{account.name}</p>
+        <p className="truncate text-sm text-gray-600">{info.label} · {txCount} transaction{txCount === 1 ? '' : 's'}</p>
+        <p className="mt-1 font-medium tabular-nums md:hidden">{formatINR(balance)}</p>
       </div>
+      <p className="hidden shrink-0 text-right font-medium tabular-nums md:block md:w-40">{formatINR(balance)}</p>
+      <Button variant="ghost" className="min-h-11 shrink-0 px-3" onClick={() => setEditing(true)} aria-label={`Edit ${account.name}`}>
+        <Pencil size={16} aria-hidden="true" />Edit
+      </Button>
     </li>
   );
 }
