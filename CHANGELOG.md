@@ -21,6 +21,10 @@ Each release below notes the schema version it needs.
 
 ### Changed
 
+- Transactions: filter tabs with counts (All, Income, Expenses, Transfers), a period filter, a table on desktop, totals and pagination at the bottom.
+- Budgets: a summary strip (Planned, Spent, Remaining), a month dropdown, All and At risk tabs (at 80% of the limit or more), and budget rows with a progress bar.
+- Accounts: one total balance card and a single list of accounts with dividers.
+- Reports: a Spending view with a donut chart and legend, and a Monthly comparison view with the income and spending bars. The chart is hand-drawn SVG, so no chart library is added.
 - Add Transaction: account, to-account, category, and payment method are dropdown menus instead of chip rows. Type, Date, and the note suggestions stay as they were.
 - Add Transaction: the "Save and add another" button is renamed "Save & Next".
 - FlyonUI (`flyonui` 2.4.1, MIT) is added as a Tailwind plugin. The app's theme sets its colour and shape variables: a neutral palette with one blue accent, in light and dark. Dashboard totals use FlyonUI stats, sections use cards, spending uses progress bars, and the desktop sidebar uses the FlyonUI menu. No template sample data or logos are used.
