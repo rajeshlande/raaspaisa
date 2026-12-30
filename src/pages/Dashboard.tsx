@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { CalendarDays, Plus } from 'lucide-react';
-import { useAccounts, useCategories, useTransactionsSince } from '../hooks/data';
+import { useAccounts, useCategories, useSubscriptions, useTransactionsSince } from '../hooks/data';
+import { daysUntil, totalOf } from '../lib/subscriptions';
 import { formatINR } from '../lib/format';
 import { isOffset } from '../lib/finance';
 import { todayISO } from '../lib/dates';
@@ -68,6 +69,7 @@ export function Dashboard() {
   const accounts = useAccounts();
   const txs = useTransactionsSince('1970-01-01');
   const categories = useCategories();
+  const subs = useSubscriptions();
 
   const all = useMemo(() => txs.data ?? [], [txs.data]);
   const inPeriod = useMemo(
@@ -115,6 +117,16 @@ export function Dashboard() {
     return [...byMain.values()].filter((r) => r.total > 0).sort((a, b) => b.total - a.total).slice(0, 5);
   }, [inPeriod, catById, allById]);
   const topMax = topSpend[0]?.total ?? 0;
+
+  // Renewals due in the next 30 days. They are listed here and do not change the totals above.
+  const today = todayISO();
+  const upcoming = useMemo(
+    () => (subs.data ?? [])
+      .filter((s) => s.status === 'active' && daysUntil(today, s.next_due) >= 0 && daysUntil(today, s.next_due) <= 30)
+      .sort((a, b) => a.next_due.localeCompare(b.next_due))
+      .slice(0, 5),
+    [subs.data, today],
+  );
 
   const recent = inPeriod.slice(0, 6);
   const loaded = !txs.isPending && !accounts.isPending;
@@ -268,6 +280,29 @@ export function Dashboard() {
           )}
         </section>
       </div>
+
+      {upcoming.length > 0 && (
+        <section aria-labelledby="renewals-heading" className="rounded-xl border border-gray-200 bg-white p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 id="renewals-heading" className="font-medium">Upcoming renewals</h2>
+            <Link className="text-sm text-gray-600 hover:text-gray-900" to="/subscriptions">Subscriptions</Link>
+          </div>
+          <ul className="divide-y divide-gray-200">
+            {upcoming.map((s) => {
+              const days = daysUntil(today, s.next_due);
+              return (
+                <li key={s.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{s.name}</p>
+                    <p className="text-gray-600">{shortDate(s.next_due)} · {days === 0 ? 'today' : `in ${days} day${days === 1 ? '' : 's'}`}</p>
+                  </div>
+                  <span className="shrink-0 tabular-nums">{formatINR(totalOf(s))}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {/* Recent transactions */}
       <section aria-labelledby="recent-heading" className="overflow-hidden rounded-xl border border-gray-200 bg-white">

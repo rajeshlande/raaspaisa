@@ -21,6 +21,7 @@ export interface Transaction {
   occurred_on: string;
   note: string | null;
   refund_of_id: string | null;
+  subscription_id: string | null;
 }
 
 function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
@@ -70,7 +71,7 @@ export function useTransactions() {
       unwrap<Transaction[]>(
         await supabase
           .from('transactions')
-          .select('id,account_id,to_account_id,category_id,payment_method_id,kind,amount,occurred_on,note,refund_of_id')
+          .select('id,account_id,to_account_id,category_id,payment_method_id,kind,amount,occurred_on,note,refund_of_id,subscription_id')
           .order('occurred_on', { ascending: false })
           .order('created_at', { ascending: false })
           .limit(200),
@@ -107,7 +108,7 @@ export function useTransactionsSince(fromDate: string) {
       unwrap<Transaction[]>(
         await supabase
           .from('transactions')
-          .select('id,account_id,to_account_id,category_id,payment_method_id,kind,amount,occurred_on,note,refund_of_id')
+          .select('id,account_id,to_account_id,category_id,payment_method_id,kind,amount,occurred_on,note,refund_of_id,subscription_id')
           .gte('occurred_on', fromDate)
           .order('occurred_on', { ascending: false })
           .limit(5000),
@@ -406,6 +407,80 @@ export function useRedeemPoints() {
       qc.invalidateQueries({ queryKey: ['reward-points'] });
       qc.invalidateQueries({ queryKey: ['transactions'] });
       qc.invalidateQueries({ queryKey: ['accounts'] });
+    },
+  });
+}
+
+export type Cycle = 'monthly' | 'quarterly' | 'half_yearly' | 'yearly';
+export type SubscriptionCategory = 'digital' | 'telecom' | 'utility' | 'insurance' | 'rent' | 'investment' | 'other';
+export type SubscriptionStatus = 'active' | 'paused' | 'cancelled';
+export interface Subscription {
+  id: string;
+  name: string;
+  provider: string | null;
+  category: SubscriptionCategory;
+  base_amount: number;
+  gst_amount: number;
+  cycle: Cycle;
+  next_due: string;
+  account_id: string | null;
+  status: SubscriptionStatus;
+  cancel_by: string | null;
+  notes: string | null;
+}
+
+export function useSubscriptions() {
+  return useQuery({
+    queryKey: ['subscriptions'],
+    queryFn: async () =>
+      unwrap<Subscription[]>(
+        await supabase
+          .from('subscriptions')
+          .select('id,name,provider,category,base_amount,gst_amount,cycle,next_due,account_id,status,cancel_by,notes')
+          .order('next_due'),
+      ),
+  });
+}
+
+/** Records a paid renewal: an expense for the full amount, linked to the subscription, and the next due date moves on. */
+export function useRecordRenewal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { subscription_id: string; name: string; account_id: string; amount: number; occurred_on: string; next_due: string }) => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Not signed in');
+      unwrap(
+        await supabase.from('transactions').insert({
+          user_id: auth.user.id,
+          account_id: args.account_id,
+          kind: 'expense',
+          amount: args.amount,
+          occurred_on: args.occurred_on,
+          note: `${args.name} renewal`,
+          subscription_id: args.subscription_id,
+        }),
+      );
+      unwrap(await supabase.from('subscriptions').update({ next_due: args.next_due }).eq('id', args.subscription_id));
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['transactions'] });
+      qc.invalidateQueries({ queryKey: ['subscriptions'] });
+      qc.invalidateQueries({ queryKey: ['accounts'] });
+    },
+  });
+}
+
+/** Links an existing expense to a subscription as its renewal, and moves the next due date on. */
+export function useLinkRenewal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { transaction_id: string; subscription_id: string; next_due: string }) => {
+      unwrap(await supabase.from('transactions').update({ subscription_id: args.subscription_id }).eq('id', args.transaction_id));
+      unwrap(await supabase.from('subscriptions').update({ next_due: args.next_due }).eq('id', args.subscription_id));
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['transactions'] });
+      qc.invalidateQueries({ queryKey: ['subscriptions'] });
     },
   });
 }

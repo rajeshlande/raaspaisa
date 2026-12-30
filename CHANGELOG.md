@@ -21,6 +21,9 @@ Each release below notes the schema version it needs.
 
 ### Added
 
+- Subscriptions page for recurring payments in India: streaming, software, phone and broadband, utilities, insurance premiums, rent and SIPs. Each has a billing cycle (monthly, quarterly, half-yearly or yearly), a price before GST with GST stored separately (an "Add 18% GST" helper), a next renewal date, and an optional account.
+- Record a payment: adds an expense for the full amount and moves the renewal date on by one cycle. Suggested matches link an existing expense as a renewal without adding a second one. Matches need the same amount and the name or provider in the note.
+- Upcoming renewals (next 30 days) on the Dashboard. Subscription payments are normal expenses, so they count in the existing totals. Schema 0.16.0 adds `subscriptions` and `transactions.subscription_id`. Run `db/schema.sql` in Supabase.
 - Credit cards show the bank logo or card network badge, and the add and edit forms take a bank and card network. Logo code is shared with the Accounts screen.
 - Bank and card logos on the Accounts screen. Choose a bank (HDFC, ICICI, Axis and HSBC show their brand icon; other Indian banks show a letter tile) and, for credit cards, a card network shown as a text badge (VISA, MC, RuPay, AMEX). Uses the CC0 `simple-icons` set. Schema 0.15.0 adds `bank` and `card_network` to accounts; run `db/schema.sql` in Supabase.
 - Refunds, cashback and reward credits: an income entry can point to the purchase it reduces. That purchase shows its net cost on the Dashboard, Reports and Budgets. These credits are not counted as income.

@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.15.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.16.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -724,3 +724,86 @@ begin
 end $$;
 
 insert into public.schema_version (version) values ('0.15.0') on conflict do nothing;
+
+-- Subscriptions and recurring payments (0.16.0). Digital, telecom, utilities, insurance, rent and SIPs.
+-- The base price and GST are stored separately. A paid renewal is an expense transaction linked here.
+create table if not exists public.subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 80),
+  provider text check (provider is null or char_length(provider) between 1 and 60),
+  category text not null default 'digital' check (category in ('digital', 'telecom', 'utility', 'insurance', 'rent', 'investment', 'other')),
+  base_amount numeric(14,2) not null check (base_amount > 0),
+  gst_amount numeric(14,2) not null default 0 check (gst_amount >= 0),
+  cycle text not null check (cycle in ('monthly', 'quarterly', 'half_yearly', 'yearly')),
+  next_due date not null,
+  account_id uuid references public.accounts (id) on delete set null,
+  status text not null default 'active' check (status in ('active', 'paused', 'cancelled')),
+  cancel_by date,
+  notes text check (notes is null or char_length(notes) <= 200),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists subscriptions_user_id_idx on public.subscriptions (user_id, next_due);
+create index if not exists subscriptions_account_id_idx on public.subscriptions (account_id);
+
+alter table public.subscriptions enable row level security;
+
+drop policy if exists "owner subscriptions" on public.subscriptions;
+create policy "owner subscriptions" on public.subscriptions
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+revoke all on public.subscriptions from anon;
+
+create or replace function public.check_subscription_refs()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.account_id is not null and not exists (
+    select 1 from public.accounts a where a.id = new.account_id and a.user_id = new.user_id
+  ) then
+    raise exception 'account must belong to you';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists subscriptions_refs_check on public.subscriptions;
+create trigger subscriptions_refs_check
+  before insert or update on public.subscriptions
+  for each row execute function public.check_subscription_refs();
+
+-- A transaction can be linked to one subscription. Only expenses can be linked.
+alter table public.transactions add column if not exists subscription_id uuid references public.subscriptions (id) on delete set null;
+create index if not exists transactions_subscription_id_idx on public.transactions (subscription_id);
+
+create or replace function public.check_transaction_subscription()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.subscription_id is not null then
+    if new.kind <> 'expense' then
+      raise exception 'only an expense can be linked to a subscription';
+    end if;
+    if not exists (
+      select 1 from public.subscriptions s where s.id = new.subscription_id and s.user_id = new.user_id
+    ) then
+      raise exception 'subscription must belong to you';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists transactions_subscription_check on public.transactions;
+create trigger transactions_subscription_check
+  before insert or update on public.transactions
+  for each row execute function public.check_transaction_subscription();
+
+insert into public.schema_version (version) values ('0.16.0') on conflict do nothing;
