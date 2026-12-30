@@ -8,6 +8,7 @@ import { suggestNotes } from '../lib/notes';
 import { USAGE_FIELDS, sortByUsage } from '../lib/usage';
 import { useRecordUsage, useUsage } from '../hooks/usage';
 import { Button, Chip, ErrorText, Field, Input, Segmented, ListSkeleton, Select } from '../components/ui';
+import { parseMessage } from '../lib/parseMessage';
 
 type EntryKind = TxKind | 'transfer';
 
@@ -69,6 +70,26 @@ export function AddTransaction() {
     setKind(next);
     setCategoryId(''); // a category belongs to one kind
     if (next !== 'transfer') setToAccountId('');
+  }
+
+  const [pasteText, setPasteText] = useState('');
+  const [pasteMessage, setPasteMessage] = useState<string | null>(null);
+
+  // Reads a pasted bank message into the form. The user still checks everything before saving.
+  function fillFromMessage() {
+    const parsed = parseMessage(pasteText);
+    if (!parsed.readable || parsed.amount === null) {
+      setPasteMessage('I could not find an amount in that message. You can fill the form by hand.');
+      return;
+    }
+    setKind(parsed.kind === 'income' ? 'income' : 'expense');
+    setCategoryId('');
+    setToAccountId('');
+    setAmount(String(parsed.amount));
+    if (parsed.date) setDate(parsed.date);
+    if (parsed.merchant) setNote(parsed.merchant);
+    setPasteMessage(`Filled from the message. Check the amount, date and account before saving.${parsed.last4 ? ` Card ending ${parsed.last4} was found; choose the matching account.` : ''}`);
+    setPasteText('');
   }
 
   function resetForAnother() {
@@ -163,6 +184,28 @@ export function AddTransaction() {
           </p>
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); submit(false); }} className="grid gap-6" noValidate>
+            <details className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm">
+              <summary className="cursor-pointer font-medium text-gray-900">Paste a bank message</summary>
+              <div className="mt-3 space-y-3">
+                <p className="text-gray-600">Copy the text of a bank SMS or email and paste it here. It fills in the form. Nothing is sent anywhere.</p>
+                <label className="grid gap-1.5 font-medium text-gray-900">
+                  <span className="sr-only">Message text</span>
+                  <textarea
+                    value={pasteText}
+                    maxLength={5000}
+                    rows={3}
+                    onChange={(e) => setPasteText(e.target.value)}
+                    placeholder="Paste the message here"
+                    className="w-full rounded-lg border border-gray-300 bg-white p-3 text-base font-normal text-gray-900 placeholder:text-gray-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600"
+                  />
+                </label>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <Button type="button" variant="ghost" onClick={fillFromMessage} disabled={!pasteText.trim()}>Fill from message</Button>
+                  {pasteMessage && <p role="status" className="text-sm text-gray-900">{pasteMessage}</p>}
+                </div>
+              </div>
+            </details>
+
             <Segmented<EntryKind> label="Type" options={TYPE_OPTIONS} value={kind} onChange={chooseKind} />
 
             <div className="space-y-1">
