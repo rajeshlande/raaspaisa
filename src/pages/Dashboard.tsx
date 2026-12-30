@@ -143,25 +143,32 @@ export function Dashboard() {
         </div>
       </header>
 
-      <div className="grid gap-4 rounded-xl border border-gray-200 bg-white p-4 md:grid-cols-2">
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3 rounded-xl border border-gray-200 bg-white p-4">
         {mode === 'month' ? (
-          <Field label="Month">
-            <Input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
-          </Field>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="From">
-              <Input type="date" value={rangeFrom} max={rangeTo} onChange={(e) => e.target.value && setRangeFrom(e.target.value)} />
-            </Field>
-            <Field label="To">
-              <Input type="date" value={rangeTo} min={rangeFrom} onChange={(e) => e.target.value && setRangeTo(e.target.value)} />
+          <div className="w-full sm:w-64">
+            <Field label="Month">
+              <Input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
             </Field>
           </div>
+        ) : (
+          <>
+            <div className="w-full sm:w-56">
+              <Field label="From">
+                <Input type="date" value={rangeFrom} max={rangeTo} onChange={(e) => e.target.value && setRangeFrom(e.target.value)} />
+              </Field>
+            </div>
+            <div className="w-full sm:w-56">
+              <Field label="To">
+                <Input type="date" value={rangeTo} min={rangeFrom} onChange={(e) => e.target.value && setRangeTo(e.target.value)} />
+              </Field>
+            </div>
+          </>
         )}
-        <div className="self-end text-sm text-gray-600">
-          Showing <span className="font-medium text-gray-900">{periodLabel}</span>
-          <ErrorText error={rangeError ? new Error(rangeError) : null} />
-        </div>
+        {/* Same height as the inputs, so the text centres on them. */}
+        <p className="flex min-h-11 items-center text-sm text-gray-600">
+          Showing&nbsp;<span className="font-medium text-gray-900">{periodLabel}</span>
+        </p>
+        <ErrorText error={rangeError ? new Error(rangeError) : null} />
       </div>
 
       {/* Stats strip */}
