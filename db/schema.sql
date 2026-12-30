@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.13.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.14.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -112,6 +112,14 @@ begin
     (new.id, 'Salary', 'income'),
     (new.id, 'Business', 'income'),
     (new.id, 'Interest', 'income'),
+    (new.id, 'Refund', 'income'),
+    (new.id, 'Cashback', 'income'),
+    (new.id, 'Bonus', 'income'),
+    (new.id, 'Reward points', 'income'),
+    (new.id, 'Tax refund', 'income'),
+    (new.id, 'GST refund', 'income'),
+    (new.id, 'Insurance claim', 'income'),
+    (new.id, 'Dividend', 'income'),
     (new.id, 'Groceries', 'expense'),
     (new.id, 'Rent', 'expense'),
     (new.id, 'EMI / Loans', 'expense'),
@@ -595,3 +603,108 @@ create trigger pending_messages_refs_check
   for each row execute function public.check_pending_message_refs();
 
 insert into public.schema_version (version) values ('0.13.0') on conflict do nothing;
+
+-- Refunds, cashback and reward redemptions (0.14.0).
+-- An income row with refund_of_id reduces the cost of the expense it points to. It is not income.
+alter table public.transactions add column if not exists refund_of_id uuid references public.transactions (id) on delete set null;
+create index if not exists transactions_refund_of_id_idx on public.transactions (refund_of_id);
+
+-- Add the new income categories for existing users. Skipped if they already exist.
+insert into public.categories (user_id, name, kind)
+select u.id, c.name, 'income'
+from auth.users u
+cross join (values
+  ('Refund'), ('Cashback'), ('Bonus'), ('Reward points'),
+  ('Tax refund'), ('GST refund'), ('Insurance claim'), ('Dividend')
+) as c(name)
+on conflict do nothing;
+
+create or replace function public.check_refund_link()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  original record;
+begin
+  if new.refund_of_id is null then
+    return new;
+  end if;
+  if new.kind <> 'income' then
+    raise exception 'only income can refund a purchase';
+  end if;
+  select t.id, t.kind, t.user_id into original
+  from public.transactions t
+  where t.id = new.refund_of_id;
+  if original.id is null or original.user_id <> new.user_id then
+    raise exception 'refunded transaction must belong to you';
+  end if;
+  if original.kind <> 'expense' then
+    raise exception 'a refund can only point to an expense';
+  end if;
+  if original.id = new.id then
+    raise exception 'a transaction cannot refund itself';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists transactions_refund_check on public.transactions;
+create trigger transactions_refund_check
+  before insert or update on public.transactions
+  for each row execute function public.check_refund_link();
+
+-- Reward points ledger (0.14.0). Points earned on a card, and redemptions that were turned into a credit.
+create table if not exists public.reward_points (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  account_id uuid not null references public.accounts (id) on delete cascade,
+  kind text not null check (kind in ('earn', 'redeem')),
+  points integer not null check (points > 0),
+  rupee_value numeric(14,2) check (rupee_value is null or rupee_value >= 0),
+  occurred_on date not null default current_date,
+  note text check (note is null or char_length(note) <= 200),
+  transaction_id uuid references public.transactions (id) on delete set null,
+  created_at timestamptz not null default now(),
+  check ((kind = 'earn' and rupee_value is null) or (kind = 'redeem' and rupee_value is not null))
+);
+
+create index if not exists reward_points_user_id_idx on public.reward_points (user_id, occurred_on desc);
+create index if not exists reward_points_account_id_idx on public.reward_points (account_id);
+
+alter table public.reward_points enable row level security;
+
+drop policy if exists "owner reward_points" on public.reward_points;
+create policy "owner reward_points" on public.reward_points
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+revoke all on public.reward_points from anon;
+
+create or replace function public.check_reward_point_refs()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from public.accounts a where a.id = new.account_id and a.user_id = new.user_id
+  ) then
+    raise exception 'account must belong to you';
+  end if;
+  if new.transaction_id is not null and not exists (
+    select 1 from public.transactions t where t.id = new.transaction_id and t.user_id = new.user_id
+  ) then
+    raise exception 'transaction must belong to you';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists reward_points_refs_check on public.reward_points;
+create trigger reward_points_refs_check
+  before insert or update on public.reward_points
+  for each row execute function public.check_reward_point_refs();
+
+insert into public.schema_version (version) values ('0.14.0') on conflict do nothing;
