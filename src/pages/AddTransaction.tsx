@@ -4,7 +4,7 @@ import { accountLabel } from '../lib/accounts';
 import { useAccounts, useCategories, useCreateMutation, usePaymentMethods, useTransactions, type TxKind } from '../hooks/data';
 import { PREF_KEYS, readPref } from '../hooks/prefs';
 import { todayISO } from '../lib/dates';
-import { formatINR } from '../lib/format';
+import { DEFAULT_CURRENCY, formatMoney } from '../lib/currency';
 import { suggestNotes } from '../lib/notes';
 import { USAGE_FIELDS, sortByUsage } from '../lib/usage';
 import { useRecordUsage, useUsage } from '../hooks/usage';
@@ -64,6 +64,7 @@ export function AddTransaction() {
   // Most used first on this device; ties keep the default order.
   const sortedAccounts = sortByUsage(accounts.data ?? [], (a) => a.id, accountUsage);
   const sortedToAccounts = sortByUsage(accounts.data ?? [], (a) => a.id, toAccountUsage);
+  const currencyOfAccount = (id: string) => accounts.data?.find((a) => a.id === id)?.currency ?? DEFAULT_CURRENCY;
   const sortedCategories = sortByUsage(kindCategories, (c) => c.id, categoryUsage);
   const sortedMethods = sortByUsage(paymentMethods.data ?? [], (m) => m.id, methodUsage);
   const noteOptions = useMemo(() => suggestNotes(history.data ?? [], kind, null, 100), [history.data, kind]);
@@ -120,6 +121,10 @@ export function AddTransaction() {
       setFormError('Choose two different accounts for a transfer.');
       return;
     }
+    if (isTransfer && currencyOfAccount(accountId) !== currencyOfAccount(toAccountId)) {
+      setFormError('Both accounts must use the same currency for a transfer.');
+      return;
+    }
     if (!date) {
       setFormError('Choose a date.');
       return;
@@ -164,7 +169,7 @@ export function AddTransaction() {
         onSuccess: () => {
           recordUsage(picks);
           if (another) {
-            setSaved(`Saved ${formatINR(rounded)}${isTransfer ? ' transfer' : ''}. Add another below.`);
+            setSaved(`Saved ${formatMoney(rounded, currencyOfAccount(accountId))}${isTransfer ? ' transfer' : ''}. Add another below.`);
             resetForAnother();
           } else {
             navigate('/transactions');
@@ -237,7 +242,7 @@ export function AddTransaction() {
               <Select value={accountId} onChange={(e) => setAccountId(e.target.value)} required>
                 <option value="" disabled>Choose an account</option>
                 {sortedAccounts.map((a) => (
-                  <option key={a.id} value={a.id}>{accountLabel(a)}</option>
+                  <option key={a.id} value={a.id}>{accountLabel(a)} · {a.currency}</option>
                 ))}
               </Select>
             </Field>
@@ -249,8 +254,8 @@ export function AddTransaction() {
                 <Field label="To account">
                   <Select value={toAccountId} onChange={(e) => setToAccountId(e.target.value)} required>
                     <option value="" disabled>Choose an account</option>
-                    {sortedToAccounts.filter((a) => a.id !== accountId).map((a) => (
-                      <option key={a.id} value={a.id}>{accountLabel(a)}</option>
+                    {sortedToAccounts.filter((a) => a.id !== accountId && (!accountId || a.currency === currencyOfAccount(accountId))).map((a) => (
+                      <option key={a.id} value={a.id}>{accountLabel(a)} · {a.currency}</option>
                     ))}
                   </Select>
                 </Field>
@@ -275,7 +280,7 @@ export function AddTransaction() {
                         .slice(0, 100)
                         .map((t) => (
                           <option key={t.id} value={t.id}>
-                            {`${t.occurred_on} · ${t.note || categories.data?.find((c) => c.id === t.category_id)?.name || 'Expense'} · ${formatINR(Number(t.amount))}`}
+                            {`${t.occurred_on} · ${t.note || categories.data?.find((c) => c.id === t.category_id)?.name || 'Expense'} · ${formatMoney(Number(t.amount), currencyOfAccount(t.account_id))}`}
                           </option>
                         ))}
                     </Select>

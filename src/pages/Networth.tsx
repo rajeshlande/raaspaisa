@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { accountLabel } from '../lib/accounts';
-import { useAccountTotals, useAccounts, useContacts, useInvestments, useLoanPayments, useLoans, type Account } from '../hooks/data';
+import { useAccountTotals, useContacts, useDefaultCurrencyAccounts, useInvestments, useLoanPayments, useLoans, type Account } from '../hooks/data';
 import { kindLabel as investmentKindLabel, valueOf } from '../lib/investments';
 import { loanState } from '../lib/lending';
 import { balanceDelta } from '../lib/finance';
@@ -11,7 +11,8 @@ import { Card, Empty, Page, ListSkeleton } from '../components/ui';
 interface Line { id: string; label: string; sub: string; amount: number }
 
 export function Networth() {
-  const accounts = useAccounts();
+  // Accounts in the default currency. Loans and investments have no currency of their own and are shown in the default currency.
+  const accounts = useDefaultCurrencyAccounts();
   const totals = useAccountTotals();
   const loans = useLoans();
   const payments = useLoanPayments();

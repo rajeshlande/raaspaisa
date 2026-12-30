@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactElement } from 'react';
 import { Download, FileSpreadsheet, FileText } from 'lucide-react';
-import { useAccountTotals, useAccounts, useCategories, useContacts, useInvestments, useLoanPayments, useLoans, useTransactionsSince } from '../hooks/data';
+import { useAccountTotals, useCategories, useContacts, useDefaultCurrency, useDefaultCurrencyAccounts, useInvestments, useLoanPayments, useLoans, useTransactionsSince } from '../hooks/data';
 import { accountLabel } from '../lib/accounts';
 import { todayISO } from '../lib/dates';
 import { formatINR } from '../lib/format';
@@ -49,7 +49,9 @@ export function Reports() {
 
   const txQuery = useTransactionsSince(fetchFrom(nowKey));
   const categories = useCategories();
-  const accounts = useAccounts();
+  // Only accounts in the default currency. Mixed currencies are never totalled together.
+  const accounts = useDefaultCurrencyAccounts();
+  const currency = useDefaultCurrency();
   const totals = useAccountTotals();
   const investments = useInvestments();
   const loans = useLoans();
@@ -155,6 +157,7 @@ export function Reports() {
             </Select>
           )}
           {!meta.period && !meta.account && <p className="text-sm text-gray-600">Shows the position today.</p>}
+          <p className="text-sm text-gray-600">{currency} accounts only</p>
           <div className="ml-auto flex flex-wrap gap-2">
             {([
               { kind: 'pdf', label: 'PDF', icon: FileText },

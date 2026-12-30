@@ -4,9 +4,10 @@ import {
   useAccountTotals, useAccounts, useCreateMutation, useDeleteMutation, useUpdateMutation,
   type Account, type AccountKind,
 } from '../hooks/data';
-import { formatINR } from '../lib/format';
+import { CURRENCIES, formatMoney } from '../lib/currency';
+import { useDefaultCurrency } from '../hooks/data';
 import { balanceDelta } from '../lib/finance';
-import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
+import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton, Select } from '../components/ui';
 import { AccountLogo, BankFields, cleanOptional, takesBank, takesDigits, takesNetwork, takesType } from '../components/AccountParts';
 import { accountTypeLabel, cleanDigits } from '../lib/accounts';
 
@@ -27,6 +28,8 @@ export function Accounts() {
   const create = useCreateMutation<Record<string, unknown>>('accounts', ['accounts']);
   const [open, setOpen] = useState(false);
   const [addKind, setAddKind] = useState<AccountKind>('bank');
+  const defaultCurrency = useDefaultCurrency();
+  const [addCurrency, setAddCurrency] = useState(defaultCurrency);
 
   // Balance = opening balance + income − expense, per account.
   const balances = useMemo(() => {
@@ -43,10 +46,14 @@ export function Accounts() {
     return map;
   }, [totals.data]);
 
-  const grandTotal = (accounts.data ?? []).reduce(
-    (s, a) => s + Number(a.opening_balance) + (balances.get(a.id)?.balance ?? 0),
-    0,
-  );
+  // One total per currency. Amounts in different currencies are never added together.
+  const totalsByCurrency = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const a of accounts.data ?? []) {
+      map.set(a.currency, (map.get(a.currency) ?? 0) + Number(a.opening_balance) + (balances.get(a.id)?.balance ?? 0));
+    }
+    return [...map.entries()];
+  }, [accounts.data, balances]);
   const count = accounts.data?.length ?? 0;
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -56,13 +63,14 @@ export function Accounts() {
       {
         name: String(f.get('name')).trim(),
         kind: addKind,
+        currency: addCurrency,
         opening_balance: Number(f.get('opening_balance') || 0),
         bank: takesBank(addKind) ? cleanOptional(f.get('bank')) : null,
         card_network: takesNetwork(addKind) ? cleanOptional(f.get('card_network')) : null,
         account_type: takesType(addKind) ? cleanOptional(f.get('account_type')) : null,
         last_digits: takesDigits(addKind) ? cleanDigits(f.get('last_digits')) : null,
       },
-      { onSuccess: () => { setOpen(false); setAddKind('bank'); e.currentTarget.reset(); } },
+      { onSuccess: () => { setOpen(false); setAddKind('bank'); setAddCurrency(defaultCurrency); e.currentTarget.reset(); } },
     );
   }
 
@@ -82,7 +90,12 @@ export function Accounts() {
             <Field label="Name"><Input name="name" required maxLength={80} placeholder="HDFC savings" /></Field>
             <div className="sm:col-span-2"><ChipGroup label="Type" options={KINDS.map((k) => ({ value: k.value, label: k.label }))} value={addKind} onChange={setAddKind} /></div>
             <BankFields kind={addKind} />
-            <Field label="Opening balance (₹)"><Input name="opening_balance" type="number" step="0.01" defaultValue="0" /></Field>
+            <Field label="Currency">
+              <Select name="currency" value={addCurrency} onChange={(e) => setAddCurrency(e.target.value)}>
+                {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}
+              </Select>
+            </Field>
+            <Field label={`Opening balance (${addCurrency})`}><Input name="opening_balance" type="number" step="0.01" defaultValue="0" /></Field>
             <div className="flex items-end"><Button type="submit" disabled={create.isPending}>Save account</Button></div>
             <div className="sm:col-span-2"><ErrorText error={create.error} /></div>
           </form>
@@ -109,7 +122,11 @@ export function Accounts() {
             </ul>
             <div className="flex items-center justify-between gap-4 border-t border-gray-200 px-4 py-4 sm:px-5">
               <p className="font-medium">Total balance</p>
-              <p className="text-lg font-medium tabular-nums">{formatINR(grandTotal)}</p>
+              <ul className="space-y-1 text-right">
+                {totalsByCurrency.map(([code, value]) => (
+                  <li key={code} className="text-lg font-medium tabular-nums">{formatMoney(value, code)}{totalsByCurrency.length > 1 && <span className="ml-2 text-sm text-gray-600">{code}</span>}</li>
+                ))}
+              </ul>
             </div>
           </Card>
         )}
@@ -160,7 +177,12 @@ function AccountRow({ account, balance, txCount }: { account: Account; balance: 
           <Field label="Name"><Input name="name" required maxLength={80} defaultValue={account.name} /></Field>
           <div className="sm:col-span-2"><ChipGroup label="Type" options={KINDS.map((k) => ({ value: k.value, label: k.label }))} value={editKind} onChange={setEditKind} /></div>
           <BankFields kind={editKind} bank={account.bank} network={account.card_network} accountType={account.account_type} lastDigits={account.last_digits} />
-          <Field label="Opening balance (₹)"><Input name="opening_balance" type="number" step="0.01" defaultValue={Number(account.opening_balance)} /></Field>
+          <Field label="Currency">
+            <Select value={account.currency} disabled>
+              {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}
+            </Select>
+          </Field>
+          <Field label={`Opening balance (${account.currency})`}><Input name="opening_balance" type="number" step="0.01" defaultValue={Number(account.opening_balance)} /></Field>
           <div className="flex items-end gap-2">
             <Button type="submit" disabled={update.isPending}>Save</Button>
             <Button variant="ghost" type="button" onClick={cancelEdit}>Cancel</Button>
@@ -193,9 +215,9 @@ function AccountRow({ account, balance, txCount }: { account: Account; balance: 
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{account.name}</p>
         <p className="truncate text-sm text-gray-600">{[account.bank, accountTypeLabel(account.account_type), info.label, account.last_digits ? `··${account.last_digits}` : null].filter(Boolean).join(' · ')} · {txCount} transaction{txCount === 1 ? '' : 's'}</p>
-        <p className="mt-1 font-medium tabular-nums md:hidden">{formatINR(balance)}</p>
+        <p className="mt-1 font-medium tabular-nums md:hidden">{formatMoney(balance, account.currency)}</p>
       </div>
-      <p className="hidden shrink-0 text-right font-medium tabular-nums md:block md:w-40">{formatINR(balance)}</p>
+      <p className="hidden shrink-0 text-right font-medium tabular-nums md:block md:w-40">{formatMoney(balance, account.currency)}</p>
       <Button variant="ghost" className="min-h-11 shrink-0 px-3" onClick={() => setEditing(true)} aria-label={`Edit ${account.name}`}>
         <Pencil size={16} aria-hidden="true" />Edit
       </Button>

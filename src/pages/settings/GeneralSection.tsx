@@ -4,6 +4,7 @@ import { accountLabel } from '../../lib/accounts';
 import { useAccounts, useDatabaseSchemaVersion } from '../../hooks/data';
 import { APP_VERSION, SCHEMA_VERSION, compareVersions } from '../../lib/version';
 import { PREF_KEYS, usePref } from '../../hooks/prefs';
+import { CURRENCIES, formatMoney, isCurrency, DEFAULT_CURRENCY } from '../../lib/currency';
 import { Card, Field, Select } from '../../components/ui';
 
 export function GeneralSection() {
@@ -23,6 +24,11 @@ export function GeneralSection() {
             : { tone: 'text-green-700', text: 'Database and app schema match.' };
   const [defaultAccount, setDefaultAccount] = usePref(PREF_KEYS.defaultAccount);
   const [sidebar, setSidebar] = usePref(PREF_KEYS.sidebar);
+  const [currencyPref, setCurrencyPref] = usePref(PREF_KEYS.defaultCurrency);
+  const [stylePref, setStylePref] = usePref(PREF_KEYS.currencyStyle);
+  const currency = isCurrency(currencyPref) ? currencyPref : DEFAULT_CURRENCY;
+  const style = stylePref === 'code' ? 'code' : 'symbol';
+  const example = formatMoney(12345.5, currency, style);
 
   return (
     <>
@@ -47,10 +53,33 @@ export function GeneralSection() {
         </Card>
       </section>
 
+      <section aria-labelledby="currency-heading" className="space-y-3">
+        <div>
+          <h2 id="currency-heading" className="font-medium">Currency</h2>
+          <p className="text-sm text-gray-600">Stored on this device only.</p>
+        </div>
+        <Card className="space-y-4">
+          <Field label="Default currency">
+            <Select value={currency} onChange={(e) => setCurrencyPref(e.target.value)}>
+              {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}
+            </Select>
+          </Field>
+          <Field label="How amounts are written">
+            <Select value={style} onChange={(e) => setStylePref(e.target.value)}>
+              <option value="symbol">Symbol (for example ₹ or $)</option>
+              <option value="code">Code (for example INR or USD)</option>
+            </Select>
+          </Field>
+          <p className="text-sm text-gray-600">
+            New accounts use this currency. Summaries on the dashboard, net worth, credit cards, budgets and reports include only accounts in this currency. Each account keeps its own currency on the Accounts page. Example: <span className="tabular-nums text-gray-900">{example}</span>
+          </p>
+        </Card>
+      </section>
+
       <section aria-labelledby="display-heading" className="space-y-3">
         <div>
           <h2 id="display-heading" className="font-medium">Display</h2>
-          <p className="text-sm text-gray-600">Amounts are shown in rupees (₹) with Indian digit grouping.</p>
+          <p className="text-sm text-gray-600">Choose the currency for summaries and how amounts are written.</p>
         </div>
         <Card className="space-y-3">
           <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium text-gray-900">

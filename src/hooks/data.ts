@@ -1,13 +1,16 @@
+import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { compareVersions } from '../lib/version';
+import { isCurrency, readDefaultCurrency } from '../lib/currency';
+import { PREF_KEYS, usePref } from './prefs';
 
 export type AccountKind = 'bank' | 'cash' | 'wallet' | 'credit_card' | 'investment' | 'other';
 export type Relation = 'family' | 'friend' | 'colleague' | 'other';
 export type TxKind = 'income' | 'expense';
 
 export type CardNetwork = 'visa' | 'mastercard' | 'rupay' | 'amex' | 'other';
-export interface Account { id: string; name: string; kind: AccountKind; opening_balance: number; credit_limit: number | null; billing_day: number | null; due_day: number | null; bank: string | null; card_network: CardNetwork | null; account_type: string | null; last_digits: string | null }
+export interface Account { id: string; name: string; kind: AccountKind; opening_balance: number; credit_limit: number | null; billing_day: number | null; due_day: number | null; bank: string | null; card_network: CardNetwork | null; account_type: string | null; last_digits: string | null; currency: string }
 export interface Contact { id: string; name: string; phone: string | null; relation: Relation | null }
 export interface Category { id: string; name: string; kind: TxKind; parent_id: string | null }
 export interface Transaction {
@@ -33,8 +36,28 @@ export function useAccounts() {
   return useQuery({
     queryKey: ['accounts'],
     queryFn: async () =>
-      unwrap<Account[]>(await supabase.from('accounts').select('id,name,kind,opening_balance,credit_limit,billing_day,due_day,bank,card_network,account_type,last_digits').order('name')),
+      unwrap<Account[]>(await supabase.from('accounts').select('id,name,kind,opening_balance,credit_limit,billing_day,due_day,bank,card_network,account_type,last_digits,currency').order('name')),
   });
+}
+
+/** The currency summaries use. It follows the Settings choice and updates on this page at once. */
+export function useDefaultCurrency(): string {
+  const [pref] = usePref(PREF_KEYS.defaultCurrency);
+  return isCurrency(pref) ? pref : readDefaultCurrency();
+}
+
+/**
+ * Accounts in the default currency. Totals and summaries use these, so amounts in different
+ * currencies are never added together. The Accounts page uses useAccounts for all of them.
+ */
+export function useDefaultCurrencyAccounts() {
+  const accounts = useAccounts();
+  const currency = useDefaultCurrency();
+  const data = useMemo(
+    () => accounts.data?.filter((a) => a.currency === currency),
+    [accounts.data, currency],
+  );
+  return { ...accounts, data };
 }
 
 export function useContacts() {
@@ -101,8 +124,12 @@ export function useDeleteMutation(table: string, keys: string[]) {
   });
 }
 
-export function useTransactionsSince(fromDate: string) {
-  return useQuery({
+/**
+ * Transactions since a date. By default only accounts in the default currency are included, so
+ * summaries never add different currencies together. Pass allCurrencies for a list of every row.
+ */
+export function useTransactionsSince(fromDate: string, options: { allCurrencies?: boolean } = {}) {
+  const query = useQuery({
     queryKey: ['transactions', 'since', fromDate],
     queryFn: async () =>
       unwrap<Transaction[]>(
@@ -114,6 +141,16 @@ export function useTransactionsSince(fromDate: string) {
           .limit(5000),
       ),
   });
+  const accounts = useDefaultCurrencyAccounts();
+  const allCurrencies = !!options.allCurrencies;
+  const data = useMemo(() => {
+    if (!query.data) return undefined;
+    if (allCurrencies) return query.data;
+    if (!accounts.data) return undefined;
+    const ids = new Set(accounts.data.map((a) => a.id));
+    return query.data.filter((t) => ids.has(t.account_id) || (!!t.to_account_id && ids.has(t.to_account_id)));
+  }, [query.data, accounts.data, allCurrencies]);
+  return { ...query, data, isLoading: query.isLoading || (!allCurrencies && accounts.isLoading) };
 }
 
 export type LoanDirection = 'lent' | 'borrowed';
