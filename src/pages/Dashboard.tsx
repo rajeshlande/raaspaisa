@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import { BudgetsCard } from '../components/BudgetsCard';
 import { accountLabel } from '../lib/accounts';
 import { CalendarDays, Plus } from 'lucide-react';
 import { useAccounts, useCategories, useSubscriptions, useTransactionsSince } from '../hooks/data';
@@ -281,6 +282,8 @@ export function Dashboard() {
           )}
         </section>
       </div>
+
+      <BudgetsCard />
 
       {upcoming.length > 0 && (
         <section aria-labelledby="renewals-heading" className="rounded-xl border border-gray-200 bg-white p-5">

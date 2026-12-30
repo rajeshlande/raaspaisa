@@ -1,162 +1,246 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { useCategories, useDeleteBudget, useBudgets, useSaveBudget, useTransactionsSince } from '../hooks/data';
+import { useBudgets, useCategories, useDeleteBudget, useSaveBudgets, useTransactionsSince, type Budget } from '../hooks/data';
 import { formatINR } from '../lib/format';
-import { isOffset } from '../lib/finance';
-import { Button, Card, Empty, ErrorText, Input, Page, ListSkeleton, Select } from '../components/ui';
+import { todayISO } from '../lib/dates';
+import {
+  budgetStatus, customWindow, daysInWindow, fetchFrom, lastThreeFullMonths, monthWindow, previousMonth, rollUp,
+  spendInWindow, STATUS_LABEL, suggestedLimit, yearWindow, type BudgetPeriod, type BudgetStatus, type BudgetWindow,
+} from '../lib/budgets';
+import { Button, Card, Empty, ErrorText, Input, Page, ListSkeleton, Segmented, Select } from '../components/ui';
 
-type Filter = 'all' | 'risk';
+type Filter = 'all' | 'risk' | 'over' | 'none';
 
-// A budget is "at risk" once spending reaches this share of its limit.
-const AT_RISK = 0.9;
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'risk', label: 'At risk' },
+  { value: 'over', label: 'Over' },
+  { value: 'none', label: 'No limit' },
+];
 
-function monthStart(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+const PERIODS: { value: BudgetPeriod; label: string }[] = [
+  { value: 'month', label: 'Month' },
+  { value: 'year', label: 'Year' },
+  { value: 'custom', label: 'Custom range' },
+];
+
+const STATUS_CLASS: Record<BudgetStatus, string> = {
+  none: 'bg-gray-100 text-gray-700',
+  ok: 'bg-green-50 text-green-800',
+  near: 'bg-amber-50 text-amber-900',
+  over: 'bg-red-50 text-red-800',
+};
+
+function shortDate(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
 function monthLabel(iso: string): string {
   const [y, m] = iso.split('-').map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+
+function currentMonthStart(): string {
+  return `${todayISO().slice(0, 7)}-01`;
 }
 
 export function Budgets() {
-  const now = new Date();
-  const months = useMemo(() => {
-    const list: string[] = [];
-    for (let i = 5; i >= 0; i--) list.push(monthStart(new Date(now.getFullYear(), now.getMonth() - i, 1)));
-    return list;
-  }, [now.getFullYear(), now.getMonth()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [month, setMonth] = useState(monthStart(now));
+  const today = todayISO();
+  const thisYear = Number(today.slice(0, 4));
+  const [period, setPeriod] = useState<BudgetPeriod>('month');
+  const [month, setMonth] = useState(currentMonthStart());
+  const [year, setYear] = useState(thisYear);
+  const [rangeStart, setRangeStart] = useState(currentMonthStart());
+  const [rangeEnd, setRangeEnd] = useState(today);
   const [filter, setFilter] = useState<Filter>('all');
+  const [copyNote, setCopyNote] = useState<string | null>(null);
+
+  const rangeError = period === 'custom' && rangeStart > rangeEnd ? 'The start date must be on or before the end date.' : null;
+  const w: BudgetWindow = period === 'month' ? monthWindow(month) : period === 'year' ? yearWindow(year) : customWindow(rangeStart, rangeEnd);
 
   const categories = useCategories();
-  const budgets = useBudgets(month);
-  // Same query key as Reports, so the data is shared. Covers the six months shown above.
-  const txs = useTransactionsSince(months[0]);
+  const budgets = useBudgets(w);
+  const prev = previousMonth(month);
+  const prevBudgets = useBudgets(monthWindow(prev));
+  const txs = useTransactionsSince(fetchFrom(w, today));
+  const save = useSaveBudgets();
 
-  const spentByCategory = useMemo(() => {
-    const map = new Map<string, number>();
-    const rows = txs.data ?? [];
-    for (const t of rows) {
-      if (t.kind !== 'expense' || !t.category_id || !t.occurred_on.startsWith(month.slice(0, 7))) continue;
-      map.set(t.category_id, (map.get(t.category_id) ?? 0) + Number(t.amount));
-    }
-    // A refund or cashback lowers the budget of the category it refunds (if that purchase is in the loaded months).
-    const byId = new Map(rows.map((t) => [t.id, t]));
-    for (const t of rows) {
-      if (!isOffset(t) || !t.occurred_on.startsWith(month.slice(0, 7))) continue;
-      const original = byId.get(t.refund_of_id as string);
-      if (!original?.category_id) continue;
-      map.set(original.category_id, (map.get(original.category_id) ?? 0) - Number(t.amount));
-    }
-    return map;
-  }, [txs.data, month]);
+  const expenseCategories = useMemo(() => (categories.data ?? []).filter((c) => c.kind === 'expense'), [categories.data]);
+  const nameOf = (id: string) => expenseCategories.find((c) => c.id === id)?.name ?? '';
 
-  const budgetByCategory = useMemo(() => {
-    const map = new Map<string, { id: string; amount: number }>();
-    for (const b of budgets.data ?? []) map.set(b.category_id, { id: b.id, amount: Number(b.amount) });
+  const spent = useMemo(() => rollUp(spendInWindow(txs.data ?? [], w), expenseCategories), [txs.data, w.start, w.end, expenseCategories]); // eslint-disable-line react-hooks/exhaustive-deps
+  const history = useMemo(() => rollUp(spendInWindow(txs.data ?? [], lastThreeFullMonths(today)), expenseCategories), [txs.data, today, expenseCategories]);
+
+  const limitByCategory = useMemo(() => {
+    const map = new Map<string, Budget>();
+    for (const b of budgets.data ?? []) map.set(b.category_id, b);
     return map;
   }, [budgets.data]);
 
-  const expenseCategories = (categories.data ?? []).filter((c) => c.kind === 'expense');
-  const nameOf = (id: string) => expenseCategories.find((c) => c.id === id)?.name ?? '';
-
-  // A main category's spend includes its subcategories. Each transaction still counts once in the total.
-  const rolledUp = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const c of expenseCategories) {
-      const own = spentByCategory.get(c.id) ?? 0;
-      const children = expenseCategories
-        .filter((k) => k.parent_id === c.id)
-        .reduce((s, k) => s + (spentByCategory.get(k.id) ?? 0), 0);
-      map.set(c.id, own + children);
-    }
-    return map;
-  }, [expenseCategories, spentByCategory]);
-
-  const totalBudget = expenseCategories.reduce((s, c) => s + (budgetByCategory.get(c.id)?.amount ?? 0), 0);
-  const totalSpent = [...spentByCategory.values()].reduce((s, v) => s + v, 0);
-  const hasBudgets = totalBudget > 0;
-
-  const atRiskCount = expenseCategories.filter((c) => {
-    const b = budgetByCategory.get(c.id)?.amount;
-    return b !== undefined && b > 0 && (rolledUp.get(c.id) ?? 0) >= b * AT_RISK;
-  }).length;
-  const visibleCategories = expenseCategories.filter((c) => {
-    if (filter === 'all') return true;
-    const b = budgetByCategory.get(c.id)?.amount;
-    return b !== undefined && b > 0 && (rolledUp.get(c.id) ?? 0) >= b * AT_RISK;
+  const rows = expenseCategories.map((c) => {
+    const budget = limitByCategory.get(c.id) ?? null;
+    const amount = budget ? Number(budget.amount) : null;
+    const s = spent.get(c.id) ?? 0;
+    return {
+      c,
+      budget,
+      amount,
+      spent: s,
+      status: budgetStatus(s, amount),
+      suggestion: amount === null ? suggestedLimit(history.get(c.id) ?? 0, w) : null,
+    };
   });
 
+  const budgeted = rows.filter((r) => r.amount !== null);
+  const planned = budgeted.reduce((sum, r) => sum + (r.amount ?? 0), 0);
+  const spentBudgeted = budgeted.reduce((sum, r) => sum + r.spent, 0);
+  const overCount = rows.filter((r) => r.status === 'over').length;
+  const riskCount = rows.filter((r) => r.status === 'near' || r.status === 'over').length;
+  const noneCount = rows.filter((r) => r.status === 'none').length;
+  const visible = rows.filter((r) => {
+    if (filter === 'risk') return r.status === 'near' || r.status === 'over';
+    if (filter === 'over') return r.status === 'over';
+    if (filter === 'none') return r.status === 'none';
+    return true;
+  });
+
+  // Planning: copy last month's limits (monthly view only), and fill empty categories with suggestions.
+  const copyable = period === 'month' ? (prevBudgets.data ?? []).filter((b) => !limitByCategory.has(b.category_id)) : [];
+  const suggestable = rows.filter((r) => r.amount === null && r.suggestion !== null);
+
+  async function copyLastMonth() {
+    setCopyNote(null);
+    await save.mutateAsync({ w, rows: copyable.map((b) => ({ category_id: b.category_id, amount: Number(b.amount) })) });
+    setCopyNote(`Copied ${copyable.length} limit${copyable.length === 1 ? '' : 's'} from ${monthLabel(prev)}.`);
+  }
+
+  async function applySuggestions() {
+    setCopyNote(null);
+    await save.mutateAsync({ w, rows: suggestable.map((r) => ({ category_id: r.c.id, amount: r.suggestion as number })) });
+    setCopyNote(`Set ${suggestable.length} suggested limit${suggestable.length === 1 ? '' : 's'}.`);
+  }
+
+  const windowLabel = period === 'month' ? monthLabel(month) : period === 'year' ? `Calendar year ${year}` : `${shortDate(rangeStart)} to ${shortDate(rangeEnd)}`;
+
   return (
-    <Page
-      title="Budgets"
-      action={
-        <Select value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month">
-          {months.map((m) => (
-            <option key={m} value={m}>{monthLabel(m)}</option>
-          ))}
-        </Select>
-      }
-    >
-      {hasBudgets && (
+    <Page title="Budgets">
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <Segmented<BudgetPeriod> label="Budget period" options={PERIODS} value={period} onChange={setPeriod} />
+          {period === 'month' && (
+            <label className="grid gap-1 text-sm font-medium text-gray-900">
+              Month
+              <Select value={month} onChange={(e) => setMonth(e.target.value)}>
+                {monthOptions(today).map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+              </Select>
+            </label>
+          )}
+          {period === 'year' && (
+            <label className="grid gap-1 text-sm font-medium text-gray-900">
+              Year
+              <Select value={year} onChange={(e) => setYear(Number(e.target.value))}>
+                {[thisYear - 2, thisYear - 1, thisYear, thisYear + 1].map((y) => <option key={y} value={y}>{y}</option>)}
+              </Select>
+            </label>
+          )}
+          {period === 'custom' && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1 text-sm font-medium text-gray-900">
+                From
+                <Input type="date" value={rangeStart} onChange={(e) => setRangeStart(e.target.value)} />
+              </label>
+              <label className="grid gap-1 text-sm font-medium text-gray-900">
+                To
+                <Input type="date" value={rangeEnd} onChange={(e) => setRangeEnd(e.target.value)} />
+              </label>
+            </div>
+          )}
+        </div>
+        <p className="text-sm text-gray-600">
+          Showing {windowLabel}{rangeError ? '' : ` · ${daysInWindow(w.start, w.end)} day${daysInWindow(w.start, w.end) === 1 ? '' : 's'}`}
+        </p>
+        <ErrorText error={rangeError ? new Error(rangeError) : null} />
+      </Card>
+
+      {(budgeted.length > 0 || rows.some((r) => r.spent > 0)) && (
         <Card className="p-0">
           <div className="grid divide-y divide-gray-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
             <div className="p-5">
               <p className="text-sm text-gray-600">Planned</p>
-              <p className="mt-1 text-2xl font-medium tabular-nums">{formatINR(totalBudget)}</p>
-              <p className="text-xs text-gray-600">Monthly limits</p>
+              <p className="mt-1 text-2xl font-medium tabular-nums">{formatINR(planned)}</p>
+              <p className="text-xs text-gray-600">{budgeted.length} categor{budgeted.length === 1 ? 'y' : 'ies'} with a limit</p>
             </div>
             <div className="p-5">
               <p className="text-sm text-gray-600">Spent</p>
-              <p className="mt-1 text-2xl font-medium tabular-nums">{formatINR(totalSpent)}</p>
-              <p className="text-xs text-gray-600">In budgeted categories</p>
+              <p className="mt-1 text-2xl font-medium tabular-nums">{formatINR(spentBudgeted)}</p>
+              <p className="text-xs text-gray-600">In categories with a limit</p>
             </div>
             <div className="p-5">
-              <p className="text-sm text-gray-600">{totalSpent > totalBudget ? 'Over by' : 'Remaining'}</p>
-              <p className={`mt-1 text-2xl font-medium tabular-nums ${totalSpent > totalBudget ? 'text-red-700' : ''}`}>{formatINR(Math.abs(totalBudget - totalSpent))}</p>
-              <p className="text-xs text-gray-600">{totalBudget > 0 ? `${Math.round((totalSpent / totalBudget) * 100)}% used` : ''}</p>
+              <p className="text-sm text-gray-600">{spentBudgeted > planned ? 'Over by' : 'Remaining'}</p>
+              <p className={`mt-1 text-2xl font-medium tabular-nums ${spentBudgeted > planned ? 'text-red-700' : ''}`}>{formatINR(Math.abs(planned - spentBudgeted))}</p>
+              <p className="text-xs text-gray-600">{planned > 0 ? `${Math.round((spentBudgeted / planned) * 100)}% used` : 'Set a limit to track spending'}</p>
             </div>
           </div>
         </Card>
       )}
 
-      <div role="radiogroup" aria-label="Show budgets" className="inline-flex gap-1 rounded-xl bg-gray-100 p-1">
-        {([
-          { value: 'all', label: 'All budgets', count: expenseCategories.length },
-          { value: 'risk', label: 'At risk', count: atRiskCount },
-        ] as const).map((f) => (
-          <button
-            type="button"
-            key={f.value}
-            role="radio"
-            aria-checked={filter === f.value}
-            onClick={() => setFilter(f.value)}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium ${filter === f.value ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}
-          >
-            {f.label}
-            <span className="rounded bg-gray-100 px-1.5 text-xs tabular-nums text-gray-700">{f.count}</span>
-          </button>
-        ))}
+      <Card className="space-y-3">
+        <div>
+          <h2 className="font-medium">Plan this {period === 'month' ? 'month' : period === 'year' ? 'year' : 'range'}</h2>
+          <p className="text-sm text-gray-600">Limits are per category. A suggestion is the average monthly spend over the last 3 full months, scaled to this {period === 'month' ? 'month' : 'period'}.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {period === 'month' && (
+            <Button variant="ghost" onClick={copyLastMonth} disabled={copyable.length === 0 || save.isPending}>
+              Copy {copyable.length} limit{copyable.length === 1 ? '' : 's'} from {monthLabel(prev)}
+            </Button>
+          )}
+          <Button variant="ghost" onClick={applySuggestions} disabled={suggestable.length === 0 || save.isPending}>
+            Set {suggestable.length} suggested limit{suggestable.length === 1 ? '' : 's'}
+          </Button>
+        </div>
+        {copyNote && <p role="status" className="text-sm text-green-700">{copyNote}</p>}
+        <ErrorText error={save.error} />
+      </Card>
+
+      <div role="radiogroup" aria-label="Show budgets" className="flex gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1">
+        {FILTERS.map((f) => {
+          const count = f.value === 'all' ? rows.length : f.value === 'risk' ? riskCount : f.value === 'over' ? overCount : noneCount;
+          const selected = filter === f.value;
+          return (
+            <button
+              type="button"
+              key={f.value}
+              role="radio"
+              aria-checked={selected}
+              onClick={() => setFilter(f.value)}
+              className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium ${selected ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}
+            >
+              {f.label}
+              <span className="rounded bg-gray-100 px-1.5 text-xs tabular-nums text-gray-700">{count}</span>
+            </button>
+          );
+        })}
       </div>
 
       {(categories.isLoading || budgets.isLoading) && <ListSkeleton rows={5} label="Loading budgets" />}
       {!categories.isLoading && expenseCategories.length === 0 && <Empty>No expense categories yet. They are set up when you sign up.</Empty>}
-      {filter === 'risk' && visibleCategories.length === 0 && expenseCategories.length > 0 && (
-        <Empty>No budgets are at risk this month.</Empty>
-      )}
+      {visible.length === 0 && expenseCategories.length > 0 && <Empty>No categories match this filter.</Empty>}
 
-      {visibleCategories.length > 0 && (
+      {visible.length > 0 && (
         <Card className="p-0">
           <ul className="divide-y divide-gray-200">
-            {visibleCategories.map((c) => (
+            {visible.map((r) => (
               <BudgetRow
-                key={`${c.id}-${month}`}
-                categoryId={c.id}
-                name={c.parent_id ? `${nameOf(c.parent_id)} › ${c.name}` : c.name}
-                month={month}
-                budgetId={budgetByCategory.get(c.id)?.id ?? null}
-                budget={budgetByCategory.get(c.id)?.amount ?? null}
-                spent={rolledUp.get(c.id) ?? 0}
+                key={`${r.c.id}-${w.period}-${w.start}-${w.end}`}
+                w={w}
+                categoryId={r.c.id}
+                name={r.c.parent_id ? `${nameOf(r.c.parent_id)} › ${r.c.name}` : r.c.name}
+                budget={r.budget}
+                amount={r.amount}
+                spent={r.spent}
+                status={r.status}
+                suggestion={r.suggestion}
               />
             ))}
           </ul>
@@ -167,41 +251,62 @@ export function Budgets() {
   );
 }
 
-function BudgetRow({ categoryId, name, month, budgetId, budget, spent }: {
-  categoryId: string; name: string; month: string; budgetId: string | null; budget: number | null; spent: number;
+/** The current month and the 11 months before it. */
+function monthOptions(today: string): string[] {
+  const [y, m] = today.split('-').map(Number);
+  const list: string[] = [];
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(Date.UTC(y, m - 1 - i, 1));
+    list.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-01`);
+  }
+  return list;
+}
+
+function BudgetRow({ w, categoryId, name, budget, amount, spent, status, suggestion }: {
+  w: BudgetWindow; categoryId: string; name: string; budget: Budget | null; amount: number | null; spent: number;
+  status: BudgetStatus; suggestion: number | null;
 }) {
-  const [value, setValue] = useState<string>(budget === null ? '' : String(budget));
-  const save = useSaveBudget();
+  const [value, setValue] = useState<string>(amount === null ? '' : String(amount));
+  const save = useSaveBudgets();
   const remove = useDeleteBudget();
-  const over = budget !== null && spent > budget;
-  const share = budget ? Math.min(100, (spent / budget) * 100) : 0;
+  const share = amount ? Math.min(100, (spent / amount) * 100) : 0;
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const amount = Number(value);
     if (!value) {
-      if (budgetId) remove.mutate(budgetId);
+      if (budget) remove.mutate(budget.id);
       return;
     }
-    if (!Number.isFinite(amount) || amount <= 0) return;
-    save.mutate({ category_id: categoryId, month, amount: Math.round(amount * 100) / 100 });
+    const n = Number(value);
+    if (!Number.isFinite(n) || n <= 0) return;
+    save.mutate({ w, rows: [{ category_id: categoryId, amount: Math.round(n * 100) / 100 }] });
   }
 
-  const dirty = value !== (budget === null ? '' : String(budget));
+  const dirty = value !== (amount === null ? '' : String(amount));
+  const detail =
+    status === 'none'
+      ? `Spent ${formatINR(spent)} · no limit set`
+      : status === 'over'
+        ? `Over by ${formatINR(spent - (amount ?? 0))} of ${formatINR(amount ?? 0)}`
+        : `${formatINR((amount ?? 0) - spent)} left of ${formatINR(amount ?? 0)}`;
 
   return (
     <li className="grid gap-3 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto] md:items-center md:gap-6">
-      <div className="min-w-0">
-        <p className="truncate font-medium">{name}</p>
-        <p className={`text-sm tabular-nums ${over ? 'font-medium text-red-700' : 'text-gray-600'}`}>
-          {budget === null ? `Spent ${formatINR(spent)}, no budget set` : over ? `Over by ${formatINR(spent - budget)}` : `${formatINR(budget - spent)} left of ${formatINR(budget)}`}
-        </p>
+      <div className="min-w-0 space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="truncate font-medium">{name}</p>
+          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_CLASS[status]}`}>{STATUS_LABEL[status]}</span>
+        </div>
+        <p className={`text-sm tabular-nums ${status === 'over' ? 'font-medium text-red-700' : 'text-gray-600'}`}>{detail}</p>
+        {amount === null && suggestion !== null && (
+          <p className="text-xs text-gray-600">Suggested {formatINR(suggestion)} from the last 3 months</p>
+        )}
       </div>
 
-      {budget !== null ? (
+      {amount !== null ? (
         <div className="flex items-center gap-3">
           <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-100" role="meter" aria-label={`${name} spent`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share)}>
-            <div className={`h-2 rounded-full ${over ? 'bg-red-700' : 'bg-blue-600'}`} style={{ width: `${share}%` }} />
+            <div className={`h-2 rounded-full ${status === 'over' ? 'bg-red-700' : status === 'near' ? 'bg-amber-600' : 'bg-blue-600'}`} style={{ width: `${share}%` }} />
           </div>
           <span className="w-10 text-right text-sm tabular-nums text-gray-600">{Math.round(share)}%</span>
         </div>
@@ -211,8 +316,8 @@ function BudgetRow({ categoryId, name, month, budgetId, budget, spent }: {
 
       <form onSubmit={onSubmit} className="flex items-end gap-2">
         <label className="grid gap-1 text-sm font-medium text-gray-900">
-          <span className="sr-only">Monthly budget for {name} (₹)</span>
-          <Input type="number" inputMode="decimal" step="0.01" min="0" placeholder="Not set" value={value} onChange={(e) => setValue(e.target.value)} />
+          <span className="sr-only">Limit for {name} (₹)</span>
+          <Input type="number" inputMode="decimal" step="0.01" min="0" placeholder={suggestion !== null ? String(suggestion) : 'Not set'} value={value} onChange={(e) => setValue(e.target.value)} />
         </label>
         <Button type="submit" variant={dirty ? 'primary' : 'ghost'} disabled={!dirty || save.isPending || remove.isPending}>
           {value ? 'Save' : 'Clear'}

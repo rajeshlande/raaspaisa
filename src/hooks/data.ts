@@ -177,29 +177,50 @@ export function usePaymentMethods() {
   });
 }
 
-export interface Budget { id: string; category_id: string; month: string; amount: number }
+export interface Budget { id: string; category_id: string; period: 'month' | 'year' | 'custom'; start_on: string; end_on: string; month: string | null; amount: number }
 
-export function useBudgets(month: string) {
+/** Budgets whose window is exactly this one (a month, a calendar year, or a custom range). */
+export function useBudgets(w: { period: string; start: string; end: string }) {
   return useQuery({
-    queryKey: ['budgets', month],
+    queryKey: ['budgets', w.period, w.start, w.end],
     queryFn: async () =>
-      unwrap<Budget[]>(await supabase.from('budgets').select('id,category_id,month,amount').eq('month', month)),
+      unwrap<Budget[]>(
+        await supabase
+          .from('budgets')
+          .select('id,category_id,period,start_on,end_on,month,amount')
+          .eq('period', w.period)
+          .eq('start_on', w.start)
+          .eq('end_on', w.end),
+      ),
   });
 }
 
-/** Creates or replaces the budget for a category in a month. */
-export function useSaveBudget() {
+export interface BudgetInput { category_id: string; amount: number }
+
+/** Creates or replaces budgets for a window. A monthly budget also sets its month. */
+export function useSaveBudgets() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ category_id, month, amount }: { category_id: string; month: string; amount: number }) => {
+    mutationFn: async ({ w, rows }: { w: { period: string; start: string; end: string }; rows: BudgetInput[] }) => {
+      if (rows.length === 0) return;
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('Not signed in');
       unwrap(
         await supabase
           .from('budgets')
-          .upsert({ user_id: auth.user.id, category_id, month, amount }, { onConflict: 'user_id,category_id,month' })
-          .select()
-          .single(),
+          .upsert(
+            rows.map((r) => ({
+              user_id: auth.user!.id,
+              category_id: r.category_id,
+              period: w.period,
+              start_on: w.start,
+              end_on: w.end,
+              month: w.period === 'month' ? w.start : null,
+              amount: r.amount,
+            })),
+            { onConflict: 'user_id,category_id,period,start_on,end_on' },
+          )
+          .select(),
       );
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['budgets'] }),

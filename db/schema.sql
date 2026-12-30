@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.18.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.19.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -882,3 +882,40 @@ begin
 end $$;
 
 insert into public.schema_version (version) values ('0.18.0') on conflict do nothing;
+
+-- Budgets for a year or a custom date range (0.19.0). Monthly budgets keep their month and now also
+-- store their start and end dates, so every budget has the same shape. A year or range has no month.
+alter table public.budgets add column if not exists period text not null default 'month';
+alter table public.budgets add column if not exists start_on date;
+alter table public.budgets add column if not exists end_on date;
+alter table public.budgets alter column month drop not null;
+
+update public.budgets
+  set start_on = month,
+      end_on = ((month + interval '1 month')::date - 1)
+  where start_on is null and month is not null;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'budgets_period_check') then
+    alter table public.budgets add constraint budgets_period_check
+      check (period in ('month', 'year', 'custom'));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'budgets_range_check') then
+    alter table public.budgets add constraint budgets_range_check
+      check (start_on is not null and end_on is not null and start_on <= end_on);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'budgets_month_period_check') then
+    alter table public.budgets add constraint budgets_month_period_check
+      check (period <> 'month' or (month is not null and month = start_on
+        and extract(day from start_on) = 1 and end_on = ((start_on + interval '1 month')::date - 1)));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'budgets_period_key') then
+    alter table public.budgets add constraint budgets_period_key
+      unique (user_id, category_id, period, start_on, end_on);
+  end if;
+end $$;
+
+create index if not exists budgets_user_period_idx on public.budgets (user_id, period, start_on);
+
+insert into public.schema_version (version) values ('0.19.0') on conflict do nothing;
