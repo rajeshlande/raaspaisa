@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MotionConfig, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { Outlet, useLocation } from 'react-router';
 
 const DESKTOP_QUERY = '(min-width: 1024px)';
@@ -32,41 +32,39 @@ export function AuthLayout() {
   const formX = desktop ? (panelRight ? '-100%' : '0%') : '0%';
 
   return (
-    <MotionConfig reducedMotion="user">
-      <main className="relative min-h-dvh overflow-hidden bg-gray-50 lg:h-dvh">
-        <motion.aside
-          aria-hidden="true"
-          initial={false}
-          animate={{ x: panelX }}
-          transition={{ duration: 0.7, ease: EASE }}
-          className="hidden overflow-hidden bg-gray-900 text-white lg:absolute lg:inset-y-0 lg:left-0 lg:flex lg:w-1/2 lg:flex-col lg:justify-between lg:p-12"
-        >
-          <img src="/logo.png" alt="" className="h-10 w-auto brightness-0 invert" />
-          <BrandIllustration />
-          <motion.div
-            key={panelRight ? 'register' : 'login'}
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.25, ease: EASE }}
-            className="space-y-3"
-          >
-            <p className="text-3xl font-medium tracking-tight">Track every rupee in one place.</p>
-            <p className="max-w-md text-sm text-gray-300">Accounts, cards, budgets, lending and investments, kept together in one app.</p>
-          </motion.div>
-        </motion.aside>
-
+    <main className="relative min-h-dvh overflow-hidden bg-gray-50 lg:h-dvh">
+      <motion.aside
+        aria-hidden="true"
+        initial={false}
+        animate={{ x: panelX }}
+        transition={{ duration: 0.7, ease: EASE }}
+        className="hidden overflow-hidden bg-gray-900 text-white lg:absolute lg:inset-y-0 lg:left-0 lg:flex lg:w-1/2 lg:flex-col lg:justify-between lg:p-12"
+      >
+        <img src="/logo.png" alt="" className="h-10 w-auto brightness-0 invert" />
+        <BrandIllustration />
         <motion.div
-          initial={false}
-          animate={{ x: formX }}
-          transition={{ duration: 0.7, ease: EASE }}
-          className="flex min-h-dvh flex-col lg:absolute lg:inset-y-0 lg:left-1/2 lg:min-h-0 lg:w-1/2"
+          key={panelRight ? 'register' : 'login'}
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.25, ease: EASE }}
+          className="space-y-3"
         >
-          <div className="flex flex-1 items-center justify-center p-4 lg:p-10">
-            <Outlet />
-          </div>
+          <p className="text-3xl font-medium tracking-tight">Track every rupee in one place.</p>
+          <p className="max-w-md text-sm text-gray-300">Accounts, cards, budgets, lending and investments, kept together in one app.</p>
         </motion.div>
-      </main>
-    </MotionConfig>
+      </motion.aside>
+
+      <motion.div
+        initial={false}
+        animate={{ x: formX }}
+        transition={{ duration: 0.7, ease: EASE }}
+        className="flex min-h-dvh flex-col lg:absolute lg:inset-y-0 lg:left-1/2 lg:min-h-0 lg:w-1/2"
+      >
+        <div className="flex flex-1 items-center justify-center p-4 lg:p-10">
+          <Outlet />
+        </div>
+      </motion.div>
+    </main>
   );
 }
 
