@@ -145,3 +145,11 @@ html[data-reduce-motion="on"] *::after {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+/* On touch screens the app handles pull-to-refresh itself (see PullToRefresh.tsx), so the browser's
+   own pull-to-refresh is turned off to avoid two indicators and a double reload. */
+@media (pointer: coarse) {
+  html {
+    overscroll-behavior-y: contain;
+  }
+}
