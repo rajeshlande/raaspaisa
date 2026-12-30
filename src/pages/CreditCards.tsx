@@ -7,6 +7,7 @@ import { balanceDelta } from '../lib/finance';
 import { todayISO } from '../lib/dates';
 import { Button, Card, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
 import { AccountLogo, BankFields, cleanOptional } from '../components/AccountParts';
+import { cleanDigits } from '../lib/accounts';
 
 interface CardStatus { label: string; tone: 'ok' | 'soon' | 'overdue' | 'none' }
 
@@ -65,6 +66,7 @@ export function CreditCards() {
         due_day: Number(f.get('due_day')),
         bank: cleanOptional(f.get('bank')),
         card_network: cleanOptional(f.get('card_network')),
+        last_digits: cleanDigits(f.get('last_digits')),
       },
       { onSuccess: () => { setOpen(false); e.currentTarget.reset(); } },
     );
@@ -156,6 +158,7 @@ function CardRow({ card, owed, limit, utilisation, status }: {
           due_day: Number(f.get('due_day')),
           bank: cleanOptional(f.get('bank')),
           card_network: cleanOptional(f.get('card_network')),
+          last_digits: cleanDigits(f.get('last_digits')),
         },
       },
       { onSuccess: () => setEditing(false) },
@@ -171,7 +174,7 @@ function CardRow({ card, owed, limit, utilisation, status }: {
             <Field label="Credit limit (₹)"><Input name="credit_limit" type="number" step="1" min="1" required defaultValue={card.credit_limit ?? ''} /></Field>
             <Field label="Billing day (1–31)"><Input name="billing_day" type="number" min="1" max="31" required defaultValue={card.billing_day ?? ''} /></Field>
             <Field label="Due day (1–31)"><Input name="due_day" type="number" min="1" max="31" required defaultValue={card.due_day ?? ''} /></Field>
-            <BankFields kind="credit_card" bank={card.bank} network={card.card_network} />
+            <BankFields kind="credit_card" bank={card.bank} network={card.card_network} lastDigits={card.last_digits} />
             <div className="flex items-end gap-2"><Button type="submit" disabled={update.isPending}>Save</Button><Button variant="ghost" type="button" onClick={() => setEditing(false)}>Cancel</Button></div>
             <div className="sm:col-span-2"><ErrorText error={update.error} /></div>
           </form>
@@ -188,7 +191,7 @@ function CardRow({ card, owed, limit, utilisation, status }: {
           <div className="flex min-w-0 items-center gap-3">
             <AccountLogo account={card} Icon={CreditCard} />
             <div className="min-w-0">
-              <p className="truncate font-medium">{card.name}</p>
+              <p className="truncate font-medium">{card.name}{card.last_digits ? <span className="font-normal text-gray-600"> ··{card.last_digits}</span> : null}</p>
               <p className={`text-sm ${toneClass[status.tone]}`}>{status.label}</p>
             </div>
           </div>

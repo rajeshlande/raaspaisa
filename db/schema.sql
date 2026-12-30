@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.17.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.18.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -863,3 +863,22 @@ create trigger investments_refs_check
   for each row execute function public.check_investment_refs();
 
 insert into public.schema_version (version) values ('0.17.0') on conflict do nothing;
+
+-- Account type and last digits (0.18.0). Type separates savings, current and similar bank accounts.
+-- Last digits (up to 6, optional) tell apart accounts or cards from the same bank and type. Display only.
+alter table public.accounts add column if not exists account_type text;
+alter table public.accounts add column if not exists last_digits text;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'accounts_account_type_check') then
+    alter table public.accounts add constraint accounts_account_type_check
+      check (account_type is null or account_type in ('savings', 'current', 'salary', 'nre', 'nro', 'other'));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'accounts_last_digits_check') then
+    alter table public.accounts add constraint accounts_last_digits_check
+      check (last_digits is null or last_digits ~ '^[0-9]{1,6}$');
+  end if;
+end $$;
+
+insert into public.schema_version (version) values ('0.18.0') on conflict do nothing;

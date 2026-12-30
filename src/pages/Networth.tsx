@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router';
+import { accountLabel } from '../lib/accounts';
 import { useAccountTotals, useAccounts, useContacts, useLoanPayments, useLoans, type Account } from '../hooks/data';
 import { loanState } from '../lib/lending';
 import { balanceDelta } from '../lib/finance';
@@ -33,9 +34,9 @@ export function Networth() {
       const balance = Number(a.opening_balance) + (balanceByAccount.get(a.id) ?? 0);
       if (a.kind === 'credit_card') {
         // A card balance below zero is money owed on the card.
-        if (balance < 0) lLines.push({ id: a.id, label: a.name, sub: 'Card balance owed', amount: -balance });
+        if (balance < 0) lLines.push({ id: a.id, label: accountLabel(a), sub: 'Card balance owed', amount: -balance });
       } else if (balance !== 0) {
-        aLines.push({ id: a.id, label: a.name, sub: kindLabel(a), amount: balance });
+        aLines.push({ id: a.id, label: accountLabel(a), sub: kindLabel(a), amount: balance });
       }
     }
     const nameOf = (id: string) => contacts.data?.find((c) => c.id === id)?.name ?? 'Contact';

@@ -7,7 +7,7 @@ export type Relation = 'family' | 'friend' | 'colleague' | 'other';
 export type TxKind = 'income' | 'expense';
 
 export type CardNetwork = 'visa' | 'mastercard' | 'rupay' | 'amex' | 'other';
-export interface Account { id: string; name: string; kind: AccountKind; opening_balance: number; credit_limit: number | null; billing_day: number | null; due_day: number | null; bank: string | null; card_network: CardNetwork | null }
+export interface Account { id: string; name: string; kind: AccountKind; opening_balance: number; credit_limit: number | null; billing_day: number | null; due_day: number | null; bank: string | null; card_network: CardNetwork | null; account_type: string | null; last_digits: string | null }
 export interface Contact { id: string; name: string; phone: string | null; relation: Relation | null }
 export interface Category { id: string; name: string; kind: TxKind; parent_id: string | null }
 export interface Transaction {
@@ -33,7 +33,7 @@ export function useAccounts() {
   return useQuery({
     queryKey: ['accounts'],
     queryFn: async () =>
-      unwrap<Account[]>(await supabase.from('accounts').select('id,name,kind,opening_balance,credit_limit,billing_day,due_day,bank,card_network').order('name')),
+      unwrap<Account[]>(await supabase.from('accounts').select('id,name,kind,opening_balance,credit_limit,billing_day,due_day,bank,card_network,account_type,last_digits').order('name')),
   });
 }
 

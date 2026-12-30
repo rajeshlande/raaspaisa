@@ -18,6 +18,9 @@ Each release below notes the schema version it needs.
 - Contacts redesigned as a people list: filter tabs by relation with counts, a search by name or phone, rows with a status chip (Owes you, You owe, Overdue, Settled) and the balance. Loans, payments and settlements work as before. Delete moved into the expanded row.
 - Settings rebuilt as sections with their own sidebar: Profile (name, email, password, sign out), Appearance (Light, Dark, Match system; Density; Reduce motion, all saved on this device), and General (default account, sidebar, categories link, versions). `/profile` now redirects to `/settings/profile`.
 - Settings navigation: Profile, Appearance and General are tabs with icons across the top, as in the reference screens. Each screen has a title and a one-line description. Profile fields are stacked in one card with dividers. Theme and density options are unchanged.
+- Lending / Borrowing: each outstanding loan has an Add transaction button (records a repayment) and a Settle button (records the amount received; the rest is written off and the loan closes).
+- Bank accounts: an Account type (Savings, Current, Salary, NRE, NRO, Other) and optional last digits (up to 6). Shown on the Accounts screen and in lists, so accounts from the same bank can be told apart.
+- Credit cards: optional last digits, shown beside the card name and in lists on other screens together with the network badge (VISA, MC, RuPay, AMEX). Schema 0.18.0 adds `accounts.account_type` and `accounts.last_digits`; run `db/schema.sql` in Supabase.
 - Settings Sign-in: the password is a row with a Change password button, and the form opens beneath it.
 - Dashboard redesigned: a period dropdown (All dates by default, Month, Date range), a summary strip with net cash flow, income, expenses and transfers, the cash flow chart beside "Where the money went", and recent transactions below. Total balance moves to the header. Calculations are unchanged.
 

@@ -7,7 +7,8 @@ import {
 import { formatINR } from '../lib/format';
 import { balanceDelta } from '../lib/finance';
 import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
-import { AccountLogo, BankFields, cleanOptional, takesBank, takesNetwork } from '../components/AccountParts';
+import { AccountLogo, BankFields, cleanOptional, takesBank, takesDigits, takesNetwork, takesType } from '../components/AccountParts';
+import { accountTypeLabel, cleanDigits } from '../lib/accounts';
 
 const KINDS: { value: AccountKind; label: string; icon: LucideIcon }[] = [
   { value: 'bank', label: 'Bank', icon: Landmark },
@@ -58,6 +59,8 @@ export function Accounts() {
         opening_balance: Number(f.get('opening_balance') || 0),
         bank: takesBank(addKind) ? cleanOptional(f.get('bank')) : null,
         card_network: takesNetwork(addKind) ? cleanOptional(f.get('card_network')) : null,
+        account_type: takesType(addKind) ? cleanOptional(f.get('account_type')) : null,
+        last_digits: takesDigits(addKind) ? cleanDigits(f.get('last_digits')) : null,
       },
       { onSuccess: () => { setOpen(false); setAddKind('bank'); e.currentTarget.reset(); } },
     );
@@ -136,6 +139,8 @@ function AccountRow({ account, balance, txCount }: { account: Account; balance: 
           opening_balance: Number(f.get('opening_balance') || 0),
           bank: takesBank(editKind) ? cleanOptional(f.get('bank')) : null,
           card_network: takesNetwork(editKind) ? cleanOptional(f.get('card_network')) : null,
+          account_type: takesType(editKind) ? cleanOptional(f.get('account_type')) : null,
+          last_digits: takesDigits(editKind) ? cleanDigits(f.get('last_digits')) : null,
         },
       },
       { onSuccess: () => setEditing(false) },
@@ -154,7 +159,7 @@ function AccountRow({ account, balance, txCount }: { account: Account; balance: 
         <form onSubmit={onSave} className="grid gap-4 sm:grid-cols-2">
           <Field label="Name"><Input name="name" required maxLength={80} defaultValue={account.name} /></Field>
           <div className="sm:col-span-2"><ChipGroup label="Type" options={KINDS.map((k) => ({ value: k.value, label: k.label }))} value={editKind} onChange={setEditKind} /></div>
-          <BankFields kind={editKind} bank={account.bank} network={account.card_network} />
+          <BankFields kind={editKind} bank={account.bank} network={account.card_network} accountType={account.account_type} lastDigits={account.last_digits} />
           <Field label="Opening balance (₹)"><Input name="opening_balance" type="number" step="0.01" defaultValue={Number(account.opening_balance)} /></Field>
           <div className="flex items-end gap-2">
             <Button type="submit" disabled={update.isPending}>Save</Button>
@@ -187,7 +192,7 @@ function AccountRow({ account, balance, txCount }: { account: Account; balance: 
       <AccountLogo account={account} Icon={Icon} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{account.name}</p>
-        <p className="truncate text-sm text-gray-600">{account.bank ? `${account.bank} · ` : ''}{info.label} · {txCount} transaction{txCount === 1 ? '' : 's'}</p>
+        <p className="truncate text-sm text-gray-600">{[account.bank, accountTypeLabel(account.account_type), info.label, account.last_digits ? `··${account.last_digits}` : null].filter(Boolean).join(' · ')} · {txCount} transaction{txCount === 1 ? '' : 's'}</p>
         <p className="mt-1 font-medium tabular-nums md:hidden">{formatINR(balance)}</p>
       </div>
       <p className="hidden shrink-0 text-right font-medium tabular-nums md:block md:w-40">{formatINR(balance)}</p>

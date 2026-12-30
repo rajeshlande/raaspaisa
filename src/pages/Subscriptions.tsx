@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
+import { accountLabel } from '../lib/accounts';
 import {
   useAccounts, useCreateMutation, useDeleteMutation, useLinkRenewal, useRecordRenewal, useSubscriptions,
   useTransactionsSince, useUpdateMutation, type Cycle, type Subscription, type SubscriptionCategory, type SubscriptionStatus,
@@ -57,7 +58,7 @@ export function Subscriptions() {
     cancelled: list.filter((s) => s.status === 'cancelled').length,
   };
   const shown = list.filter((s) => s.status === tab && (category === 'all' || s.category === category));
-  const accountName = (id: string | null) => (accounts.data ?? []).find((a) => a.id === id)?.name ?? '';
+  const accountName = (id: string | null) => { const a = (accounts.data ?? []).find((x) => x.id === id); return a ? accountLabel(a) : ''; };
 
   function onCreate(v: SubscriptionValues) {
     create.mutate({ ...v, status: 'active' }, { onSuccess: () => setOpen(false) });
@@ -255,7 +256,7 @@ function RecordPayment({ sub, accounts, onDone }: { sub: Subscription; accounts:
       <Field label="Paid from">
         <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
           <option value="">Choose one</option>
-          {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          {accounts.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
         </Select>
       </Field>
       <Field label="Amount paid (₹, incl. GST)"><Input type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
@@ -397,7 +398,7 @@ function SubscriptionForm({ initial, accounts, onSubmit, busy, error, submitLabe
       <Field label="Paid from (optional)">
         <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
           <option value="">Not set</option>
-          {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          {accounts.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
         </Select>
       </Field>
       <Field label="Cancel by (optional)"><Input type="date" value={cancelBy} onChange={(e) => setCancelBy(e.target.value)} /></Field>
