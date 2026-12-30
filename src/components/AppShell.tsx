@@ -38,7 +38,7 @@ export const MENU_SECTIONS: MenuSection[] = [
   {
     title: 'Account',
     items: [
-      { to: '/profile', label: 'Profile', icon: UserCircle },
+      { to: '/settings/profile', label: 'Profile', icon: UserCircle },
       { to: '/settings', label: 'Settings', icon: Settings },
     ],
   },
@@ -151,7 +151,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <div className="shrink-0 border-t border-gray-200 p-2">
           <Link
-            to="/profile"
+            to="/settings/profile"
             aria-label={`Account: ${displayName}${email ? `, ${email}` : ''}`}
             title={collapsed ? `${displayName}${email ? ` (${email})` : ''}` : undefined}
             className={`flex min-h-11 items-center gap-3 rounded-lg hover:bg-gray-50 ${collapsed ? 'justify-center' : 'px-2 py-1.5'}`}

@@ -12,13 +12,12 @@ import { AddTransaction } from './pages/AddTransaction';
 import { Accounts } from './pages/Accounts';
 import { Contacts } from './pages/Contacts';
 import { Configuration } from './pages/Configuration';
-import { Profile } from './pages/Profile';
 import { Reports } from './pages/Reports';
 import { Lending } from './pages/Lending';
 import { Networth } from './pages/Networth';
 import { CreditCards } from './pages/CreditCards';
 import { Budgets } from './pages/Budgets';
-import { Settings } from './pages/Settings';
+import { SettingsPage } from './pages/settings/SettingsPage';
 import { NotFound } from './pages/NotFound';
 
 function Protected({ children }: { children: React.ReactNode }) {
@@ -57,8 +56,8 @@ export function App() {
       <Route path="/networth" element={<Protected><Networth /></Protected>} />
       <Route path="/lending" element={<Protected><Lending /></Protected>} />
       <Route path="/reports" element={<Protected><Reports /></Protected>} />
-      <Route path="/settings" element={<Protected><Settings /></Protected>} />
-      <Route path="/profile" element={<Protected><Profile /></Protected>} />
+      <Route path="/settings/*" element={<Protected><SettingsPage /></Protected>} />
+      <Route path="/profile" element={<Navigate to="/settings/profile" replace />} />
       <Route path="/home" element={<Navigate to="/" replace />} />
       <Route path="*" element={<NotFound />} />
     </Routes>

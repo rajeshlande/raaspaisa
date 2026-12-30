@@ -13,6 +13,7 @@ Each release below notes the schema version it needs.
 
 ### Changed
 
+- Settings rebuilt as sections with their own sidebar: Profile (name, email, password, sign out), Appearance (Light, Dark, Match system; Density; Reduce motion, all saved on this device), and General (default account, sidebar, categories link, versions). `/profile` now redirects to `/settings/profile`.
 - Dashboard redesigned: a period dropdown (All dates by default, Month, Date range), a summary strip with net cash flow, income, expenses and transfers, the cash flow chart beside "Where the money went", and recent transactions below. Total balance moves to the header. Calculations are unchanged.
 
 ### Added

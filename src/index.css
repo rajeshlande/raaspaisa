@@ -127,3 +127,21 @@ html {
   .landing-skeleton { animation: none; }
   .landing-fade-in { animation: landing-fade-opacity 400ms ease-out both; }
 }
+
+/* Settings: density and reduced motion, saved on this device (see src/lib/appearance.ts). */
+html[data-density="compact"] main li.py-3 {
+  padding-top: 0.4rem;
+  padding-bottom: 0.4rem;
+}
+html[data-density="compact"] main li.py-4 {
+  padding-top: 0.6rem;
+  padding-bottom: 0.6rem;
+}
+html[data-reduce-motion="on"] *,
+html[data-reduce-motion="on"] *::before,
+html[data-reduce-motion="on"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
