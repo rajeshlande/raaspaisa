@@ -13,6 +13,7 @@ Each release below notes the schema version it needs.
 
 ### Changed
 
+- Sign in and create account redesigned: a brand panel with an abstract savings graphic sits on the left for sign in and slides to the right on create account (desktop). On mobile the graphic is removed and the logo sits above the form. Motion is turned off when reduced motion is on.
 - Credit cards: each card is drawn as a card (bank logo, network logo, card name, due date) with its limit, last statement amount (the bill) and owed amount. Add a last statement amount, statement date and card colour (blue, teal, violet, rose or graphite). Schema 0.20.0 adds these to accounts. RuPay and other networks show as text. On a mouse, the card tilts and catches a light shine as the pointer moves over it; touch screens and reduced-motion settings keep it flat.
 - Side menu: Profile removed from the Account section. Profile is reached from Settings. Settings stays in the menu.
 - Accounts screen: a single list with the balance column, an Edit button per account, and a total balance row at the foot. Delete moved into the edit form, behind the same confirmation. Balances are unchanged.
