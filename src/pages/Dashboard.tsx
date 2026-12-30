@@ -101,131 +101,213 @@ export function Dashboard() {
   const loaded = !txs.isPending && !accounts.isPending;
   const hasData = inPeriod.length > 0;
 
+  const [chartMode, setChartMode] = useState<'cumulative' | 'daily'>('cumulative');
+  const series = useMemo(() => {
+    const byDay = new Map<string, number>();
+    for (const t of inPeriod) {
+      if (t.kind === 'transfer') continue;
+      const v = t.kind === 'income' ? Number(t.amount) : -Number(t.amount);
+      byDay.set(t.occurred_on, (byDay.get(t.occurred_on) ?? 0) + v);
+    }
+    let running = 0;
+    return [...byDay.keys()].sort().map((day) => {
+      const daily = byDay.get(day) ?? 0;
+      running += daily;
+      return { day, daily, cumulative: running };
+    });
+  }, [inPeriod]);
+
+  const transfers = inPeriod.filter((t) => t.kind === 'transfer');
+  const transferTotal = transfers.reduce((s, t) => s + Number(t.amount), 0);
+  const incomeCount = inPeriod.filter((t) => t.kind === 'income').length;
+  const expenseCount = inPeriod.filter((t) => t.kind === 'expense').length;
+  const accountName = (id: string) => (accounts.data ?? []).find((a) => a.id === id)?.name ?? '';
+
   return (
     <section className="mx-auto w-full max-w-[1600px] space-y-6 p-4 md:p-8 xl:px-10">
-      <header className="flex items-end justify-between gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-sm text-base-content/70">{now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-          <h1 className="text-2xl font-medium">{greeting(now.getHours())}</h1>
+          <h1 className="text-2xl font-medium text-gray-900">Overview</h1>
+          <p className="text-sm text-gray-600">{greeting(now.getHours())} · {now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         </div>
-        <Link to="/transactions/new" className="btn btn-primary btn-md shrink-0 md:hidden">
-          <Plus size={18} aria-hidden="true" />Add
-        </Link>
-      </header>
-
-      <div className="card bg-base-100 border border-base-300 shadow-none">
-        <div className="card-body gap-4 p-5">
+        <div className="flex flex-wrap items-center gap-2">
           <Segmented<PeriodMode>
             label="Period"
             value={mode}
             onChange={setMode}
             options={[{ value: 'month', label: 'Month' }, { value: 'range', label: 'Date range' }]}
           />
-          {mode === 'month' ? (
-            <Field label="Month">
-              <Input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+          <Link to="/transactions/new" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-gray-900 px-4 text-sm font-medium text-white hover:bg-gray-800">
+            <Plus size={18} aria-hidden="true" />Add transaction
+          </Link>
+        </div>
+      </header>
+
+      <div className="grid gap-4 rounded-xl border border-gray-200 bg-white p-4 md:grid-cols-2">
+        {mode === 'month' ? (
+          <Field label="Month">
+            <Input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+          </Field>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="From">
+              <Input type="date" value={rangeFrom} max={rangeTo} onChange={(e) => e.target.value && setRangeFrom(e.target.value)} />
             </Field>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="From">
-                <Input type="date" value={rangeFrom} max={rangeTo} onChange={(e) => e.target.value && setRangeFrom(e.target.value)} />
-              </Field>
-              <Field label="To">
-                <Input type="date" value={rangeTo} min={rangeFrom} onChange={(e) => e.target.value && setRangeTo(e.target.value)} />
-              </Field>
-            </div>
-          )}
+            <Field label="To">
+              <Input type="date" value={rangeTo} min={rangeFrom} onChange={(e) => e.target.value && setRangeTo(e.target.value)} />
+            </Field>
+          </div>
+        )}
+        <div className="self-end text-sm text-gray-600">
+          Showing <span className="font-medium text-gray-900">{periodLabel}</span>
           <ErrorText error={rangeError ? new Error(rangeError) : null} />
-          <p className="text-sm text-base-content/70">Showing <span className="font-medium text-base-content">{periodLabel}</span></p>
         </div>
       </div>
 
-      <div className="stats stats-vertical w-full border border-base-300 bg-base-100 shadow-none sm:stats-horizontal">
-        <div className="stat">
-          <p className="stat-title">Total balance</p>
-          <p className="stat-value text-3xl tabular-nums">{loaded ? formatINR(balance) : <Skeleton className="h-9 w-40" />}</p>
-          <p className="stat-desc whitespace-normal">All accounts, all dates. Transfers do not change this total.</p>
-        </div>
-        <div className="stat">
-          <p className="stat-title">Income</p>
-          <p className="stat-value text-xl tabular-nums">{loaded ? formatINR(income) : <Skeleton className="h-7 w-24" />}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-title">Spent</p>
-          <p className="stat-value text-xl tabular-nums">{loaded ? formatINR(expense) : <Skeleton className="h-7 w-24" />}</p>
-        </div>
-        <div className="stat">
-          <p className="stat-title">Net</p>
-          <p className={`stat-value text-xl tabular-nums ${net >= 0 ? 'text-success' : 'text-error'}`}>{loaded ? <>{net >= 0 ? '+' : '−'}{formatINR(Math.abs(net))}</> : <Skeleton className="h-7 w-24" />}</p>
-        </div>
+      {/* Stats strip */}
+      <div className="grid grid-cols-2 divide-x divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-200 bg-white lg:grid-cols-5 lg:divide-y-0">
+        <Stat label="Total balance" sub="All accounts, all dates" value={loaded ? formatINR(balance) : null} />
+        <Stat label="Net cash flow" sub={`${inPeriod.length} transactions`} value={loaded ? `${net >= 0 ? '+' : '−'}${formatINR(Math.abs(net))}` : null} tone={net >= 0 ? 'text-green-700' : 'text-red-700'} />
+        <Stat label="Income" sub={`${incomeCount} transaction${incomeCount === 1 ? '' : 's'}`} value={loaded ? formatINR(income) : null} tone="text-green-700" />
+        <Stat label="Expenses" sub={`${expenseCount} transaction${expenseCount === 1 ? '' : 's'}`} value={loaded ? formatINR(expense) : null} />
+        <Stat label="Transfers" sub={`${transfers.length} transaction${transfers.length === 1 ? '' : 's'}, not counted above`} value={loaded ? formatINR(transferTotal) : null} />
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-2 xl:items-start">
-      <div className="card bg-base-100 border border-base-300 shadow-none">
-        <div className="card-body p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="card-title text-base font-medium">Where the money went</h2>
-            <Link className="link link-hover text-sm" to="/reports">Reports</Link>
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Cash flow */}
+        <section aria-labelledby="cashflow-heading" className="rounded-xl border border-gray-200 bg-white p-5 lg:col-span-2">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h2 id="cashflow-heading" className="font-medium">Cash flow</h2>
+            <div role="radiogroup" aria-label="Chart view" className="inline-flex gap-1 rounded-lg bg-gray-100 p-1">
+              {(['cumulative', 'daily'] as const).map((v) => (
+                <button
+                  type="button"
+                  key={v}
+                  role="radio"
+                  aria-checked={chartMode === v}
+                  onClick={() => setChartMode(v)}
+                  className={`min-h-9 rounded-md px-3 text-sm font-medium ${chartMode === v ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600'}`}
+                >
+                  {v === 'cumulative' ? 'Cumulative' : 'Daily'}
+                </button>
+              ))}
+            </div>
           </div>
           {!loaded ? (
-            <ListSkeleton rows={3} label="Loading spending" />
-          ) : topSpend.length === 0 ? (
-            <p className="text-sm text-base-content/70">No spending in this period.</p>
+            <Skeleton className="h-56 w-full" />
+          ) : series.length < 2 ? (
+            <Empty>Not enough transactions in this period to draw a line.</Empty>
           ) : (
-            <ul className="grid gap-4">
+            <CashFlowChart series={series} mode={chartMode} />
+          )}
+        </section>
+
+        {/* Spending by category */}
+        <section aria-labelledby="spend-heading" className="rounded-xl border border-gray-200 bg-white p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 id="spend-heading" className="font-medium">Where the money went</h2>
+            <Link className="text-sm text-gray-600 hover:text-gray-900" to="/reports">Reports</Link>
+          </div>
+          {!loaded ? (
+            <ListSkeleton rows={4} label="Loading spending" />
+          ) : topSpend.length === 0 ? (
+            <p className="text-sm text-gray-600">No spending in this period.</p>
+          ) : (
+            <ul className="space-y-4">
               {topSpend.map((row) => (
                 <li key={row.name}>
-                  <div className="mb-1 flex justify-between text-sm">
-                    <span className="truncate pr-3">{row.name}</span>
-                    <span className="shrink-0 tabular-nums">{formatINR(row.total)}</span>
+                  <div className="mb-1.5 flex justify-between gap-3 text-sm">
+                    <span className="truncate">{row.name}</span>
+                    <span className="shrink-0 tabular-nums text-gray-600">{formatINR(row.total)}</span>
                   </div>
-                  <div
-                    className="progress h-2"
-                    role="presentation"
-                  >
-                    <div
-                      className="progress-bar progress-primary"
-                      style={{ width: `${Math.max(4, (row.total / topMax) * 100)}%` }}
-                    />
+                  <div className="h-2 overflow-hidden rounded-full bg-gray-100" role="presentation">
+                    <div className="h-2 rounded-full bg-blue-600" style={{ width: `${Math.max(4, (row.total / topMax) * 100)}%` }} />
                   </div>
                 </li>
               ))}
             </ul>
           )}
-        </div>
+        </section>
       </div>
 
-      <div className="card bg-base-100 border border-base-300 shadow-none">
-        <div className="card-body p-5">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="card-title text-base font-medium">Recent transactions</h2>
-            <Link className="link link-hover text-sm" to="/transactions">View all</Link>
-          </div>
-          {!loaded ? (
-            <ListSkeleton rows={4} label="Loading transactions" />
-          ) : !hasData ? (
-            <Empty>No transactions in this period. Try another month or range, or add one with +.</Empty>
-          ) : (
-            <ul className="divide-y divide-base-300">
-              {recent.map((t) => {
-                const cat = t.category_id ? catById.get(t.category_id) : undefined;
-                const label = t.kind === 'transfer' ? 'Transfer' : cat?.name ?? (t.kind === 'income' ? 'Income' : 'Expense');
-                const sign = t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−';
-                return (
-                  <li key={t.id} className="flex items-center justify-between gap-3 py-3 text-sm">
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">{t.note || label}</p>
-                      <p className="truncate text-xs text-base-content/70">{label} · {shortDate(t.occurred_on)}</p>
-                    </div>
-                    <span className={`shrink-0 tabular-nums ${t.kind === 'income' ? 'text-success' : ''}`}>{sign}{formatINR(t.amount)}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+      {/* Recent transactions */}
+      <section aria-labelledby="recent-heading" className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+        <div className="flex items-center justify-between px-5 py-4">
+          <h2 id="recent-heading" className="font-medium">Recent transactions</h2>
+          <Link className="text-sm text-gray-600 hover:text-gray-900" to="/transactions">All transactions</Link>
         </div>
-      </div>
-      </div>
+        {!loaded ? (
+          <div className="px-5 pb-5"><ListSkeleton rows={4} label="Loading transactions" /></div>
+        ) : !hasData ? (
+          <div className="px-5 pb-5"><Empty>No transactions in this period. Try another month or range, or add one with +.</Empty></div>
+        ) : (
+          <ul className="divide-y divide-gray-200 border-t border-gray-200">
+            {recent.map((t) => {
+              const cat = t.category_id ? catById.get(t.category_id) : undefined;
+              const label = t.kind === 'transfer' ? 'Transfer' : cat?.name ?? (t.kind === 'income' ? 'Income' : 'Expense');
+              const sign = t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−';
+              return (
+                <li key={t.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{t.note || label}</p>
+                    <p className="truncate text-gray-600">{shortDate(t.occurred_on)} · {accountName(t.account_id)} · {label}</p>
+                  </div>
+                  <span className={`shrink-0 tabular-nums font-medium ${t.kind === 'income' ? 'text-green-700' : ''}`}>{sign}{formatINR(Number(t.amount))}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
     </section>
+  );
+}
+
+function Stat({ label, sub, value, tone = '' }: { label: string; sub: string; value: string | null; tone?: string }) {
+  return (
+    <div className="p-5">
+      <p className="text-sm text-gray-600">{label}</p>
+      <p className={`mt-1 text-2xl font-medium tabular-nums ${tone}`}>{value ?? <Skeleton className="h-7 w-28" />}</p>
+      <p className="mt-1 text-xs text-gray-600">{sub}</p>
+    </div>
+  );
+}
+
+/** Line chart of net cash flow. Cumulative runs from zero at the start of the period; daily shows each day's net. */
+function CashFlowChart({ series, mode }: { series: { day: string; daily: number; cumulative: number }[]; mode: 'cumulative' | 'daily' }) {
+  const W = 640;
+  const H = 200;
+  const PAD_X = 8;
+  const PAD_Y = 12;
+  const values = series.map((p) => (mode === 'cumulative' ? p.cumulative : p.daily));
+  const min = Math.min(0, ...values);
+  const max = Math.max(0, ...values);
+  const span = max - min || 1;
+  const x = (i: number) => PAD_X + (i / (series.length - 1)) * (W - PAD_X * 2);
+  const y = (v: number) => PAD_Y + (1 - (v - min) / span) * (H - PAD_Y * 2);
+  const line = values.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const area = `${line} L${x(values.length - 1).toFixed(1)},${y(0).toFixed(1)} L${x(0).toFixed(1)},${y(0).toFixed(1)} Z`;
+  const last = values[values.length - 1];
+  const first = series[0].day;
+  const lastDay = series[series.length - 1].day;
+  const shortDay = (iso: string) => {
+    const [yy, mm, dd] = iso.split('-').map(Number);
+    return new Date(yy, mm - 1, dd).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  };
+
+  return (
+    <div>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${mode === 'cumulative' ? 'Cumulative' : 'Daily'} net cash flow from ${shortDay(first)} to ${shortDay(lastDay)}. Latest ${formatINR(Math.abs(last))}${last < 0 ? ' negative' : ''}.`} className="w-full">
+        <line x1={PAD_X} x2={W - PAD_X} y1={y(0)} y2={y(0)} className="stroke-gray-300" strokeDasharray="4 4" />
+        {mode === 'cumulative' && <path d={area} className="fill-blue-600/10" />}
+        <path d={line} fill="none" className="stroke-blue-600" strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        <circle cx={x(values.length - 1)} cy={y(last)} r={4} className="fill-blue-600" />
+      </svg>
+      <div className="mt-2 flex justify-between text-xs tabular-nums text-gray-600">
+        <span>{shortDay(first)}</span>
+        <span>{formatINR(max)} high · {formatINR(min)} low</span>
+        <span>{shortDay(lastDay)}</span>
+      </div>
+    </div>
   );
 }

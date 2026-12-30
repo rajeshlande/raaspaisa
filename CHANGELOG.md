@@ -24,6 +24,7 @@ Each release below notes the schema version it needs.
 
 ### Changed
 
+- Dashboard redesigned as an Overview: a stats strip (total balance, net cash flow, income, expenses, transfers, each with its transaction count), a cash flow chart with Cumulative and Daily views, a spending breakdown, and a recent transactions list with account names. The layout was rebuilt from screenshots of another template; the code and data are our own.
 - Desktop layout uses the full width of the screen (up to 1600px on very large monitors). On wide screens the Dashboard shows Where the money went and Recent transactions side by side. Phones and tablets keep the single-column layout. Forms such as Add Transaction stay narrow.
 - Transactions: filter tabs with counts (All, Income, Expenses, Transfers), a period filter, a table on desktop, totals and pagination at the bottom.
 - Budgets: a summary strip (Planned, Spent, Remaining), a month dropdown, All and At risk tabs (at 90% of the limit or more), and budget rows with a progress bar.
