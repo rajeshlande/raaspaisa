@@ -63,7 +63,7 @@ After running it, check the version:
 select version from schema_version order by version;
 ```
 
-The current version is **0.14.0**. Versions are recorded as the schema grew:
+The current version is **0.15.0**. Versions are recorded as the schema grew:
 
 | Version | Adds |
 | --- | --- |
@@ -81,6 +81,7 @@ The current version is **0.14.0**. Versions are recorded as the schema grew:
 | 0.12.0 | Ownership checks: transactions, loans, and loan payments can only reference records the same user owns |
 | 0.13.0 | Pasted bank messages: a `pending_messages` table, owner-only, linked only to the same user's transactions |
 | 0.14.0 | Refunds, cashback and bonuses: income linked to a purchase reduces its cost; new income categories for India; reward points ledger |
+| 0.15.0 | Bank and card network on accounts, for the logo tile on the Accounts screen |
 
 ## Versioning
 

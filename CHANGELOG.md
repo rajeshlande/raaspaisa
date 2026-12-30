@@ -20,6 +20,7 @@ Each release below notes the schema version it needs.
 
 ### Added
 
+- Bank and card logos on the Accounts screen. Choose a bank (HDFC, ICICI, Axis and HSBC show their brand icon; other Indian banks show a letter tile) and, for credit cards, a card network shown as a text badge (VISA, MC, RuPay, AMEX). Uses the CC0 `simple-icons` set. Schema 0.15.0 adds `bank` and `card_network` to accounts; run `db/schema.sql` in Supabase.
 - Refunds, cashback and reward credits: an income entry can point to the purchase it reduces. That purchase shows its net cost on the Dashboard, Reports and Budgets. These credits are not counted as income.
 - New income categories for India, added for new and existing users: Refund, Cashback, Bonus, Reward points, Tax refund, GST refund, Insurance claim and Dividend (Interest and Salary are unchanged).
 - Rewards page: points balance per card, add points earned, and redeem points as a credit against a purchase.

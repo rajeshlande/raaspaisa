@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.14.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.15.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -708,3 +708,19 @@ create trigger reward_points_refs_check
   for each row execute function public.check_reward_point_refs();
 
 insert into public.schema_version (version) values ('0.14.0') on conflict do nothing;
+
+-- Bank and card network on accounts (0.15.0). Both optional. They only choose the logo tile on the Accounts screen.
+alter table public.accounts add column if not exists bank text;
+alter table public.accounts add column if not exists card_network text;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'accounts_bank_check') then
+    alter table public.accounts add constraint accounts_bank_check check (bank is null or char_length(bank) between 1 and 60);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'accounts_card_network_check') then
+    alter table public.accounts add constraint accounts_card_network_check check (card_network is null or card_network in ('visa', 'mastercard', 'rupay', 'amex', 'other'));
+  end if;
+end $$;
+
+insert into public.schema_version (version) values ('0.15.0') on conflict do nothing;

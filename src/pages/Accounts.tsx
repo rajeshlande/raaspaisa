@@ -6,7 +6,8 @@ import {
 } from '../hooks/data';
 import { formatINR } from '../lib/format';
 import { balanceDelta } from '../lib/finance';
-import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
+import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton, Select } from '../components/ui';
+import { BANKS, CARD_NETWORKS, bankIcon } from '../lib/banks';
 
 const KINDS: { value: AccountKind; label: string; icon: LucideIcon }[] = [
   { value: 'bank', label: 'Bank', icon: Landmark },
@@ -18,6 +19,65 @@ const KINDS: { value: AccountKind; label: string; icon: LucideIcon }[] = [
 ];
 
 const kindInfo = (kind: AccountKind) => KINDS.find((k) => k.value === kind) ?? KINDS[KINDS.length - 1];
+
+// Only bank and credit card accounts have a bank; only credit cards have a network.
+const takesBank = (kind: AccountKind) => kind === 'bank' || kind === 'credit_card';
+const takesNetwork = (kind: AccountKind) => kind === 'credit_card';
+
+function BankFields({ kind, bank, network }: { kind: AccountKind; bank?: string | null; network?: string | null }) {
+  return (
+    <>
+      {takesBank(kind) && (
+        <Field label="Bank">
+          <Select name="bank" defaultValue={bank ?? ''}>
+            <option value="">Not set</option>
+            {BANKS.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
+          </Select>
+        </Field>
+      )}
+      {takesNetwork(kind) && (
+        <Field label="Card network">
+          <Select name="card_network" defaultValue={network ?? ''}>
+            <option value="">Not set</option>
+            {CARD_NETWORKS.map((n) => <option key={n.value} value={n.value}>{n.label}</option>)}
+          </Select>
+        </Field>
+      )}
+    </>
+  );
+}
+
+function cleanOptional(value: FormDataEntryValue | null): string | null {
+  const v = String(value ?? '').trim();
+  return v ? v : null;
+}
+
+/** The logo tile: a card network badge, a bank's brand icon, a bank monogram, or the kind icon. */
+function AccountLogo({ account, Icon }: { account: Account; Icon: LucideIcon }) {
+  if (account.kind === 'credit_card' && account.card_network) {
+    const net = CARD_NETWORKS.find((n) => n.value === account.card_network);
+    return (
+      <span aria-hidden="true" className="grid h-10 min-w-12 shrink-0 place-items-center rounded-lg border border-gray-200 bg-white px-2 text-xs font-semibold text-gray-900">
+        {net?.badge ?? 'CARD'}
+      </span>
+    );
+  }
+  const icon = bankIcon(account.bank);
+  if (icon) {
+    return (
+      <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-lg border border-gray-200 bg-white">
+        <svg viewBox="0 0 24 24" className="size-5" role="presentation" focusable="false">
+          <path d={icon.path} fill={`#${icon.hex}`} />
+        </svg>
+      </span>
+    );
+  }
+  if (account.bank) {
+    const letters = account.bank.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+    return <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-lg border border-gray-200 bg-gray-100 text-xs font-semibold text-gray-700">{letters}</span>;
+  }
+  return <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-gray-200 bg-white text-gray-900"><Icon size={20} aria-hidden="true" /></span>;
+}
 
 export function Accounts() {
   const accounts = useAccounts();
@@ -51,7 +111,13 @@ export function Accounts() {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     create.mutate(
-      { name: String(f.get('name')).trim(), kind: addKind, opening_balance: Number(f.get('opening_balance') || 0) },
+      {
+        name: String(f.get('name')).trim(),
+        kind: addKind,
+        opening_balance: Number(f.get('opening_balance') || 0),
+        bank: takesBank(addKind) ? cleanOptional(f.get('bank')) : null,
+        card_network: takesNetwork(addKind) ? cleanOptional(f.get('card_network')) : null,
+      },
       { onSuccess: () => { setOpen(false); setAddKind('bank'); e.currentTarget.reset(); } },
     );
   }
@@ -71,6 +137,7 @@ export function Accounts() {
           <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
             <Field label="Name"><Input name="name" required maxLength={80} placeholder="HDFC savings" /></Field>
             <div className="sm:col-span-2"><ChipGroup label="Type" options={KINDS.map((k) => ({ value: k.value, label: k.label }))} value={addKind} onChange={setAddKind} /></div>
+            <BankFields kind={addKind} />
             <Field label="Opening balance (₹)"><Input name="opening_balance" type="number" step="0.01" defaultValue="0" /></Field>
             <div className="flex items-end"><Button type="submit" disabled={create.isPending}>Save account</Button></div>
             <div className="sm:col-span-2"><ErrorText error={create.error} /></div>
@@ -120,7 +187,16 @@ function AccountRow({ account, balance, txCount }: { account: Account; balance: 
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     update.mutate(
-      { id: account.id, values: { name: String(f.get('name')).trim(), kind: editKind, opening_balance: Number(f.get('opening_balance') || 0) } },
+      {
+        id: account.id,
+        values: {
+          name: String(f.get('name')).trim(),
+          kind: editKind,
+          opening_balance: Number(f.get('opening_balance') || 0),
+          bank: takesBank(editKind) ? cleanOptional(f.get('bank')) : null,
+          card_network: takesNetwork(editKind) ? cleanOptional(f.get('card_network')) : null,
+        },
+      },
       { onSuccess: () => setEditing(false) },
     );
   }
@@ -137,6 +213,7 @@ function AccountRow({ account, balance, txCount }: { account: Account; balance: 
         <form onSubmit={onSave} className="grid gap-4 sm:grid-cols-2">
           <Field label="Name"><Input name="name" required maxLength={80} defaultValue={account.name} /></Field>
           <div className="sm:col-span-2"><ChipGroup label="Type" options={KINDS.map((k) => ({ value: k.value, label: k.label }))} value={editKind} onChange={setEditKind} /></div>
+          <BankFields kind={editKind} bank={account.bank} network={account.card_network} />
           <Field label="Opening balance (₹)"><Input name="opening_balance" type="number" step="0.01" defaultValue={Number(account.opening_balance)} /></Field>
           <div className="flex items-end gap-2">
             <Button type="submit" disabled={update.isPending}>Save</Button>
@@ -166,10 +243,10 @@ function AccountRow({ account, balance, txCount }: { account: Account; balance: 
 
   return (
     <li className="flex items-center gap-3 p-4 sm:gap-4 sm:px-5">
-      <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-gray-200 bg-white text-gray-900"><Icon size={20} aria-hidden="true" /></span>
+      <AccountLogo account={account} Icon={Icon} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{account.name}</p>
-        <p className="truncate text-sm text-gray-600">{info.label} · {txCount} transaction{txCount === 1 ? '' : 's'}</p>
+        <p className="truncate text-sm text-gray-600">{account.bank ? `${account.bank} · ` : ''}{info.label} · {txCount} transaction{txCount === 1 ? '' : 's'}</p>
         <p className="mt-1 font-medium tabular-nums md:hidden">{formatINR(balance)}</p>
       </div>
       <p className="hidden shrink-0 text-right font-medium tabular-nums md:block md:w-40">{formatINR(balance)}</p>
