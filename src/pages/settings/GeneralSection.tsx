@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { ChevronRight, Settings2 } from 'lucide-react';
+import { accountLabel } from '../../lib/accounts';
 import { useAccounts, useDatabaseSchemaVersion } from '../../hooks/data';
 import { APP_VERSION, SCHEMA_VERSION, compareVersions } from '../../lib/version';
 import { PREF_KEYS, usePref } from '../../hooks/prefs';
@@ -39,7 +40,7 @@ export function GeneralSection() {
           <Field label="Default account for new transactions">
             <Select value={defaultAccount ?? ''} onChange={(e) => setDefaultAccount(e.target.value || null)}>
               <option value="">No default</option>
-              {accounts.data?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              {accounts.data?.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
             </Select>
           </Field>
           <p className="text-sm text-gray-600">Used to pre-fill the account on the Add transaction page.</p>

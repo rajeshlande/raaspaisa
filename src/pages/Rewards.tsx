@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useAccounts, useAddPointsEarned, useCategories, useRedeemPoints, useRewardPoints, useTransactions } from '../hooks/data';
+import { accountLabel } from '../lib/accounts';
 import { formatINR } from '../lib/format';
 import { todayISO } from '../lib/dates';
 import { Button, Card, Empty, ErrorText, Field, Input, ListSkeleton, Page, Select } from '../components/ui';
@@ -20,7 +21,7 @@ export function Rewards() {
     return map;
   }, [points.data]);
   const total = [...balances.values()].reduce((s, v) => s + v, 0);
-  const accountName = (id: string) => (accounts.data ?? []).find((a) => a.id === id)?.name ?? 'Account';
+  const accountName = (id: string) => { const a = (accounts.data ?? []).find((x) => x.id === id); return a ? accountLabel(a) : 'Account'; };
 
   return (
     <Page title="Rewards">
@@ -34,7 +35,7 @@ export function Rewards() {
           <ul className="divide-y divide-gray-200">
             {(accounts.data ?? []).filter((a) => (balances.get(a.id) ?? 0) !== 0).map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
-                <span className="truncate">{a.name}</span>
+                <span className="truncate">{accountLabel(a)}</span>
                 <span className="tabular-nums font-medium">{(balances.get(a.id) ?? 0).toLocaleString('en-IN')} pts</span>
               </li>
             ))}
@@ -111,7 +112,7 @@ function EarnForm({ accounts }: { accounts: { id: string; name: string }[] }) {
         <Field label="Card or account">
           <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
             <option value="">Choose one</option>
-            {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            {accounts.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
           </Select>
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -174,7 +175,7 @@ function RedeemForm({ accounts, balances, purchases, categoryId, catName }: {
         <Field label="Card or account">
           <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
             <option value="">Choose one</option>
-            {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({(balances.get(a.id) ?? 0).toLocaleString('en-IN')} pts)</option>)}
+            {accounts.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)} ({(balances.get(a.id) ?? 0).toLocaleString('en-IN')} pts)</option>)}
           </Select>
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">

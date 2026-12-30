@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import { accountLabel } from '../lib/accounts';
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { useAccounts, useCategories, useDeleteMutation, useTransactions } from '../hooks/data';
 import { formatINR } from '../lib/format';
@@ -30,7 +31,7 @@ export function Transactions() {
   const [month, setMonth] = useState<string>('all');
   const [page, setPage] = useState(0);
 
-  const accName = (id: string) => accounts.data?.find((a) => a.id === id)?.name ?? '';
+  const accName = (id: string) => { const a = accounts.data?.find((x) => x.id === id); return a ? accountLabel(a) : ''; };
   const catName = (id: string | null) => categories.data?.find((c) => c.id === id)?.name ?? 'Uncategorised';
 
   const all = useMemo(() => txs.data ?? [], [txs.data]);

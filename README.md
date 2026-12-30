@@ -63,7 +63,7 @@ After running it, check the version:
 select version from schema_version order by version;
 ```
 
-The current version is **0.17.0**. Versions are recorded as the schema grew:
+The current version is **0.20.0**. Versions are recorded as the schema grew:
 
 | Version | Adds |
 | --- | --- |
@@ -84,6 +84,9 @@ The current version is **0.17.0**. Versions are recorded as the schema grew:
 | 0.15.0 | Bank and card network on accounts, for the logo tile on the Accounts screen |
 | 0.16.0 | Subscriptions and recurring payments: base price and GST, billing cycle, renewals linked to expense transactions |
 | 0.17.0 | Investment tracker: stocks, ETFs, REITs, InvITs, mutual funds, SIPs, bonds, FDs, RDs, gold, government schemes (manual values) |
+| 0.18.0 | Account type (savings, current, salary, NRE, NRO) and last digits (up to 6) on bank and card accounts |
+| 0.19.0 | Budgets for a year or a custom range, with a start and end date on every budget (monthly budgets are backfilled) |
+| 0.20.0 | Credit cards: last statement amount and date (the bill), and a card colour |
 
 ## Versioning
 

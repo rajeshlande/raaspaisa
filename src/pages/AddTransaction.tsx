@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { accountLabel } from '../lib/accounts';
 import { useAccounts, useCategories, useCreateMutation, usePaymentMethods, useTransactions, type TxKind } from '../hooks/data';
 import { PREF_KEYS, readPref } from '../hooks/prefs';
 import { todayISO } from '../lib/dates';
@@ -236,7 +237,7 @@ export function AddTransaction() {
               <Select value={accountId} onChange={(e) => setAccountId(e.target.value)} required>
                 <option value="" disabled>Choose an account</option>
                 {sortedAccounts.map((a) => (
-                  <option key={a.id} value={a.id}>{a.name}</option>
+                  <option key={a.id} value={a.id}>{accountLabel(a)}</option>
                 ))}
               </Select>
             </Field>
@@ -249,7 +250,7 @@ export function AddTransaction() {
                   <Select value={toAccountId} onChange={(e) => setToAccountId(e.target.value)} required>
                     <option value="" disabled>Choose an account</option>
                     {sortedToAccounts.filter((a) => a.id !== accountId).map((a) => (
-                      <option key={a.id} value={a.id}>{a.name}</option>
+                      <option key={a.id} value={a.id}>{accountLabel(a)}</option>
                     ))}
                   </Select>
                 </Field>

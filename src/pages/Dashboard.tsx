@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import { BudgetsCard } from '../components/BudgetsCard';
+import { accountLabel } from '../lib/accounts';
 import { CalendarDays, Plus } from 'lucide-react';
 import { useAccounts, useCategories, useSubscriptions, useTransactionsSince } from '../hooks/data';
 import { daysUntil, totalOf } from '../lib/subscriptions';
@@ -153,7 +155,7 @@ export function Dashboard() {
   const incomeCount = inPeriod.filter((t) => t.kind === 'income' && !isOffset(t)).length;
   const offsetCount = inPeriod.filter((t) => isOffset(t)).length;
   const expenseCount = inPeriod.filter((t) => t.kind === 'expense').length;
-  const accountName = (id: string) => (accounts.data ?? []).find((a) => a.id === id)?.name ?? '';
+  const accountName = (id: string) => { const a = (accounts.data ?? []).find((x) => x.id === id); return a ? accountLabel(a) : ''; };
 
   return (
     <section className="mx-auto w-full max-w-[1600px] space-y-5 p-4 md:p-8 xl:px-10">
@@ -280,6 +282,8 @@ export function Dashboard() {
           )}
         </section>
       </div>
+
+      <BudgetsCard />
 
       {upcoming.length > 0 && (
         <section aria-labelledby="renewals-heading" className="rounded-xl border border-gray-200 bg-white p-5">

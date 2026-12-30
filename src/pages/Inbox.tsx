@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useAccounts, useAddDraftTransaction, useCategories, useIgnorePendingMessage, useLinkPendingMessage, usePendingMessages, useSavePendingMessage, useTransactions, type MessageDraft, type MessageSource, type PendingMessage } from '../hooks/data';
+import { accountLabel } from '../lib/accounts';
 import { formatINR } from '../lib/format';
 import { todayISO } from '../lib/dates';
 import { parseMessage } from '../lib/parseMessage';
@@ -240,7 +241,7 @@ function MessageDetail({ message }: { message: PendingMessage }) {
             <Field label="Account">
               <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
                 <option value="">Choose an account</option>
-                {(accounts.data ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                {(accounts.data ?? []).map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
               </Select>
             </Field>
             <Field label="Category">

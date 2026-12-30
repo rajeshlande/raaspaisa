@@ -1,4 +1,5 @@
-import { Select, Field } from './ui';
+import { Select, Field, Input } from './ui';
+import { ACCOUNT_TYPES } from '../lib/accounts';
 import { CARD_NETWORKS, BANKS, bankIcon } from '../lib/banks';
 import type { Account, AccountKind } from '../hooks/data';
 import type { LucideIcon } from 'lucide-react';
@@ -7,7 +8,13 @@ import type { LucideIcon } from 'lucide-react';
 export const takesBank = (kind: AccountKind) => kind === 'bank' || kind === 'credit_card';
 export const takesNetwork = (kind: AccountKind) => kind === 'credit_card';
 
-export function BankFields({ kind, bank, network }: { kind: AccountKind; bank?: string | null; network?: string | null }) {
+// Only bank accounts have a type (savings, current, ...). Bank and credit card accounts take last digits.
+export const takesType = (kind: AccountKind) => kind === 'bank';
+export const takesDigits = (kind: AccountKind) => takesBank(kind);
+
+export function BankFields({ kind, bank, network, accountType, lastDigits }: {
+  kind: AccountKind; bank?: string | null; network?: string | null; accountType?: string | null; lastDigits?: string | null;
+}) {
   return (
     <>
       {takesBank(kind) && (
@@ -16,6 +23,19 @@ export function BankFields({ kind, bank, network }: { kind: AccountKind; bank?: 
             <option value="">Not set</option>
             {BANKS.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
           </Select>
+        </Field>
+      )}
+      {takesType(kind) && (
+        <Field label="Account type">
+          <Select name="account_type" defaultValue={accountType ?? ''}>
+            <option value="">Not set</option>
+            {ACCOUNT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+          </Select>
+        </Field>
+      )}
+      {takesDigits(kind) && (
+        <Field label="Last digits (optional, up to 6)">
+          <Input name="last_digits" inputMode="numeric" pattern="[0-9]{1,6}" maxLength={6} placeholder="e.g. 4821" defaultValue={lastDigits ?? ''} />
         </Field>
       )}
       {takesNetwork(kind) && (

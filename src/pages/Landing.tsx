@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { motion } from 'motion/react';
 import { Link } from 'react-router';
-import { ArrowRight, BarChart3, Inbox, PiggyBank, Wallet } from 'lucide-react';
+import { ArrowRight, BarChart3, Coins, CreditCard, HandCoins, Inbox, PiggyBank, Repeat, Wallet, type LucideIcon } from 'lucide-react';
 import { formatINR } from '../lib/format';
 
 // Sample figures only. Nothing on this page reads your data.
@@ -23,11 +24,35 @@ const SAMPLE_RECENT = [
   { merchant: 'Fresh Cart', category: 'Groceries', date: '26 Dec', amount: -472.4 },
 ];
 
-const FEATURES = [
-  { icon: Wallet, title: 'Every account in one place', body: 'Bank accounts, cash and credit cards, with balances that update as you add entries.' },
-  { icon: PiggyBank, title: 'Budgets that warn you early', body: 'Set a monthly limit per category. See when you are close to it before it is spent.' },
-  { icon: BarChart3, title: 'Clear reports', body: 'Cash flow, spending by category and month-by-month comparisons for any period you choose.' },
+const FEATURES: { icon: LucideIcon; title: string; body: string }[] = [
+  { icon: Wallet, title: 'Every account in one place', body: 'Bank accounts, cash, wallets, credit cards and investments. Balances update as you add entries.' },
+  { icon: PiggyBank, title: 'Budgets that warn you early', body: 'Set a monthly, yearly or custom limit per category. See when you are near it before it is spent.' },
   { icon: Inbox, title: 'Paste a bank message', body: 'Copy a bank SMS or email into the app. It reads the amount and date for you to check. Nothing is read from your phone or inbox.' },
+  { icon: CreditCard, title: 'Credit cards and bills', body: 'Track what each card owes, its limit and its due date, with the card network shown on every card.' },
+  { icon: HandCoins, title: 'Lending and borrowing', body: 'Record money you lent or borrowed, add repayments, settle a loan, and see what is overdue.' },
+  { icon: Repeat, title: 'Subscriptions', body: 'Keep a list of recurring bills with GST split out. See renewals coming up in the next 30 days on your dashboard.' },
+  { icon: Coins, title: 'Investments and emergency fund', body: 'Note the value of your investments and see how far your emergency fund covers your monthly expenses.' },
+  { icon: BarChart3, title: 'Reports you can take with you', body: 'Spending, income, monthly comparison, cash flow, net worth. Export any view as PDF, XLSX or CSV.' },
+];
+
+const STEPS = [
+  { title: 'Add your accounts', body: 'Name each bank account, wallet, cash pot or card, and enter its opening balance. Takes about a minute.' },
+  { title: 'Record what happens', body: 'Add an expense, income or transfer in a few taps, or paste a bank message and check the details it found.' },
+  { title: 'Review the month', body: 'Budgets, reports and net worth update as you go, so you can see where the money went and what is left.' },
+];
+
+const FAQ = [
+  { q: 'Is my money connected to my bank?', a: 'No. Raas Paisa does not link to your bank or read your inbox or phone. You add entries yourself, or paste a message you copied and check what it found.' },
+  { q: 'Is my data private?', a: 'Your entries are stored against your account and are visible only to you. Signing out clears the on-device usage data for your account.' },
+  { q: 'Which currency does it use?', a: 'Indian rupees (₹), with Indian digit grouping. Amounts are shown in rupees throughout the app.' },
+  { q: 'Can I use it on my phone?', a: 'Yes. The app works in a phone browser and can be added to your home screen like an app.' },
+  { q: 'Can I take my data out?', a: 'Yes. Every report can be exported as PDF, XLSX or CSV from the Reports page.' },
+];
+
+const SAMPLE_STATS_STRIP = [
+  { value: '6', label: 'account types, from bank accounts to credit cards' },
+  { value: '3', label: 'export formats for every report' },
+  { value: '0', label: 'bank links or inbox access needed' },
 ];
 
 function useSampleReady(delayMs: number): boolean {
@@ -39,69 +64,126 @@ function useSampleReady(delayMs: number): boolean {
   return ready;
 }
 
+const EASE = [0.22, 1, 0.36, 1] as const;
+const FADE_UP = { hidden: { opacity: 0, y: 24 }, show: { opacity: 1, y: 0, transition: { duration: 0.6, ease: EASE } } };
+const STAGGER = { hidden: {}, show: { transition: { staggerChildren: 0.1 } } };
+/** Scroll reveal: plays once, when the element is a quarter visible. */
+const REVEAL = { initial: 'hidden', whileInView: 'show', viewport: { once: true, amount: 0.25 } } as const;
+
+const CTA_PRIMARY = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-gray-900 px-6 text-base font-medium text-white hover:bg-gray-800';
+const CTA_SECONDARY = 'inline-flex min-h-12 items-center justify-center rounded-lg border border-gray-300 px-6 text-base font-medium text-gray-900 hover:bg-gray-50';
+
 export function Landing() {
   const previewReady = useSampleReady(1000);
   return (
-    <main className="min-h-dvh bg-white text-gray-900">
-      <Header />
+  <main className="min-h-dvh bg-white text-gray-900">
+    <Header />
 
-      <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-12 sm:px-6 md:pb-24 md:pt-20 lg:grid-cols-2 lg:gap-12">
-        <div className="text-center lg:text-left">
-          <p className="mb-4 inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-medium text-gray-700">Personal finance, kept simple</p>
-          <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl lg:text-6xl">Know where every rupee goes.</h1>
-          <p className="mx-auto mt-5 max-w-xl text-base text-gray-600 sm:text-lg lg:mx-0">
-            Raas Paisa tracks your accounts, budgets, cards and loans in one quiet place. Add an entry in a few taps and see the month at a glance.
-          </p>
-          <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row lg:justify-start">
-            <Link to="/register" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-gray-900 px-6 text-base font-medium text-white hover:bg-gray-800">
-              Create account <ArrowRight size={18} aria-hidden="true" />
-            </Link>
-            <Link to="/login" className="inline-flex min-h-12 items-center justify-center rounded-lg border border-gray-300 px-6 text-base font-medium text-gray-900 hover:bg-gray-50">
-              Sign in
-            </Link>
-          </div>
-        </div>
+    <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-12 pt-12 sm:px-6 md:pb-16 md:pt-20 lg:grid-cols-2 lg:gap-12">
+      <motion.div variants={STAGGER} initial="hidden" animate="show" className="text-center lg:text-left">
+        <motion.p variants={FADE_UP} className="mb-4 inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-medium text-gray-700">Personal finance, kept simple</motion.p>
+        <motion.h1 variants={FADE_UP} className="text-4xl font-semibold tracking-tight sm:text-5xl lg:text-6xl">Know where every rupee goes.</motion.h1>
+        <motion.p variants={FADE_UP} className="mx-auto mt-5 max-w-xl text-base text-gray-600 sm:text-lg lg:mx-0">
+          Raas Paisa tracks your accounts, budgets, cards and loans in one quiet place. Add an entry in a few taps and see the month at a glance.
+        </motion.p>
+        <motion.div variants={FADE_UP} className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row lg:justify-start">
+          <Link to="/register" className={CTA_PRIMARY}>
+            Create account <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+          <Link to="/login" className={CTA_SECONDARY}>Sign in</Link>
+        </motion.div>
+        <motion.p variants={FADE_UP} className="mt-4 text-sm text-gray-600">Your entries stay in your account.</motion.p>
+      </motion.div>
 
-        <div className="relative">
-          {previewReady ? (
-            <div className="landing-fade-in"><DashboardPreview /></div>
-          ) : (
-            <DashboardSkeleton />
-          )}
-        </div>
-      </section>
+      <div className="relative">
+        {previewReady ? (
+          <motion.div initial={{ opacity: 0, x: 40, scale: 0.97 }} animate={{ opacity: 1, x: 0, scale: 1 }} transition={{ duration: 0.8, delay: 0.3, ease: EASE }}><DashboardPreview /></motion.div>
+        ) : (
+          <DashboardSkeleton />
+        )}
+      </div>
+    </section>
 
-      <section aria-labelledby="features-heading" className="border-t border-gray-200 bg-gray-50">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24">
-          <h2 id="features-heading" className="text-3xl font-semibold tracking-tight sm:text-4xl">Everything you need, nothing you do not.</h2>
-          <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {FEATURES.map(({ icon: Icon, title, body }) => (
-              <li key={title} className="rounded-2xl border border-gray-200 bg-white p-6">
-                <span className="grid size-10 place-items-center rounded-lg bg-gray-900 text-white"><Icon size={20} aria-hidden="true" /></span>
-                <h3 className="mt-5 font-semibold">{title}</h3>
-                <p className="mt-2 text-sm text-gray-600">{body}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+    <section aria-label="Product facts" className="border-y border-gray-200">
+      <motion.dl {...REVEAL} variants={STAGGER} className="mx-auto grid max-w-6xl gap-6 px-4 py-8 text-center sm:grid-cols-3 sm:px-6">
+        {SAMPLE_STATS_STRIP.map((item) => (
+          <motion.div key={item.label} variants={FADE_UP}>
+            <dt className="sr-only">{item.label}</dt>
+            <dd className="text-3xl font-semibold tabular-nums">{item.value}</dd>
+            <dd className="mt-1 text-sm text-gray-600">{item.label}</dd>
+          </motion.div>
+        ))}
+      </motion.dl>
+    </section>
 
-      <section aria-labelledby="cta-heading" className="mx-auto max-w-6xl px-4 py-16 text-center sm:px-6 md:py-24">
-        <h2 id="cta-heading" className="text-3xl font-semibold tracking-tight sm:text-4xl">Start with your first account.</h2>
-        <p className="mx-auto mt-4 max-w-xl text-gray-600">It takes a minute to set up. Add an account, then your first entry.</p>
-        <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-          <Link to="/register" className="inline-flex min-h-12 items-center justify-center rounded-lg bg-gray-900 px-6 text-base font-medium text-white hover:bg-gray-800">Create account</Link>
-          <Link to="/login" className="inline-flex min-h-12 items-center justify-center rounded-lg border border-gray-300 px-6 text-base font-medium text-gray-900 hover:bg-gray-50">Sign in</Link>
-        </div>
-      </section>
+    <section id="how" aria-labelledby="how-heading" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24">
+      <p className="text-sm font-medium text-gray-600">How it works</p>
+      <motion.h2 {...REVEAL} variants={FADE_UP} id="how-heading" className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Three steps to a clear month.</motion.h2>
+      <motion.ol {...REVEAL} variants={STAGGER} className="mt-10 grid gap-4 md:grid-cols-3">
+        {STEPS.map((step, i) => (
+          <motion.li key={step.title} variants={FADE_UP} className="rounded-2xl border border-gray-200 p-6">
+            <span className="text-sm font-medium tabular-nums text-gray-600">{String(i + 1).padStart(2, '0')}</span>
+            <h3 className="mt-3 text-lg font-semibold">{step.title}</h3>
+            <p className="mt-2 text-sm text-gray-600">{step.body}</p>
+          </motion.li>
+        ))}
+      </motion.ol>
+    </section>
 
-      <footer className="border-t border-gray-200">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-6 text-xs text-gray-600 sm:flex-row sm:px-6">
-          <span>Raas Paisa</span>
-          <span>Preview figures are sample data.</span>
-        </div>
-      </footer>
-    </main>
+    <section id="features" aria-labelledby="features-heading" className="border-t border-gray-200 bg-gray-50">
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24">
+        <motion.h2 {...REVEAL} variants={FADE_UP} id="features-heading" className="text-3xl font-semibold tracking-tight sm:text-4xl">Everything you need, nothing you do not.</motion.h2>
+        <motion.ul {...REVEAL} variants={STAGGER} className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {FEATURES.map(({ icon: Icon, title, body }) => (
+            <motion.li key={title} variants={FADE_UP} whileHover={{ y: -4 }} transition={{ duration: 0.2 }} className="rounded-2xl border border-gray-200 bg-white p-6">
+              <span className="grid size-10 place-items-center rounded-lg bg-gray-900 text-white"><Icon size={20} aria-hidden="true" /></span>
+              <h3 className="mt-5 font-semibold">{title}</h3>
+              <p className="mt-2 text-sm text-gray-600">{body}</p>
+            </motion.li>
+          ))}
+        </motion.ul>
+      </div>
+    </section>
+
+    <section id="faq" aria-labelledby="faq-heading" className="mx-auto max-w-3xl px-4 py-16 sm:px-6 md:py-24">
+      <motion.h2 {...REVEAL} variants={FADE_UP} id="faq-heading" className="text-3xl font-semibold tracking-tight sm:text-4xl">Questions</motion.h2>
+      <motion.div {...REVEAL} variants={STAGGER} className="mt-8 divide-y divide-gray-200 border-y border-gray-200">
+        {FAQ.map((item) => (
+          <motion.div key={item.q} variants={FADE_UP}>
+          <details className="group py-4">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 text-left font-medium">
+              {item.q}
+              <span aria-hidden="true" className="text-xl text-gray-600 transition-transform group-open:rotate-45">+</span>
+            </summary>
+            <p className="mt-2 text-sm text-gray-600">{item.a}</p>
+          </details>
+          </motion.div>
+        ))}
+      </motion.div>
+    </section>
+
+    <section aria-labelledby="cta-heading" className="mx-auto max-w-6xl px-4 py-16 text-center sm:px-6 md:py-24">
+      <motion.h2 {...REVEAL} variants={FADE_UP} id="cta-heading" className="text-3xl font-semibold tracking-tight sm:text-4xl">Start with your first account.</motion.h2>
+      <p className="mx-auto mt-4 max-w-xl text-gray-600">It takes a minute to set up. Add an account, then your first entry.</p>
+      <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+        <Link to="/register" className={CTA_PRIMARY}>Create account</Link>
+        <Link to="/login" className={CTA_SECONDARY}>Sign in</Link>
+      </div>
+    </section>
+
+    <footer className="border-t border-gray-200">
+      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-6 text-sm text-gray-600 sm:flex-row sm:px-6">
+        <span className="font-medium text-gray-900">Raas Paisa</span>
+        <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+          <a href="#features" className="hover:text-gray-900">Features</a>
+          <a href="#faq" className="hover:text-gray-900">Questions</a>
+          <Link to="/login" className="hover:text-gray-900">Sign in</Link>
+          <Link to="/register" className="hover:text-gray-900">Create account</Link>
+        </nav>
+        <span className="text-xs">Preview figures are sample data.</span>
+      </div>
+    </footer>
+  </main>
   );
 }
 
@@ -113,6 +195,11 @@ function Header() {
           <img src="/logo.png" alt="" aria-hidden="true" className="h-8 w-auto dark:invert" />
           Raas Paisa
         </Link>
+        <nav aria-label="Sections" className="hidden items-center gap-1 md:flex">
+          <a href="#how" className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm text-gray-600 hover:bg-gray-100 hover:text-gray-900">How it works</a>
+          <a href="#features" className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm text-gray-600 hover:bg-gray-100 hover:text-gray-900">Features</a>
+          <a href="#faq" className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm text-gray-600 hover:bg-gray-100 hover:text-gray-900">Questions</a>
+        </nav>
         <nav aria-label="Account" className="flex items-center gap-1 sm:gap-2">
           <Link to="/login" className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-gray-900 hover:bg-gray-100">Sign in</Link>
           <Link to="/register" className="inline-flex min-h-11 items-center rounded-lg bg-gray-900 px-4 text-sm font-medium text-white hover:bg-gray-800">Create account</Link>

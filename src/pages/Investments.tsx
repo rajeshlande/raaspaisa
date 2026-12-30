@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
+import { accountLabel } from '../lib/accounts';
 import {
   useAccountTotals, useAccounts, useCreateMutation, useDeleteMutation, useInvestments, useTransactionsSince, useUpdateMutation,
   type Investment, type InvestmentKind, type InvestmentStatus,
@@ -54,7 +55,7 @@ export function Investments() {
   const maturing = active.filter((i) => i.maturity_on && daysBetween(today, i.maturity_on) >= 0 && daysBetween(today, i.maturity_on) <= 90).length;
   const counts = (g: 'all' | InvestmentGroup) => active.filter((i) => g === 'all' || groupOf(i.kind) === g).length;
   const shown = list.filter((i) => (showClosed || i.status === 'active') && (group === 'all' || groupOf(i.kind) === group));
-  const accountName = (id: string | null) => (accounts.data ?? []).find((a) => a.id === id)?.name ?? '';
+  const accountName = (id: string | null) => { const a = (accounts.data ?? []).find((x) => x.id === id); return a ? accountLabel(a) : ''; };
 
   return (
     <Page
@@ -365,7 +366,7 @@ function InvestmentForm({ initial, accounts, onSubmit, busy, error, submitLabel,
       <Field label="Held in (optional)">
         <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
           <option value="">Not set</option>
-          {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          {accounts.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
         </Select>
       </Field>
       <Field label="Amount invested (₹)"><Input type="number" step="0.01" min="0" value={invested} onChange={(e) => setInvested(e.target.value)} required /></Field>
