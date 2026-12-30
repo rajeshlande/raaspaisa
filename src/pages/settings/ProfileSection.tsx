@@ -54,27 +54,25 @@ export function ProfileSection() {
     <>
       <section aria-labelledby="about-heading" className="space-y-3">
         <div>
-          <h2 id="about-heading" className="font-medium">About you</h2>
+          <h2 id="about-heading" className="font-medium">Profile</h2>
           <p className="text-sm text-gray-600">Your name and the email you sign in with.</p>
         </div>
         <Card className="p-0">
-          <form onSubmit={saveName} className="grid gap-4 p-4 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:items-start sm:gap-6 sm:p-5">
+          <form onSubmit={saveName} className="space-y-3 p-4 sm:p-5">
             <div>
               <p className="text-sm font-medium">Full name</p>
               <p className="text-sm text-gray-600">Shown in the sidebar.</p>
             </div>
-            <div className="grid gap-3">
-              <Field label="Full name">
-                <Input name="full_name" defaultValue={fullName} maxLength={80} placeholder="Your name" autoComplete="name" />
-              </Field>
-              {nameStatus && <p role="status" className={nameStatus.kind === 'ok' ? 'text-sm text-green-700' : 'text-sm text-red-700'}>{nameStatus.text}</p>}
-              <div><Button type="submit" disabled={busy}>Save name</Button></div>
-            </div>
+            <Field label="Full name">
+              <Input name="full_name" defaultValue={fullName} maxLength={80} placeholder="Your name" autoComplete="name" />
+            </Field>
+            {nameStatus && <p role="status" className={nameStatus.kind === 'ok' ? 'text-sm text-green-700' : 'text-sm text-red-700'}>{nameStatus.text}</p>}
+            <div><Button type="submit" disabled={busy}>Save name</Button></div>
           </form>
-          <div className="grid gap-4 border-t border-gray-200 p-4 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:items-center sm:gap-6 sm:p-5">
+          <div className="space-y-3 border-t border-gray-200 p-4 sm:p-5">
             <div>
               <p className="text-sm font-medium">Email</p>
-              <p className="text-sm text-gray-600">Used to sign in.</p>
+              <p className="text-sm text-gray-600">Used to sign in and for account messages.</p>
             </div>
             <div className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm">
               <span className="min-w-0 truncate">{user?.email ?? 'No email'}</span>

@@ -25,6 +25,11 @@ export function GeneralSection() {
 
   return (
     <>
+      <div>
+        <h2 className="text-xl font-medium text-gray-900">General</h2>
+        <p className="text-sm text-gray-600">Defaults, layout and version details.</p>
+      </div>
+
       <section aria-labelledby="entry-heading" className="space-y-3">
         <div>
           <h2 id="entry-heading" className="font-medium">Adding transactions</h2>

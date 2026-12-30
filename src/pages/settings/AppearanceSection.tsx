@@ -30,10 +30,15 @@ export function AppearanceSection() {
 
   return (
     <>
+      <div>
+        <h2 className="text-xl font-medium text-gray-900">Appearance</h2>
+        <p className="text-sm text-gray-600">Theme and how the app moves.</p>
+      </div>
+
       <section aria-labelledby="theme-heading" className="space-y-3">
         <div>
           <h2 id="theme-heading" className="font-medium">Theme</h2>
-          <p className="text-sm text-gray-600">Pick one, or let the app follow your device. Saved on this device.</p>
+          <p className="text-sm text-gray-600">Pick one, or let the app follow your device.</p>
         </div>
         <Card>
           <div role="radiogroup" aria-label="Theme" className="grid gap-3 sm:grid-cols-3">
