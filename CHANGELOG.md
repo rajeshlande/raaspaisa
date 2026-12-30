@@ -13,6 +13,10 @@ Each release below notes the schema version it needs.
 
 ### Added
 
+- Refunds, cashback and reward credits: an income entry can point to the purchase it reduces. That purchase shows its net cost on the Dashboard, Reports and Budgets. These credits are not counted as income.
+- New income categories for India, added for new and existing users: Refund, Cashback, Bonus, Reward points, Tax refund, GST refund, Insurance claim and Dividend (Interest and Salary are unchanged).
+- Rewards page: points balance per card, add points earned, and redeem points as a credit against a purchase.
+- Schema 0.14.0: `refund_of_id` on transactions and the `reward_points` table. Run `db/schema.sql` in the Supabase SQL editor.
 - Forgot password: a "Forgot password?" link on the sign-in screen opens a page that emails a reset link. The link opens a page to choose a new password. Requires the reset page address to be listed under Redirect URLs in the Supabase Auth settings.
 - Pasted bank messages: paste an SMS or email (you copy it yourself; the app does not read your messages). The app reads the amount, type, date, merchant and card ending, then you check it and add it. Available on Add Transaction (Paste a bank message) and on the new Inbox screen.
 - Inbox: To review, Imported and Ignored tabs. A draft shows possible matches (same amount, type and date within two days); Link attaches the message to that transaction without changing totals.
