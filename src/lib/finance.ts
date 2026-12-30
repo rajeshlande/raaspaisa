@@ -22,3 +22,11 @@ export function balanceDelta(row: BalanceRow, accountId: string): number {
   if (row.account_id !== accountId) return 0;
   return row.kind === 'income' ? amount : -amount;
 }
+
+/**
+ * A credit that reduces the cost of a purchase (refund, cashback, reward redemption).
+ * It is money in, but not income: it lowers the spending total of the purchase it points to.
+ */
+export function isOffset(row: { kind: string; refund_of_id?: string | null }): boolean {
+  return row.kind === 'income' && !!row.refund_of_id;
+}

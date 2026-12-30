@@ -19,6 +19,7 @@ export interface Transaction {
   amount: number;
   occurred_on: string;
   note: string | null;
+  refund_of_id: string | null;
 }
 
 function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
@@ -68,7 +69,7 @@ export function useTransactions() {
       unwrap<Transaction[]>(
         await supabase
           .from('transactions')
-          .select('id,account_id,to_account_id,category_id,payment_method_id,kind,amount,occurred_on,note')
+          .select('id,account_id,to_account_id,category_id,payment_method_id,kind,amount,occurred_on,note,refund_of_id')
           .order('occurred_on', { ascending: false })
           .order('created_at', { ascending: false })
           .limit(200),
@@ -105,7 +106,7 @@ export function useTransactionsSince(fromDate: string) {
       unwrap<Transaction[]>(
         await supabase
           .from('transactions')
-          .select('id,account_id,to_account_id,category_id,payment_method_id,kind,amount,occurred_on,note')
+          .select('id,account_id,to_account_id,category_id,payment_method_id,kind,amount,occurred_on,note,refund_of_id')
           .gte('occurred_on', fromDate)
           .order('occurred_on', { ascending: false })
           .limit(5000),
@@ -311,6 +312,97 @@ export function useAddDraftTransaction() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['pending-messages'] });
+      qc.invalidateQueries({ queryKey: ['transactions'] });
+      qc.invalidateQueries({ queryKey: ['accounts'] });
+    },
+  });
+}
+
+export interface RewardPoint {
+  id: string;
+  account_id: string;
+  kind: 'earn' | 'redeem';
+  points: number;
+  rupee_value: number | null;
+  occurred_on: string;
+  note: string | null;
+}
+
+export function useRewardPoints() {
+  return useQuery({
+    queryKey: ['reward-points'],
+    queryFn: async () =>
+      unwrap<RewardPoint[]>(
+        await supabase
+          .from('reward_points')
+          .select('id,account_id,kind,points,rupee_value,occurred_on,note')
+          .order('occurred_on', { ascending: false })
+          .limit(500),
+      ),
+  });
+}
+
+export function useAddPointsEarned() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (values: { account_id: string; points: number; occurred_on: string; note: string | null }) => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Not signed in');
+      unwrap(await supabase.from('reward_points').insert({ ...values, kind: 'earn', user_id: auth.user.id }).select().single());
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['reward-points'] }),
+  });
+}
+
+/**
+ * Redeems points as a credit against a purchase. Writes an income row (category "Reward points")
+ * that points at the purchase, then the ledger row. Two writes: see specs/006-message-parsing for the same pattern.
+ */
+export function useRedeemPoints() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: {
+      account_id: string;
+      points: number;
+      rupee_value: number;
+      occurred_on: string;
+      note: string | null;
+      refund_of_id: string | null;
+      category_id: string | null;
+    }) => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Not signed in');
+      const tx = unwrap<{ id: string }>(
+        await supabase
+          .from('transactions')
+          .insert({
+            user_id: auth.user.id,
+            account_id: args.account_id,
+            category_id: args.category_id,
+            kind: 'income',
+            amount: args.rupee_value,
+            occurred_on: args.occurred_on,
+            note: args.note || 'Reward points redeemed',
+            refund_of_id: args.refund_of_id,
+          })
+          .select('id')
+          .single(),
+      );
+      unwrap(
+        await supabase.from('reward_points').insert({
+          user_id: auth.user.id,
+          account_id: args.account_id,
+          kind: 'redeem',
+          points: args.points,
+          rupee_value: args.rupee_value,
+          occurred_on: args.occurred_on,
+          note: args.note,
+          transaction_id: tx.id,
+        }),
+      );
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['reward-points'] });
       qc.invalidateQueries({ queryKey: ['transactions'] });
       qc.invalidateQueries({ queryKey: ['accounts'] });
     },
