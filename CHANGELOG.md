@@ -20,8 +20,10 @@ Each release below notes the schema version it needs.
 
 ### Changed
 
+- Add Transaction: account, to-account, category, and payment method are dropdown menus instead of chip rows. Type, Date, and the note suggestions stay as they were.
+- Add Transaction: the "Save and add another" button is renamed "Save & Next".
 - FlyonUI (`flyonui` 2.4.1, MIT) is added as a Tailwind plugin. The app's theme sets its colour and shape variables: a neutral palette with one blue accent, in light and dark. Dashboard totals use FlyonUI stats, sections use cards, spending uses progress bars, and the desktop sidebar uses the FlyonUI menu. No template sample data or logos are used.
-- Add Transaction: the close button is replaced by a Cancel button in the button row, which now sits on one line: Cancel, Save and add another, Save.
+- Add Transaction: the close button is replaced by a Cancel button in the button row, which now sits on one line: Cancel, Save & Next, Save.
 - Selected chips use a light tint with a border instead of a solid dark fill, so Save stands out.
 - Content Security Policy allows WebAssembly (`'wasm-unsafe-eval'`) for PGlite.
 - Visual polish: sidebar section titles in sentence case, loading placeholders no longer pulse, headings and figures use weight 500, three text tones instead of six, and chips use the control radius.

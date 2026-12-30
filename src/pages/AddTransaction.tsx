@@ -7,7 +7,7 @@ import { formatINR } from '../lib/format';
 import { suggestNotes } from '../lib/notes';
 import { USAGE_FIELDS, sortByUsage } from '../lib/usage';
 import { useRecordUsage, useUsage } from '../hooks/usage';
-import { Button, Chip, ErrorText, Input, Segmented, ListSkeleton } from '../components/ui';
+import { Button, Chip, ErrorText, Field, Input, Segmented, ListSkeleton, Select } from '../components/ui';
 
 type EntryKind = TxKind | 'transfer';
 
@@ -185,50 +185,48 @@ export function AddTransaction() {
               </div>
             </div>
 
-            <div className="space-y-2">
-              <p className="text-sm font-medium text-gray-900" id="account-label">{isTransfer ? 'From account' : 'Account'}</p>
-              <div role="group" aria-labelledby="account-label" className="flex flex-wrap gap-2">
+            <Field label={isTransfer ? 'From account' : 'Account'}>
+              <Select value={accountId} onChange={(e) => setAccountId(e.target.value)} required>
+                <option value="" disabled>Choose an account</option>
                 {sortedAccounts.map((a) => (
-                  <Chip key={a.id} selected={accountId === a.id} onClick={() => setAccountId(a.id)}>{a.name}</Chip>
+                  <option key={a.id} value={a.id}>{a.name}</option>
                 ))}
-              </div>
-            </div>
+              </Select>
+            </Field>
 
             {isTransfer ? (
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-gray-900" id="to-label">To account</p>
-                {needTwoAccounts ? (
-                  <p className="text-sm text-gray-900">A transfer needs two accounts. Add another on the <Link className="underline" to="/accounts">Accounts</Link> page.</p>
-                ) : (
-                  <div role="group" aria-labelledby="to-label" className="flex flex-wrap gap-2">
+              needTwoAccounts ? (
+                <p className="text-sm text-gray-900">A transfer needs two accounts. Add another on the <Link className="underline" to="/accounts">Accounts</Link> page.</p>
+              ) : (
+                <Field label="To account">
+                  <Select value={toAccountId} onChange={(e) => setToAccountId(e.target.value)} required>
+                    <option value="" disabled>Choose an account</option>
                     {sortedToAccounts.filter((a) => a.id !== accountId).map((a) => (
-                      <Chip key={a.id} selected={toAccountId === a.id} onClick={() => setToAccountId(a.id)}>{a.name}</Chip>
+                      <option key={a.id} value={a.id}>{a.name}</option>
                     ))}
-                  </div>
-                )}
-              </div>
+                  </Select>
+                </Field>
+              )
             ) : (
               <>
-                <div className="space-y-2">
-                  <p className="text-sm font-medium text-gray-900" id="category-label">Category</p>
-                  <div role="group" aria-labelledby="category-label" className="flex flex-wrap gap-2">
-                    <Chip selected={categoryId === ''} onClick={() => setCategoryId('')}>Uncategorised</Chip>
+                <Field label="Category">
+                  <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                    <option value="">Uncategorised</option>
                     {sortedCategories.map((c) => (
-                      <Chip key={c.id} selected={categoryId === c.id} onClick={() => setCategoryId(c.id)}>{c.parent_id ? `${kindCategories.find((k) => k.id === c.parent_id)?.name ?? ''} › ${c.name}` : c.name}</Chip>
+                      <option key={c.id} value={c.id}>{c.parent_id ? `${kindCategories.find((k) => k.id === c.parent_id)?.name ?? ''} › ${c.name}` : c.name}</option>
                     ))}
-                  </div>
-                </div>
+                  </Select>
+                </Field>
 
                 {paymentMethods.data && paymentMethods.data.length > 0 && (
-                  <div className="space-y-2">
-                    <p className="text-sm font-medium text-gray-900" id="method-label">Payment method</p>
-                    <div role="group" aria-labelledby="method-label" className="flex flex-wrap gap-2">
-                      <Chip selected={paymentMethodId === ''} onClick={() => setPaymentMethodId('')}>Not set</Chip>
+                  <Field label="Payment method">
+                    <Select value={paymentMethodId} onChange={(e) => setPaymentMethodId(e.target.value)}>
+                      <option value="">Not set</option>
                       {sortedMethods.map((m) => (
-                        <Chip key={m.id} selected={paymentMethodId === m.id} onClick={() => setPaymentMethodId(m.id)}>{m.name}</Chip>
+                        <option key={m.id} value={m.id}>{m.name}</option>
                       ))}
-                    </div>
-                  </div>
+                    </Select>
+                  </Field>
                 )}
               </>
             )}
@@ -273,7 +271,7 @@ export function AddTransaction() {
 
             <div className="flex gap-2">
               <Button type="button" variant="ghost" className="flex-1 px-3" disabled={create.isPending} onClick={() => navigate('/transactions')}>Cancel</Button>
-              <Button type="button" variant="ghost" className="flex-1 px-3" disabled={create.isPending || needTwoAccounts} onClick={() => submit(true)}>Save and add another</Button>
+              <Button type="button" variant="ghost" className="flex-1 px-3" disabled={create.isPending || needTwoAccounts} onClick={() => submit(true)}>Save &amp; Next</Button>
               <Button type="submit" className="flex-1 px-3" disabled={create.isPending || needTwoAccounts}>{create.isPending ? 'Saving…' : 'Save'}</Button>
             </div>
           </form>
