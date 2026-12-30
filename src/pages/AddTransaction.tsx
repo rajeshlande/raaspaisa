@@ -38,6 +38,7 @@ export function AddTransaction() {
   const [toAccountId, setToAccountId] = useState<string>('');
   const [categoryId, setCategoryId] = useState<string>('');
   const [paymentMethodId, setPaymentMethodId] = useState<string>('');
+  const [refundOfId, setRefundOfId] = useState<string>('');
   const [amount, setAmount] = useState<string>('');
   const [date, setDate] = useState<string>(todayISO());
   const [note, setNote] = useState<string>('');
@@ -69,6 +70,7 @@ export function AddTransaction() {
   function chooseKind(next: EntryKind) {
     setKind(next);
     setCategoryId(''); // a category belongs to one kind
+    setRefundOfId('');
     if (next !== 'transfer') setToAccountId('');
   }
 
@@ -96,6 +98,7 @@ export function AddTransaction() {
     setAmount('');
     setNote('');
     setCategoryId('');
+    setRefundOfId('');
     setFormError(null);
   }
 
@@ -154,6 +157,7 @@ export function AddTransaction() {
             amount: rounded,
             occurred_on: date,
             note: note.trim() || null,
+            refund_of_id: kind === 'income' && refundOfId ? refundOfId : null,
           },
       {
         onSuccess: () => {
@@ -260,6 +264,22 @@ export function AddTransaction() {
                     ))}
                   </Select>
                 </Field>
+
+                {kind === 'income' && (
+                  <Field label="Reduces the cost of a purchase (optional)">
+                    <Select value={refundOfId} onChange={(e) => setRefundOfId(e.target.value)}>
+                      <option value="">Not linked, counts as income</option>
+                      {(history.data ?? [])
+                        .filter((t) => t.kind === 'expense')
+                        .slice(0, 100)
+                        .map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {`${t.occurred_on} · ${t.note || categories.data?.find((c) => c.id === t.category_id)?.name || 'Expense'} · ${formatINR(Number(t.amount))}`}
+                          </option>
+                        ))}
+                    </Select>
+                  </Field>
+                )}
 
                 {paymentMethods.data && paymentMethods.data.length > 0 && (
                   <Field label="Payment method">
