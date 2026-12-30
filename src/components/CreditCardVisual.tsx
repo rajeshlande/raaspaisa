@@ -4,7 +4,8 @@
 // Adapted for this app: plain HTML and CSS became a display-only React component with Tailwind classes.
 // The layout, gradient and type sizes are kept. Inputs are replaced with values from the account.
 
-import { useState, type PointerEvent } from 'react';
+import type { PointerEvent } from 'react';
+import { motion, useMotionTemplate, useMotionValue, useSpring } from 'motion/react';
 import { siAmericanexpress, siMastercard, siVisa, type SimpleIcon } from 'simple-icons';
 import { bankIcon } from '../lib/banks';
 import { cardColour } from '../lib/cardLook';
@@ -19,9 +20,6 @@ const NETWORK_MARKS: Partial<Record<string, { icon: SimpleIcon; label: string }>
 
 const TEXT_NETWORKS: Partial<Record<string, string>> = { rupay: 'RuPay', other: 'CARD' };
 
-type Tilt = { rx: number; ry: number; sx: number; sy: number; on: boolean };
-const FLAT: Tilt = { rx: 0, ry: 0, sx: 50, sy: 50, on: false };
-
 /** Tilt and shine follow the mouse on desktop only. Touch screens and reduced-motion settings get a flat card. */
 function canTilt(): boolean {
   return window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches;
@@ -29,13 +27,29 @@ function canTilt(): boolean {
 
 export function CreditCardVisual({ card, nextDue }: { card: Account; nextDue: string | null }) {
   const colour = cardColour(card.card_colour);
-  const [tilt, setTilt] = useState<Tilt>(FLAT);
+  // Motion values update the card without re-rendering React on every pointer move. Springs smooth the motion.
+  const rx = useSpring(0, { stiffness: 220, damping: 22 });
+  const ry = useSpring(0, { stiffness: 220, damping: 22 });
+  const sx = useMotionValue(50);
+  const sy = useMotionValue(50);
+  const shineOpacity = useSpring(0, { stiffness: 260, damping: 30 });
+  const shineBackground = useMotionTemplate`radial-gradient(circle at ${sx}% ${sy}%, rgba(255, 255, 255, 0.22), transparent 60%)`;
+
   function onMove(e: PointerEvent<HTMLDivElement>) {
     if (e.pointerType !== 'mouse' || !canTilt()) return;
     const r = e.currentTarget.getBoundingClientRect();
     const px = (e.clientX - r.left) / r.width;
     const py = (e.clientY - r.top) / r.height;
-    setTilt({ rx: (0.5 - py) * 10, ry: (px - 0.5) * 12, sx: px * 100, sy: py * 100, on: true });
+    rx.set((0.5 - py) * 10);
+    ry.set((px - 0.5) * 12);
+    sx.set(px * 100);
+    sy.set(py * 100);
+    shineOpacity.set(1);
+  }
+  function onLeave() {
+    rx.set(0);
+    ry.set(0);
+    shineOpacity.set(0);
   }
   const bank = bankIcon(card.bank);
   const tail = (card.last_digits ?? '').slice(-4).padStart(4, '•');
@@ -43,23 +57,22 @@ export function CreditCardVisual({ card, nextDue }: { card: Account; nextDue: st
   const networkText = card.card_network ? TEXT_NETWORKS[card.card_network] : undefined;
 
   return (
-    <div
+    <motion.div
       aria-hidden="true"
       onPointerMove={onMove}
-      onPointerLeave={() => setTilt(FLAT)}
-      className="relative flex aspect-[5/3] w-full max-w-[300px] flex-col justify-end gap-[15px] overflow-hidden rounded-[10px] p-5 text-white transition-transform duration-150 ease-out will-change-transform"
+      onPointerLeave={onLeave}
+      className="relative flex aspect-[5/3] w-full max-w-[300px] flex-col justify-end gap-[15px] overflow-hidden rounded-[10px] p-5 text-white hover:will-change-transform"
       style={{
         backgroundImage: `radial-gradient(circle 897px at 9% 80.3%, ${colour.from} 0%, ${colour.to} 100.2%)`,
         fontFamily: 'Arial, Helvetica, sans-serif',
-        transform: `perspective(900px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+        rotateX: rx,
+        rotateY: ry,
+        transformPerspective: 900,
       }}
     >
-      <div
-        className="pointer-events-none absolute inset-0 transition-opacity duration-150"
-        style={{
-          opacity: tilt.on ? 1 : 0,
-          backgroundImage: `radial-gradient(circle at ${tilt.sx}% ${tilt.sy}%, rgba(255, 255, 255, 0.22), transparent 60%)`,
-        }}
+      <motion.div
+        className="pointer-events-none absolute inset-0"
+        style={{ opacity: shineOpacity, backgroundImage: shineBackground }}
       />
       <div className="absolute inset-x-0 top-0 flex items-center justify-between p-[18px]">
         {bank ? (
@@ -93,6 +106,6 @@ export function CreditCardVisual({ card, nextDue }: { card: Account; nextDue: st
           <span className="text-[13px] tracking-[1.5px]">{nextDue ? formatDay(nextDue) : '—'}</span>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }
