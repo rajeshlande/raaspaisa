@@ -225,3 +225,94 @@ export function useAddPaymentMethod() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['payment_methods'] }),
   });
 }
+
+export type MessageSource = 'email' | 'sms';
+export type PendingStatus = 'pending' | 'linked' | 'added' | 'ignored';
+export interface MessageDraft {
+  amount: number | null;
+  kind: TxKind;
+  date: string | null;
+  time: string | null;
+  merchant: string | null;
+  last4: string | null;
+}
+export interface PendingMessage {
+  id: string;
+  source: MessageSource;
+  raw_text: string;
+  draft: MessageDraft;
+  status: PendingStatus;
+  account_id: string | null;
+  matched_transaction_id: string | null;
+  created_at: string;
+}
+
+export function usePendingMessages() {
+  return useQuery({
+    queryKey: ['pending-messages'],
+    queryFn: async () =>
+      unwrap<PendingMessage[]>(
+        await supabase
+          .from('pending_messages')
+          .select('id,source,raw_text,draft,status,account_id,matched_transaction_id,created_at')
+          .order('created_at', { ascending: false })
+          .limit(200),
+      ),
+  });
+}
+
+export function useSavePendingMessage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (values: { source: MessageSource; raw_text: string; draft: MessageDraft }) => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Not signed in');
+      unwrap(await supabase.from('pending_messages').insert({ ...values, user_id: auth.user.id }).select().single());
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['pending-messages'] }),
+  });
+}
+
+/** Attaches a pending message to an existing transaction. Totals do not change. */
+export function useLinkPendingMessage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, transactionId }: { id: string; transactionId: string }) => {
+      unwrap(await supabase.from('pending_messages').update({ status: 'linked', matched_transaction_id: transactionId }).eq('id', id));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['pending-messages'] }),
+  });
+}
+
+export function useIgnorePendingMessage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      unwrap(await supabase.from('pending_messages').update({ status: 'ignored' }).eq('id', id));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['pending-messages'] }),
+  });
+}
+
+/** Creates a transaction from a draft, then marks the message as added. Two writes: see specs/006-message-parsing. */
+export function useAddDraftTransaction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: {
+      messageId: string;
+      values: { account_id: string; category_id: string | null; kind: TxKind; amount: number; occurred_on: string; note: string | null };
+    }) => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Not signed in');
+      const tx = unwrap<{ id: string }>(
+        await supabase.from('transactions').insert({ ...args.values, user_id: auth.user.id }).select('id').single(),
+      );
+      unwrap(await supabase.from('pending_messages').update({ status: 'added', account_id: args.values.account_id, matched_transaction_id: tx.id }).eq('id', args.messageId));
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['pending-messages'] });
+      qc.invalidateQueries({ queryKey: ['transactions'] });
+      qc.invalidateQueries({ queryKey: ['accounts'] });
+    },
+  });
+}
