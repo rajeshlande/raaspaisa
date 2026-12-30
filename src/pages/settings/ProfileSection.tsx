@@ -12,6 +12,7 @@ export function ProfileSection() {
   const [nameStatus, setNameStatus] = useState<Status>(null);
   const [pwStatus, setPwStatus] = useState<Status>(null);
   const [busy, setBusy] = useState(false);
+  const [changing, setChanging] = useState(false);
   const fullName = (user?.user_metadata?.full_name as string | undefined) ?? '';
   const verified = Boolean(user?.email_confirmed_at);
 
@@ -41,6 +42,7 @@ export function ProfileSection() {
       setPwStatus({ kind: 'error', text: error.message });
     } else {
       e.currentTarget.reset();
+      setChanging(false);
       setPwStatus({ kind: 'ok', text: 'Password changed.' });
     }
   }
@@ -92,19 +94,31 @@ export function ProfileSection() {
           <h2 id="signin-heading" className="font-medium">Sign-in</h2>
           <p className="text-sm text-gray-600">Keep your account yours.</p>
         </div>
-        <Card>
-          <form onSubmit={changePassword} className="grid gap-4">
-            <p className="text-sm font-medium">Change password</p>
-            <Field label="New password (min 8 characters)">
-              <Input name="password" type="password" autoComplete="new-password" minLength={8} required />
-            </Field>
-            <Field label="Confirm new password">
-              <Input name="confirm" type="password" autoComplete="new-password" minLength={8} required />
-            </Field>
-            <ErrorText error={pwStatus?.kind === 'error' ? new Error(pwStatus.text) : null} />
-            {pwStatus?.kind === 'ok' && <p role="status" className="text-sm text-green-700">{pwStatus.text}</p>}
-            <div><Button type="submit" disabled={busy}>Change password</Button></div>
-          </form>
+        <Card className="p-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+            <div>
+              <p className="text-sm font-medium">Password</p>
+              <p className="text-sm text-gray-600">Use at least 8 characters.</p>
+            </div>
+            <Button variant="ghost" aria-expanded={changing} aria-controls="change-password-form" onClick={() => { setChanging((c) => !c); setPwStatus(null); }}>
+              {changing ? 'Cancel' : 'Change password'}
+            </Button>
+          </div>
+          {changing && (
+            <form id="change-password-form" onSubmit={changePassword} className="grid gap-4 border-t border-gray-200 p-4 sm:p-5">
+              <Field label="New password (min 8 characters)">
+                <Input name="password" type="password" autoComplete="new-password" minLength={8} required />
+              </Field>
+              <Field label="Confirm new password">
+                <Input name="confirm" type="password" autoComplete="new-password" minLength={8} required />
+              </Field>
+              <ErrorText error={pwStatus?.kind === 'error' ? new Error(pwStatus.text) : null} />
+              <div><Button type="submit" disabled={busy}>Save new password</Button></div>
+            </form>
+          )}
+          {!changing && pwStatus?.kind === 'ok' && (
+            <p role="status" className="border-t border-gray-200 p-4 text-sm text-green-700 sm:px-5">{pwStatus.text}</p>
+          )}
         </Card>
       </section>
 
