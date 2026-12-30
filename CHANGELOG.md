@@ -22,7 +22,7 @@ Each release below notes the schema version it needs.
 ### Changed
 
 - Transactions: filter tabs with counts (All, Income, Expenses, Transfers), a period filter, a table on desktop, totals and pagination at the bottom.
-- Budgets: a summary strip (Planned, Spent, Remaining), a month dropdown, All and At risk tabs (at 80% of the limit or more), and budget rows with a progress bar.
+- Budgets: a summary strip (Planned, Spent, Remaining), a month dropdown, All and At risk tabs (at 90% of the limit or more), and budget rows with a progress bar.
 - Accounts: one total balance card and a single list of accounts with dividers.
 - Reports: a Spending view with a donut chart and legend, and a Monthly comparison view with the income and spending bars. The chart is hand-drawn SVG, so no chart library is added.
 - Add Transaction: account, to-account, category, and payment method are dropdown menus instead of chip rows. Type, Date, and the note suggestions stay as they were.

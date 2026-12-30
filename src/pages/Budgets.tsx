@@ -6,7 +6,7 @@ import { Button, Card, Empty, ErrorText, Input, Page, ListSkeleton, Select } fro
 type Filter = 'all' | 'risk';
 
 // A budget is "at risk" once spending reaches this share of its limit.
-const AT_RISK = 0.8;
+const AT_RISK = 0.9;
 
 function monthStart(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;

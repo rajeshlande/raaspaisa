@@ -6,7 +6,7 @@ import { Card, Empty, Page, ListSkeleton, Select } from '../components/ui';
 type View = 'spending' | 'monthly';
 
 // Greys for the other slices. The accent (blue) is reserved for the largest category.
-const SLICE_TONES = ['#4b5563', '#9ca3af', '#d1d5db', '#6b7280', '#374151', '#e5e7eb'];
+const SLICE_TONES = ['#1f2937', '#4b5563', '#9ca3af', '#d1d5db', '#6b7280'];
 const ACCENT = '#2563eb';
 const MAX_SLICES = 6;
 
@@ -68,7 +68,7 @@ export function Reports() {
     const top = byCategory.rows.slice(0, MAX_SLICES);
     const rest = byCategory.rows.slice(MAX_SLICES).reduce((s, r) => s + r.amount, 0);
     const list = top.map((r, i) => ({ name: r.name, amount: r.amount, share: r.share, color: i === 0 ? ACCENT : SLICE_TONES[i - 1] ?? '#9ca3af' }));
-    if (rest > 0) list.push({ name: 'Other', amount: rest, share: byCategory.total ? rest / byCategory.total : 0, color: '#9ca3af' });
+    if (rest > 0) list.push({ name: 'Other', amount: rest, share: byCategory.total ? rest / byCategory.total : 0, color: '#e5e7eb' });
     return list;
   }, [byCategory]);
 
