@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAt
 
 export function Page({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-8">
+    <section className="mx-auto w-full max-w-[1600px] space-y-6 p-4 md:p-8 xl:px-10">
       <header className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-medium text-gray-900">{title}</h1>
         {action}

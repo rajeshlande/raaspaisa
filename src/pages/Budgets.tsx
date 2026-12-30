@@ -1,7 +1,13 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useCategories, useDeleteBudget, useBudgets, useSaveBudget, useTransactionsSince } from '../hooks/data';
 import { formatINR } from '../lib/format';
-import { Button, Card, ChipGroup, Empty, ErrorText, Input, Page, ListSkeleton } from '../components/ui';
+import { isOffset } from '../lib/finance';
+import { Button, Card, Empty, ErrorText, Input, Page, ListSkeleton, Select } from '../components/ui';
+
+type Filter = 'all' | 'risk';
+
+// A budget is "at risk" once spending reaches this share of its limit.
+const AT_RISK = 0.9;
 
 function monthStart(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
@@ -20,6 +26,7 @@ export function Budgets() {
     return list;
   }, [now.getFullYear(), now.getMonth()]); // eslint-disable-line react-hooks/exhaustive-deps
   const [month, setMonth] = useState(monthStart(now));
+  const [filter, setFilter] = useState<Filter>('all');
 
   const categories = useCategories();
   const budgets = useBudgets(month);
@@ -28,9 +35,18 @@ export function Budgets() {
 
   const spentByCategory = useMemo(() => {
     const map = new Map<string, number>();
-    for (const t of txs.data ?? []) {
+    const rows = txs.data ?? [];
+    for (const t of rows) {
       if (t.kind !== 'expense' || !t.category_id || !t.occurred_on.startsWith(month.slice(0, 7))) continue;
       map.set(t.category_id, (map.get(t.category_id) ?? 0) + Number(t.amount));
+    }
+    // A refund or cashback lowers the budget of the category it refunds (if that purchase is in the loaded months).
+    const byId = new Map(rows.map((t) => [t.id, t]));
+    for (const t of rows) {
+      if (!isOffset(t) || !t.occurred_on.startsWith(month.slice(0, 7))) continue;
+      const original = byId.get(t.refund_of_id as string);
+      if (!original?.category_id) continue;
+      map.set(original.category_id, (map.get(original.category_id) ?? 0) - Number(t.amount));
     }
     return map;
   }, [txs.data, month]);
@@ -61,37 +77,91 @@ export function Budgets() {
   const totalSpent = [...spentByCategory.values()].reduce((s, v) => s + v, 0);
   const hasBudgets = totalBudget > 0;
 
-  return (
-    <Page title="Budgets">
-      <ChipGroup label="Month" options={months.map((m) => ({ value: m, label: monthLabel(m) }))} value={month} onChange={setMonth} />
+  const atRiskCount = expenseCategories.filter((c) => {
+    const b = budgetByCategory.get(c.id)?.amount;
+    return b !== undefined && b > 0 && (rolledUp.get(c.id) ?? 0) >= b * AT_RISK;
+  }).length;
+  const visibleCategories = expenseCategories.filter((c) => {
+    if (filter === 'all') return true;
+    const b = budgetByCategory.get(c.id)?.amount;
+    return b !== undefined && b > 0 && (rolledUp.get(c.id) ?? 0) >= b * AT_RISK;
+  });
 
+  return (
+    <Page
+      title="Budgets"
+      action={
+        <Select value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month">
+          {months.map((m) => (
+            <option key={m} value={m}>{monthLabel(m)}</option>
+          ))}
+        </Select>
+      }
+    >
       {hasBudgets && (
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Card><p className="text-sm text-gray-600">Budgeted</p><p className="text-2xl font-medium">{formatINR(totalBudget)}</p></Card>
-          <Card><p className="text-sm text-gray-600">Spent</p><p className="text-2xl font-medium">{formatINR(totalSpent)}</p></Card>
-          <Card>
-            <p className="text-sm text-gray-600">{totalSpent > totalBudget ? 'Over by' : 'Left'}</p>
-            <p className={`text-2xl font-medium ${totalSpent > totalBudget ? 'text-red-700' : ''}`}>{formatINR(Math.abs(totalBudget - totalSpent))}</p>
-          </Card>
-        </div>
+        <Card className="p-0">
+          <div className="grid divide-y divide-gray-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <div className="p-5">
+              <p className="text-sm text-gray-600">Planned</p>
+              <p className="mt-1 text-2xl font-medium tabular-nums">{formatINR(totalBudget)}</p>
+              <p className="text-xs text-gray-600">Monthly limits</p>
+            </div>
+            <div className="p-5">
+              <p className="text-sm text-gray-600">Spent</p>
+              <p className="mt-1 text-2xl font-medium tabular-nums">{formatINR(totalSpent)}</p>
+              <p className="text-xs text-gray-600">In budgeted categories</p>
+            </div>
+            <div className="p-5">
+              <p className="text-sm text-gray-600">{totalSpent > totalBudget ? 'Over by' : 'Remaining'}</p>
+              <p className={`mt-1 text-2xl font-medium tabular-nums ${totalSpent > totalBudget ? 'text-red-700' : ''}`}>{formatINR(Math.abs(totalBudget - totalSpent))}</p>
+              <p className="text-xs text-gray-600">{totalBudget > 0 ? `${Math.round((totalSpent / totalBudget) * 100)}% used` : ''}</p>
+            </div>
+          </div>
+        </Card>
       )}
+
+      <div role="radiogroup" aria-label="Show budgets" className="inline-flex gap-1 rounded-xl bg-gray-100 p-1">
+        {([
+          { value: 'all', label: 'All budgets', count: expenseCategories.length },
+          { value: 'risk', label: 'At risk', count: atRiskCount },
+        ] as const).map((f) => (
+          <button
+            type="button"
+            key={f.value}
+            role="radio"
+            aria-checked={filter === f.value}
+            onClick={() => setFilter(f.value)}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium ${filter === f.value ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}
+          >
+            {f.label}
+            <span className="rounded bg-gray-100 px-1.5 text-xs tabular-nums text-gray-700">{f.count}</span>
+          </button>
+        ))}
+      </div>
 
       {(categories.isLoading || budgets.isLoading) && <ListSkeleton rows={5} label="Loading budgets" />}
       {!categories.isLoading && expenseCategories.length === 0 && <Empty>No expense categories yet. They are set up when you sign up.</Empty>}
+      {filter === 'risk' && visibleCategories.length === 0 && expenseCategories.length > 0 && (
+        <Empty>No budgets are at risk this month.</Empty>
+      )}
 
-      <ul className="grid gap-3">
-        {expenseCategories.map((c) => (
-          <BudgetRow
-            key={`${c.id}-${month}`}
-            categoryId={c.id}
-            name={c.parent_id ? `${nameOf(c.parent_id)} › ${c.name}` : c.name}
-            month={month}
-            budgetId={budgetByCategory.get(c.id)?.id ?? null}
-            budget={budgetByCategory.get(c.id)?.amount ?? null}
-            spent={rolledUp.get(c.id) ?? 0}
-          />
-        ))}
-      </ul>
+      {visibleCategories.length > 0 && (
+        <Card className="p-0">
+          <ul className="divide-y divide-gray-200">
+            {visibleCategories.map((c) => (
+              <BudgetRow
+                key={`${c.id}-${month}`}
+                categoryId={c.id}
+                name={c.parent_id ? `${nameOf(c.parent_id)} › ${c.name}` : c.name}
+                month={month}
+                budgetId={budgetByCategory.get(c.id)?.id ?? null}
+                budget={budgetByCategory.get(c.id)?.amount ?? null}
+                spent={rolledUp.get(c.id) ?? 0}
+              />
+            ))}
+          </ul>
+        </Card>
+      )}
       <ErrorText error={txs.error} />
     </Page>
   );
@@ -120,32 +190,35 @@ function BudgetRow({ categoryId, name, month, budgetId, budget, spent }: {
   const dirty = value !== (budget === null ? '' : String(budget));
 
   return (
-    <li>
-      <Card className="space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="truncate font-medium">{name}</p>
-            <p className={`text-sm ${over ? 'font-medium text-red-700' : 'text-gray-600'}`}>
-              {budget === null ? `Spent ${formatINR(spent)}, no budget set` : over ? `Over by ${formatINR(spent - budget)}` : `${formatINR(budget - spent)} left of ${formatINR(budget)}`}
-            </p>
+    <li className="grid gap-3 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto] md:items-center md:gap-6">
+      <div className="min-w-0">
+        <p className="truncate font-medium">{name}</p>
+        <p className={`text-sm tabular-nums ${over ? 'font-medium text-red-700' : 'text-gray-600'}`}>
+          {budget === null ? `Spent ${formatINR(spent)}, no budget set` : over ? `Over by ${formatINR(spent - budget)}` : `${formatINR(budget - spent)} left of ${formatINR(budget)}`}
+        </p>
+      </div>
+
+      {budget !== null ? (
+        <div className="flex items-center gap-3">
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-100" role="meter" aria-label={`${name} spent`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share)}>
+            <div className={`h-2 rounded-full ${over ? 'bg-red-700' : 'bg-blue-600'}`} style={{ width: `${share}%` }} />
           </div>
+          <span className="w-10 text-right text-sm tabular-nums text-gray-600">{Math.round(share)}%</span>
         </div>
-        {budget !== null && (
-          <div className="h-2 w-full rounded bg-gray-100" role="meter" aria-label={`${name} spent`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share)}>
-            <div className={`h-2 rounded ${over ? 'bg-red-700' : 'bg-gray-900'}`} style={{ width: `${share}%` }} />
-          </div>
-        )}
-        <form onSubmit={onSubmit} className="flex items-end gap-2">
-          <label className="grid flex-1 gap-1 text-sm font-medium text-gray-900">
-            Monthly budget (₹)
-            <Input type="number" inputMode="decimal" step="0.01" min="0" placeholder="Not set" value={value} onChange={(e) => setValue(e.target.value)} />
-          </label>
-          <Button type="submit" variant={dirty ? 'primary' : 'ghost'} disabled={!dirty || save.isPending || remove.isPending}>
-            {value ? 'Save' : 'Clear'}
-          </Button>
-        </form>
-        <ErrorText error={save.error ?? remove.error} />
-      </Card>
+      ) : (
+        <span className="text-sm text-gray-600">No limit</span>
+      )}
+
+      <form onSubmit={onSubmit} className="flex items-end gap-2">
+        <label className="grid gap-1 text-sm font-medium text-gray-900">
+          <span className="sr-only">Monthly budget for {name} (₹)</span>
+          <Input type="number" inputMode="decimal" step="0.01" min="0" placeholder="Not set" value={value} onChange={(e) => setValue(e.target.value)} />
+        </label>
+        <Button type="submit" variant={dirty ? 'primary' : 'ghost'} disabled={!dirty || save.isPending || remove.isPending}>
+          {value ? 'Save' : 'Clear'}
+        </Button>
+      </form>
+      <div className="md:col-span-3"><ErrorText error={save.error ?? remove.error} /></div>
     </li>
   );
 }

@@ -7,7 +7,8 @@ import { formatINR } from '../lib/format';
 import { suggestNotes } from '../lib/notes';
 import { USAGE_FIELDS, sortByUsage } from '../lib/usage';
 import { useRecordUsage, useUsage } from '../hooks/usage';
-import { Button, Chip, ErrorText, Input, Segmented, ListSkeleton } from '../components/ui';
+import { Button, Chip, ErrorText, Field, Input, Segmented, ListSkeleton, Select } from '../components/ui';
+import { parseMessage } from '../lib/parseMessage';
 
 type EntryKind = TxKind | 'transfer';
 
@@ -37,6 +38,7 @@ export function AddTransaction() {
   const [toAccountId, setToAccountId] = useState<string>('');
   const [categoryId, setCategoryId] = useState<string>('');
   const [paymentMethodId, setPaymentMethodId] = useState<string>('');
+  const [refundOfId, setRefundOfId] = useState<string>('');
   const [amount, setAmount] = useState<string>('');
   const [date, setDate] = useState<string>(todayISO());
   const [note, setNote] = useState<string>('');
@@ -68,13 +70,35 @@ export function AddTransaction() {
   function chooseKind(next: EntryKind) {
     setKind(next);
     setCategoryId(''); // a category belongs to one kind
+    setRefundOfId('');
     if (next !== 'transfer') setToAccountId('');
+  }
+
+  const [pasteText, setPasteText] = useState('');
+  const [pasteMessage, setPasteMessage] = useState<string | null>(null);
+
+  // Reads a pasted bank message into the form. The user still checks everything before saving.
+  function fillFromMessage() {
+    const parsed = parseMessage(pasteText);
+    if (!parsed.readable || parsed.amount === null) {
+      setPasteMessage('I could not find an amount in that message. You can fill the form by hand.');
+      return;
+    }
+    setKind(parsed.kind === 'income' ? 'income' : 'expense');
+    setCategoryId('');
+    setToAccountId('');
+    setAmount(String(parsed.amount));
+    if (parsed.date) setDate(parsed.date);
+    if (parsed.merchant) setNote(parsed.merchant);
+    setPasteMessage(`Filled from the message. Check the amount, date and account before saving.${parsed.last4 ? ` Card ending ${parsed.last4} was found; choose the matching account.` : ''}`);
+    setPasteText('');
   }
 
   function resetForAnother() {
     setAmount('');
     setNote('');
     setCategoryId('');
+    setRefundOfId('');
     setFormError(null);
   }
 
@@ -133,6 +157,7 @@ export function AddTransaction() {
             amount: rounded,
             occurred_on: date,
             note: note.trim() || null,
+            refund_of_id: kind === 'income' && refundOfId ? refundOfId : null,
           },
       {
         onSuccess: () => {
@@ -163,6 +188,28 @@ export function AddTransaction() {
           </p>
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); submit(false); }} className="grid gap-6" noValidate>
+            <details className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm">
+              <summary className="cursor-pointer font-medium text-gray-900">Paste a bank message</summary>
+              <div className="mt-3 space-y-3">
+                <p className="text-gray-600">Copy the text of a bank SMS or email and paste it here. It fills in the form. Nothing is sent anywhere.</p>
+                <label className="grid gap-1.5 font-medium text-gray-900">
+                  <span className="sr-only">Message text</span>
+                  <textarea
+                    value={pasteText}
+                    maxLength={5000}
+                    rows={3}
+                    onChange={(e) => setPasteText(e.target.value)}
+                    placeholder="Paste the message here"
+                    className="w-full rounded-lg border border-gray-300 bg-white p-3 text-base font-normal text-gray-900 placeholder:text-gray-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600"
+                  />
+                </label>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <Button type="button" variant="ghost" onClick={fillFromMessage} disabled={!pasteText.trim()}>Fill from message</Button>
+                  {pasteMessage && <p role="status" className="text-sm text-gray-900">{pasteMessage}</p>}
+                </div>
+              </div>
+            </details>
+
             <Segmented<EntryKind> label="Type" options={TYPE_OPTIONS} value={kind} onChange={chooseKind} />
 
             <div className="space-y-1">
@@ -185,50 +232,64 @@ export function AddTransaction() {
               </div>
             </div>
 
-            <div className="space-y-2">
-              <p className="text-sm font-medium text-gray-900" id="account-label">{isTransfer ? 'From account' : 'Account'}</p>
-              <div role="group" aria-labelledby="account-label" className="flex flex-wrap gap-2">
+            <Field label={isTransfer ? 'From account' : 'Account'}>
+              <Select value={accountId} onChange={(e) => setAccountId(e.target.value)} required>
+                <option value="" disabled>Choose an account</option>
                 {sortedAccounts.map((a) => (
-                  <Chip key={a.id} selected={accountId === a.id} onClick={() => setAccountId(a.id)}>{a.name}</Chip>
+                  <option key={a.id} value={a.id}>{a.name}</option>
                 ))}
-              </div>
-            </div>
+              </Select>
+            </Field>
 
             {isTransfer ? (
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-gray-900" id="to-label">To account</p>
-                {needTwoAccounts ? (
-                  <p className="text-sm text-gray-900">A transfer needs two accounts. Add another on the <Link className="underline" to="/accounts">Accounts</Link> page.</p>
-                ) : (
-                  <div role="group" aria-labelledby="to-label" className="flex flex-wrap gap-2">
+              needTwoAccounts ? (
+                <p className="text-sm text-gray-900">A transfer needs two accounts. Add another on the <Link className="underline" to="/accounts">Accounts</Link> page.</p>
+              ) : (
+                <Field label="To account">
+                  <Select value={toAccountId} onChange={(e) => setToAccountId(e.target.value)} required>
+                    <option value="" disabled>Choose an account</option>
                     {sortedToAccounts.filter((a) => a.id !== accountId).map((a) => (
-                      <Chip key={a.id} selected={toAccountId === a.id} onClick={() => setToAccountId(a.id)}>{a.name}</Chip>
+                      <option key={a.id} value={a.id}>{a.name}</option>
                     ))}
-                  </div>
-                )}
-              </div>
+                  </Select>
+                </Field>
+              )
             ) : (
               <>
-                <div className="space-y-2">
-                  <p className="text-sm font-medium text-gray-900" id="category-label">Category</p>
-                  <div role="group" aria-labelledby="category-label" className="flex flex-wrap gap-2">
-                    <Chip selected={categoryId === ''} onClick={() => setCategoryId('')}>Uncategorised</Chip>
+                <Field label="Category">
+                  <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                    <option value="">Uncategorised</option>
                     {sortedCategories.map((c) => (
-                      <Chip key={c.id} selected={categoryId === c.id} onClick={() => setCategoryId(c.id)}>{c.parent_id ? `${kindCategories.find((k) => k.id === c.parent_id)?.name ?? ''} › ${c.name}` : c.name}</Chip>
+                      <option key={c.id} value={c.id}>{c.parent_id ? `${kindCategories.find((k) => k.id === c.parent_id)?.name ?? ''} › ${c.name}` : c.name}</option>
                     ))}
-                  </div>
-                </div>
+                  </Select>
+                </Field>
+
+                {kind === 'income' && (
+                  <Field label="Reduces the cost of a purchase (optional)">
+                    <Select value={refundOfId} onChange={(e) => setRefundOfId(e.target.value)}>
+                      <option value="">Not linked, counts as income</option>
+                      {(history.data ?? [])
+                        .filter((t) => t.kind === 'expense')
+                        .slice(0, 100)
+                        .map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {`${t.occurred_on} · ${t.note || categories.data?.find((c) => c.id === t.category_id)?.name || 'Expense'} · ${formatINR(Number(t.amount))}`}
+                          </option>
+                        ))}
+                    </Select>
+                  </Field>
+                )}
 
                 {paymentMethods.data && paymentMethods.data.length > 0 && (
-                  <div className="space-y-2">
-                    <p className="text-sm font-medium text-gray-900" id="method-label">Payment method</p>
-                    <div role="group" aria-labelledby="method-label" className="flex flex-wrap gap-2">
-                      <Chip selected={paymentMethodId === ''} onClick={() => setPaymentMethodId('')}>Not set</Chip>
+                  <Field label="Payment method">
+                    <Select value={paymentMethodId} onChange={(e) => setPaymentMethodId(e.target.value)}>
+                      <option value="">Not set</option>
                       {sortedMethods.map((m) => (
-                        <Chip key={m.id} selected={paymentMethodId === m.id} onClick={() => setPaymentMethodId(m.id)}>{m.name}</Chip>
+                        <option key={m.id} value={m.id}>{m.name}</option>
                       ))}
-                    </div>
-                  </div>
+                    </Select>
+                  </Field>
                 )}
               </>
             )}
@@ -273,7 +334,7 @@ export function AddTransaction() {
 
             <div className="flex gap-2">
               <Button type="button" variant="ghost" className="flex-1 px-3" disabled={create.isPending} onClick={() => navigate('/transactions')}>Cancel</Button>
-              <Button type="button" variant="ghost" className="flex-1 px-3" disabled={create.isPending || needTwoAccounts} onClick={() => submit(true)}>Save and add another</Button>
+              <Button type="button" variant="ghost" className="flex-1 px-3" disabled={create.isPending || needTwoAccounts} onClick={() => submit(true)}>Save &amp; Next</Button>
               <Button type="submit" className="flex-1 px-3" disabled={create.isPending || needTwoAccounts}>{create.isPending ? 'Saving…' : 'Save'}</Button>
             </div>
           </form>

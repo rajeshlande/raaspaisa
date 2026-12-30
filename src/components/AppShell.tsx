@@ -2,8 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Link, useLocation } from 'react-router';
 import { Drawer } from '@base-ui/react/drawer';
 import {
-  LayoutDashboard, ArrowLeftRight, PiggyBank, CreditCard, TrendingUp, HandCoins, Wallet, Users,
-  BarChart3, Settings2, Settings, UserCircle, Ellipsis, Plus, PanelLeftClose, PanelLeftOpen, type LucideIcon,
+  LayoutDashboard, ArrowLeftRight, PiggyBank, CreditCard, TrendingUp, HandCoins, Wallet, Users, BarChart3, Settings2, Settings, Ellipsis, Plus, PanelLeftClose, PanelLeftOpen, type LucideIcon, Inbox, Gift, Repeat, Coins,
 } from 'lucide-react';
 import { useAuth } from '../hooks/auth';
 
@@ -16,6 +15,8 @@ export const MENU_SECTIONS: MenuSection[] = [
     items: [
       { to: '/', label: 'Dashboard', icon: LayoutDashboard },
       { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight },
+      { to: '/inbox', label: 'Inbox', icon: Inbox },
+      { to: '/rewards', label: 'Rewards', icon: Gift },
       { to: '/reports', label: 'Reports', icon: BarChart3 },
       { to: '/networth', label: 'Net worth', icon: TrendingUp },
     ],
@@ -26,6 +27,8 @@ export const MENU_SECTIONS: MenuSection[] = [
       { to: '/accounts', label: 'Accounts', icon: Wallet },
       { to: '/credit-cards', label: 'Credit cards', icon: CreditCard },
       { to: '/budgets', label: 'Budgets', icon: PiggyBank },
+      { to: '/subscriptions', label: 'Subscriptions', icon: Repeat },
+      { to: '/investments', label: 'Investments', icon: Coins },
       { to: '/lending', label: 'Lending / Borrowing', icon: HandCoins },
       { to: '/contacts', label: 'Contacts', icon: Users },
     ],
@@ -37,7 +40,6 @@ export const MENU_SECTIONS: MenuSection[] = [
   {
     title: 'Account',
     items: [
-      { to: '/profile', label: 'Profile', icon: UserCircle },
       { to: '/settings', label: 'Settings', icon: Settings },
     ],
   },
@@ -150,7 +152,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <div className="shrink-0 border-t border-gray-200 p-2">
           <Link
-            to="/profile"
+            to="/settings/profile"
             aria-label={`Account: ${displayName}${email ? `, ${email}` : ''}`}
             title={collapsed ? `${displayName}${email ? ` (${email})` : ''}` : undefined}
             className={`flex min-h-11 items-center gap-3 rounded-lg hover:bg-gray-50 ${collapsed ? 'justify-center' : 'px-2 py-1.5'}`}

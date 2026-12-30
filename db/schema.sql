@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.12.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.17.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -112,6 +112,14 @@ begin
     (new.id, 'Salary', 'income'),
     (new.id, 'Business', 'income'),
     (new.id, 'Interest', 'income'),
+    (new.id, 'Refund', 'income'),
+    (new.id, 'Cashback', 'income'),
+    (new.id, 'Bonus', 'income'),
+    (new.id, 'Reward points', 'income'),
+    (new.id, 'Tax refund', 'income'),
+    (new.id, 'GST refund', 'income'),
+    (new.id, 'Insurance claim', 'income'),
+    (new.id, 'Dividend', 'income'),
     (new.id, 'Groceries', 'expense'),
     (new.id, 'Rent', 'expense'),
     (new.id, 'EMI / Loans', 'expense'),
@@ -537,3 +545,321 @@ create trigger loan_payments_owner_check
   for each row execute function public.check_loan_payment_owner();
 
 insert into public.schema_version (version) values ('0.12.0') on conflict do nothing;
+
+-- Pasted bank messages (0.13.0). The user copies an email or SMS in; the app reads it into a draft.
+-- A row is visible only to its owner. A row can only link to records the same user owns.
+create table if not exists public.pending_messages (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  source text not null check (source in ('email', 'sms')),
+  raw_text text not null check (char_length(raw_text) between 1 and 5000),
+  draft jsonb not null default '{}'::jsonb,
+  status text not null default 'pending' check (status in ('pending', 'linked', 'added', 'ignored')),
+  account_id uuid references public.accounts (id) on delete set null,
+  matched_transaction_id uuid references public.transactions (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists pending_messages_user_id_idx on public.pending_messages (user_id, created_at desc);
+create index if not exists pending_messages_account_id_idx on public.pending_messages (account_id);
+create index if not exists pending_messages_matched_transaction_id_idx on public.pending_messages (matched_transaction_id);
+
+alter table public.pending_messages enable row level security;
+
+drop policy if exists "owner pending_messages" on public.pending_messages;
+create policy "owner pending_messages" on public.pending_messages
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+-- Anonymous visitors never read or write pasted messages.
+revoke all on public.pending_messages from anon;
+
+create or replace function public.check_pending_message_refs()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.account_id is not null and not exists (
+    select 1 from public.accounts a
+    where a.id = new.account_id and a.user_id = new.user_id
+  ) then
+    raise exception 'account must belong to you';
+  end if;
+  if new.matched_transaction_id is not null and not exists (
+    select 1 from public.transactions t
+    where t.id = new.matched_transaction_id and t.user_id = new.user_id
+  ) then
+    raise exception 'transaction must belong to you';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists pending_messages_refs_check on public.pending_messages;
+create trigger pending_messages_refs_check
+  before insert or update on public.pending_messages
+  for each row execute function public.check_pending_message_refs();
+
+insert into public.schema_version (version) values ('0.13.0') on conflict do nothing;
+
+-- Refunds, cashback and reward redemptions (0.14.0).
+-- An income row with refund_of_id reduces the cost of the expense it points to. It is not income.
+alter table public.transactions add column if not exists refund_of_id uuid references public.transactions (id) on delete set null;
+create index if not exists transactions_refund_of_id_idx on public.transactions (refund_of_id);
+
+-- Add the new income categories for existing users. Skipped if they already exist.
+insert into public.categories (user_id, name, kind)
+select u.id, c.name, 'income'
+from auth.users u
+cross join (values
+  ('Refund'), ('Cashback'), ('Bonus'), ('Reward points'),
+  ('Tax refund'), ('GST refund'), ('Insurance claim'), ('Dividend')
+) as c(name)
+on conflict do nothing;
+
+create or replace function public.check_refund_link()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  original record;
+begin
+  if new.refund_of_id is null then
+    return new;
+  end if;
+  if new.kind <> 'income' then
+    raise exception 'only income can refund a purchase';
+  end if;
+  select t.id, t.kind, t.user_id into original
+  from public.transactions t
+  where t.id = new.refund_of_id;
+  if original.id is null or original.user_id <> new.user_id then
+    raise exception 'refunded transaction must belong to you';
+  end if;
+  if original.kind <> 'expense' then
+    raise exception 'a refund can only point to an expense';
+  end if;
+  if original.id = new.id then
+    raise exception 'a transaction cannot refund itself';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists transactions_refund_check on public.transactions;
+create trigger transactions_refund_check
+  before insert or update on public.transactions
+  for each row execute function public.check_refund_link();
+
+-- Reward points ledger (0.14.0). Points earned on a card, and redemptions that were turned into a credit.
+create table if not exists public.reward_points (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  account_id uuid not null references public.accounts (id) on delete cascade,
+  kind text not null check (kind in ('earn', 'redeem')),
+  points integer not null check (points > 0),
+  rupee_value numeric(14,2) check (rupee_value is null or rupee_value >= 0),
+  occurred_on date not null default current_date,
+  note text check (note is null or char_length(note) <= 200),
+  transaction_id uuid references public.transactions (id) on delete set null,
+  created_at timestamptz not null default now(),
+  check ((kind = 'earn' and rupee_value is null) or (kind = 'redeem' and rupee_value is not null))
+);
+
+create index if not exists reward_points_user_id_idx on public.reward_points (user_id, occurred_on desc);
+create index if not exists reward_points_account_id_idx on public.reward_points (account_id);
+
+alter table public.reward_points enable row level security;
+
+drop policy if exists "owner reward_points" on public.reward_points;
+create policy "owner reward_points" on public.reward_points
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+revoke all on public.reward_points from anon;
+
+create or replace function public.check_reward_point_refs()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from public.accounts a where a.id = new.account_id and a.user_id = new.user_id
+  ) then
+    raise exception 'account must belong to you';
+  end if;
+  if new.transaction_id is not null and not exists (
+    select 1 from public.transactions t where t.id = new.transaction_id and t.user_id = new.user_id
+  ) then
+    raise exception 'transaction must belong to you';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists reward_points_refs_check on public.reward_points;
+create trigger reward_points_refs_check
+  before insert or update on public.reward_points
+  for each row execute function public.check_reward_point_refs();
+
+insert into public.schema_version (version) values ('0.14.0') on conflict do nothing;
+
+-- Bank and card network on accounts (0.15.0). Both optional. They only choose the logo tile on the Accounts screen.
+alter table public.accounts add column if not exists bank text;
+alter table public.accounts add column if not exists card_network text;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'accounts_bank_check') then
+    alter table public.accounts add constraint accounts_bank_check check (bank is null or char_length(bank) between 1 and 60);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'accounts_card_network_check') then
+    alter table public.accounts add constraint accounts_card_network_check check (card_network is null or card_network in ('visa', 'mastercard', 'rupay', 'amex', 'other'));
+  end if;
+end $$;
+
+insert into public.schema_version (version) values ('0.15.0') on conflict do nothing;
+
+-- Subscriptions and recurring payments (0.16.0). Digital, telecom, utilities, insurance, rent and SIPs.
+-- The base price and GST are stored separately. A paid renewal is an expense transaction linked here.
+create table if not exists public.subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 80),
+  provider text check (provider is null or char_length(provider) between 1 and 60),
+  category text not null default 'digital' check (category in ('digital', 'telecom', 'utility', 'insurance', 'rent', 'investment', 'other')),
+  base_amount numeric(14,2) not null check (base_amount > 0),
+  gst_amount numeric(14,2) not null default 0 check (gst_amount >= 0),
+  cycle text not null check (cycle in ('monthly', 'quarterly', 'half_yearly', 'yearly')),
+  next_due date not null,
+  account_id uuid references public.accounts (id) on delete set null,
+  status text not null default 'active' check (status in ('active', 'paused', 'cancelled')),
+  cancel_by date,
+  notes text check (notes is null or char_length(notes) <= 200),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists subscriptions_user_id_idx on public.subscriptions (user_id, next_due);
+create index if not exists subscriptions_account_id_idx on public.subscriptions (account_id);
+
+alter table public.subscriptions enable row level security;
+
+drop policy if exists "owner subscriptions" on public.subscriptions;
+create policy "owner subscriptions" on public.subscriptions
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+revoke all on public.subscriptions from anon;
+
+create or replace function public.check_subscription_refs()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.account_id is not null and not exists (
+    select 1 from public.accounts a where a.id = new.account_id and a.user_id = new.user_id
+  ) then
+    raise exception 'account must belong to you';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists subscriptions_refs_check on public.subscriptions;
+create trigger subscriptions_refs_check
+  before insert or update on public.subscriptions
+  for each row execute function public.check_subscription_refs();
+
+-- A transaction can be linked to one subscription. Only expenses can be linked.
+alter table public.transactions add column if not exists subscription_id uuid references public.subscriptions (id) on delete set null;
+create index if not exists transactions_subscription_id_idx on public.transactions (subscription_id);
+
+create or replace function public.check_transaction_subscription()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.subscription_id is not null then
+    if new.kind <> 'expense' then
+      raise exception 'only an expense can be linked to a subscription';
+    end if;
+    if not exists (
+      select 1 from public.subscriptions s where s.id = new.subscription_id and s.user_id = new.user_id
+    ) then
+      raise exception 'subscription must belong to you';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists transactions_subscription_check on public.transactions;
+create trigger transactions_subscription_check
+  before insert or update on public.transactions
+  for each row execute function public.check_transaction_subscription();
+
+insert into public.schema_version (version) values ('0.16.0') on conflict do nothing;
+
+-- Investment tracker (0.17.0). Values are entered by hand in phase 1. Prices can be fetched later.
+create table if not exists public.investments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 80),
+  kind text not null check (kind in ('stock', 'etf', 'reit', 'invit', 'mutual_fund', 'sip', 'elss', 'bond', 'fd', 'rd', 'corporate_deposit', 'ppf', 'nps', 'frsb', 'scss', 'pomis', 'gold', 'sgb', 'other')),
+  symbol text check (symbol is null or char_length(symbol) between 1 and 40),
+  account_id uuid references public.accounts (id) on delete set null,
+  invested numeric(14,2) not null check (invested >= 0),
+  units numeric(18,4) check (units is null or units >= 0),
+  current_value numeric(14,2) check (current_value is null or current_value >= 0),
+  value_as_of date,
+  rate numeric(6,3) check (rate is null or (rate >= 0 and rate <= 100)),
+  monthly_amount numeric(14,2) check (monthly_amount is null or monthly_amount > 0),
+  started_on date not null default current_date,
+  maturity_on date,
+  status text not null default 'active' check (status in ('active', 'matured', 'sold')),
+  notes text check (notes is null or char_length(notes) <= 200),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists investments_user_id_idx on public.investments (user_id, started_on desc);
+create index if not exists investments_account_id_idx on public.investments (account_id);
+
+alter table public.investments enable row level security;
+
+drop policy if exists "owner investments" on public.investments;
+create policy "owner investments" on public.investments
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+revoke all on public.investments from anon;
+
+create or replace function public.check_investment_refs()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.account_id is not null and not exists (
+    select 1 from public.accounts a where a.id = new.account_id and a.user_id = new.user_id
+  ) then
+    raise exception 'account must belong to you';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists investments_refs_check on public.investments;
+create trigger investments_refs_check
+  before insert or update on public.investments
+  for each row execute function public.check_investment_refs();
+
+insert into public.schema_version (version) values ('0.17.0') on conflict do nothing;

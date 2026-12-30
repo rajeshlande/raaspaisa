@@ -6,7 +6,8 @@ export type AccountKind = 'bank' | 'cash' | 'wallet' | 'credit_card' | 'investme
 export type Relation = 'family' | 'friend' | 'colleague' | 'other';
 export type TxKind = 'income' | 'expense';
 
-export interface Account { id: string; name: string; kind: AccountKind; opening_balance: number; credit_limit: number | null; billing_day: number | null; due_day: number | null }
+export type CardNetwork = 'visa' | 'mastercard' | 'rupay' | 'amex' | 'other';
+export interface Account { id: string; name: string; kind: AccountKind; opening_balance: number; credit_limit: number | null; billing_day: number | null; due_day: number | null; bank: string | null; card_network: CardNetwork | null }
 export interface Contact { id: string; name: string; phone: string | null; relation: Relation | null }
 export interface Category { id: string; name: string; kind: TxKind; parent_id: string | null }
 export interface Transaction {
@@ -19,6 +20,8 @@ export interface Transaction {
   amount: number;
   occurred_on: string;
   note: string | null;
+  refund_of_id: string | null;
+  subscription_id: string | null;
 }
 
 function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
@@ -30,7 +33,7 @@ export function useAccounts() {
   return useQuery({
     queryKey: ['accounts'],
     queryFn: async () =>
-      unwrap<Account[]>(await supabase.from('accounts').select('id,name,kind,opening_balance,credit_limit,billing_day,due_day').order('name')),
+      unwrap<Account[]>(await supabase.from('accounts').select('id,name,kind,opening_balance,credit_limit,billing_day,due_day,bank,card_network').order('name')),
   });
 }
 
@@ -68,7 +71,7 @@ export function useTransactions() {
       unwrap<Transaction[]>(
         await supabase
           .from('transactions')
-          .select('id,account_id,to_account_id,category_id,payment_method_id,kind,amount,occurred_on,note')
+          .select('id,account_id,to_account_id,category_id,payment_method_id,kind,amount,occurred_on,note,refund_of_id,subscription_id')
           .order('occurred_on', { ascending: false })
           .order('created_at', { ascending: false })
           .limit(200),
@@ -105,7 +108,7 @@ export function useTransactionsSince(fromDate: string) {
       unwrap<Transaction[]>(
         await supabase
           .from('transactions')
-          .select('id,account_id,to_account_id,category_id,payment_method_id,kind,amount,occurred_on,note')
+          .select('id,account_id,to_account_id,category_id,payment_method_id,kind,amount,occurred_on,note,refund_of_id,subscription_id')
           .gte('occurred_on', fromDate)
           .order('occurred_on', { ascending: false })
           .limit(5000),
@@ -223,5 +226,296 @@ export function useAddPaymentMethod() {
       unwrap(await supabase.from('payment_methods').insert({ user_id: auth.user.id, name }).select().single());
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['payment_methods'] }),
+  });
+}
+
+export type MessageSource = 'email' | 'sms';
+export type PendingStatus = 'pending' | 'linked' | 'added' | 'ignored';
+export interface MessageDraft {
+  amount: number | null;
+  kind: TxKind;
+  date: string | null;
+  time: string | null;
+  merchant: string | null;
+  last4: string | null;
+}
+export interface PendingMessage {
+  id: string;
+  source: MessageSource;
+  raw_text: string;
+  draft: MessageDraft;
+  status: PendingStatus;
+  account_id: string | null;
+  matched_transaction_id: string | null;
+  created_at: string;
+}
+
+export function usePendingMessages() {
+  return useQuery({
+    queryKey: ['pending-messages'],
+    queryFn: async () =>
+      unwrap<PendingMessage[]>(
+        await supabase
+          .from('pending_messages')
+          .select('id,source,raw_text,draft,status,account_id,matched_transaction_id,created_at')
+          .order('created_at', { ascending: false })
+          .limit(200),
+      ),
+  });
+}
+
+export function useSavePendingMessage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (values: { source: MessageSource; raw_text: string; draft: MessageDraft }) => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Not signed in');
+      unwrap(await supabase.from('pending_messages').insert({ ...values, user_id: auth.user.id }).select().single());
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['pending-messages'] }),
+  });
+}
+
+/** Attaches a pending message to an existing transaction. Totals do not change. */
+export function useLinkPendingMessage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, transactionId }: { id: string; transactionId: string }) => {
+      unwrap(await supabase.from('pending_messages').update({ status: 'linked', matched_transaction_id: transactionId }).eq('id', id));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['pending-messages'] }),
+  });
+}
+
+export function useIgnorePendingMessage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      unwrap(await supabase.from('pending_messages').update({ status: 'ignored' }).eq('id', id));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['pending-messages'] }),
+  });
+}
+
+/** Creates a transaction from a draft, then marks the message as added. Two writes: see specs/006-message-parsing. */
+export function useAddDraftTransaction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: {
+      messageId: string;
+      values: { account_id: string; category_id: string | null; kind: TxKind; amount: number; occurred_on: string; note: string | null };
+    }) => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Not signed in');
+      const tx = unwrap<{ id: string }>(
+        await supabase.from('transactions').insert({ ...args.values, user_id: auth.user.id }).select('id').single(),
+      );
+      unwrap(await supabase.from('pending_messages').update({ status: 'added', account_id: args.values.account_id, matched_transaction_id: tx.id }).eq('id', args.messageId));
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['pending-messages'] });
+      qc.invalidateQueries({ queryKey: ['transactions'] });
+      qc.invalidateQueries({ queryKey: ['accounts'] });
+    },
+  });
+}
+
+export interface RewardPoint {
+  id: string;
+  account_id: string;
+  kind: 'earn' | 'redeem';
+  points: number;
+  rupee_value: number | null;
+  occurred_on: string;
+  note: string | null;
+}
+
+export function useRewardPoints() {
+  return useQuery({
+    queryKey: ['reward-points'],
+    queryFn: async () =>
+      unwrap<RewardPoint[]>(
+        await supabase
+          .from('reward_points')
+          .select('id,account_id,kind,points,rupee_value,occurred_on,note')
+          .order('occurred_on', { ascending: false })
+          .limit(500),
+      ),
+  });
+}
+
+export function useAddPointsEarned() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (values: { account_id: string; points: number; occurred_on: string; note: string | null }) => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Not signed in');
+      unwrap(await supabase.from('reward_points').insert({ ...values, kind: 'earn', user_id: auth.user.id }).select().single());
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['reward-points'] }),
+  });
+}
+
+/**
+ * Redeems points as a credit against a purchase. Writes an income row (category "Reward points")
+ * that points at the purchase, then the ledger row. Two writes: see specs/006-message-parsing for the same pattern.
+ */
+export function useRedeemPoints() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: {
+      account_id: string;
+      points: number;
+      rupee_value: number;
+      occurred_on: string;
+      note: string | null;
+      refund_of_id: string | null;
+      category_id: string | null;
+    }) => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Not signed in');
+      const tx = unwrap<{ id: string }>(
+        await supabase
+          .from('transactions')
+          .insert({
+            user_id: auth.user.id,
+            account_id: args.account_id,
+            category_id: args.category_id,
+            kind: 'income',
+            amount: args.rupee_value,
+            occurred_on: args.occurred_on,
+            note: args.note || 'Reward points redeemed',
+            refund_of_id: args.refund_of_id,
+          })
+          .select('id')
+          .single(),
+      );
+      unwrap(
+        await supabase.from('reward_points').insert({
+          user_id: auth.user.id,
+          account_id: args.account_id,
+          kind: 'redeem',
+          points: args.points,
+          rupee_value: args.rupee_value,
+          occurred_on: args.occurred_on,
+          note: args.note,
+          transaction_id: tx.id,
+        }),
+      );
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['reward-points'] });
+      qc.invalidateQueries({ queryKey: ['transactions'] });
+      qc.invalidateQueries({ queryKey: ['accounts'] });
+    },
+  });
+}
+
+export type Cycle = 'monthly' | 'quarterly' | 'half_yearly' | 'yearly';
+export type SubscriptionCategory = 'digital' | 'telecom' | 'utility' | 'insurance' | 'rent' | 'investment' | 'other';
+export type SubscriptionStatus = 'active' | 'paused' | 'cancelled';
+export interface Subscription {
+  id: string;
+  name: string;
+  provider: string | null;
+  category: SubscriptionCategory;
+  base_amount: number;
+  gst_amount: number;
+  cycle: Cycle;
+  next_due: string;
+  account_id: string | null;
+  status: SubscriptionStatus;
+  cancel_by: string | null;
+  notes: string | null;
+}
+
+export function useSubscriptions() {
+  return useQuery({
+    queryKey: ['subscriptions'],
+    queryFn: async () =>
+      unwrap<Subscription[]>(
+        await supabase
+          .from('subscriptions')
+          .select('id,name,provider,category,base_amount,gst_amount,cycle,next_due,account_id,status,cancel_by,notes')
+          .order('next_due'),
+      ),
+  });
+}
+
+/** Records a paid renewal: an expense for the full amount, linked to the subscription, and the next due date moves on. */
+export function useRecordRenewal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { subscription_id: string; name: string; account_id: string; amount: number; occurred_on: string; next_due: string }) => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Not signed in');
+      unwrap(
+        await supabase.from('transactions').insert({
+          user_id: auth.user.id,
+          account_id: args.account_id,
+          kind: 'expense',
+          amount: args.amount,
+          occurred_on: args.occurred_on,
+          note: `${args.name} renewal`,
+          subscription_id: args.subscription_id,
+        }),
+      );
+      unwrap(await supabase.from('subscriptions').update({ next_due: args.next_due }).eq('id', args.subscription_id));
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['transactions'] });
+      qc.invalidateQueries({ queryKey: ['subscriptions'] });
+      qc.invalidateQueries({ queryKey: ['accounts'] });
+    },
+  });
+}
+
+/** Links an existing expense to a subscription as its renewal, and moves the next due date on. */
+export function useLinkRenewal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { transaction_id: string; subscription_id: string; next_due: string }) => {
+      unwrap(await supabase.from('transactions').update({ subscription_id: args.subscription_id }).eq('id', args.transaction_id));
+      unwrap(await supabase.from('subscriptions').update({ next_due: args.next_due }).eq('id', args.subscription_id));
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['transactions'] });
+      qc.invalidateQueries({ queryKey: ['subscriptions'] });
+    },
+  });
+}
+
+export type InvestmentKind =
+  | 'stock' | 'etf' | 'reit' | 'invit' | 'mutual_fund' | 'sip' | 'elss' | 'bond' | 'fd' | 'rd' | 'corporate_deposit'
+  | 'ppf' | 'nps' | 'frsb' | 'scss' | 'pomis' | 'gold' | 'sgb' | 'other';
+export type InvestmentStatus = 'active' | 'matured' | 'sold';
+export interface Investment {
+  id: string;
+  name: string;
+  kind: InvestmentKind;
+  symbol: string | null;
+  account_id: string | null;
+  invested: number;
+  units: number | null;
+  current_value: number | null;
+  value_as_of: string | null;
+  rate: number | null;
+  monthly_amount: number | null;
+  started_on: string;
+  maturity_on: string | null;
+  status: InvestmentStatus;
+  notes: string | null;
+}
+
+export function useInvestments() {
+  return useQuery({
+    queryKey: ['investments'],
+    queryFn: async () =>
+      unwrap<Investment[]>(
+        await supabase
+          .from('investments')
+          .select('id,name,kind,symbol,account_id,invested,units,current_value,value_as_of,rate,monthly_amount,started_on,maturity_on,status,notes')
+          .order('started_on', { ascending: false }),
+      ),
   });
 }

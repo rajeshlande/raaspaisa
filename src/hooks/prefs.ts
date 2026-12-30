@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react';
 export const PREF_KEYS = {
   defaultAccount: 'raaspaisa-default-account',
   sidebar: 'raaspaisa-sidebar',
+  density: 'raaspaisa-density',
+  reduceMotion: 'raaspaisa-reduce-motion',
+  emergencyMonths: 'raaspaisa-emergency-months',
 } as const;
 
 export function readPref(key: string): string | null {
