@@ -1,9 +1,5 @@
-import { formatMoney } from './currency';
+const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 
-/**
- * Formats an amount in the default currency. The name is kept from when the app used rupees only.
- * Use formatMoney with an account's currency for amounts that belong to one account.
- */
 export function formatINR(amount: number): string {
-  return formatMoney(amount);
+  return inr.format(amount).replace(/^(-?)₹/, '$1₹');
 }

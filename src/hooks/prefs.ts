@@ -6,8 +6,6 @@ export const PREF_KEYS = {
   density: 'raaspaisa-density',
   reduceMotion: 'raaspaisa-reduce-motion',
   emergencyMonths: 'raaspaisa-emergency-months',
-  defaultCurrency: 'raaspaisa-default-currency',
-  currencyStyle: 'raaspaisa-currency-style',
 } as const;
 
 export function readPref(key: string): string | null {

@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { BudgetsCard } from '../components/BudgetsCard';
 import { accountLabel } from '../lib/accounts';
 import { CalendarDays, Plus } from 'lucide-react';
-import { useAccounts, useCategories, useDefaultCurrencyAccounts, useSubscriptions, useTransactionsSince } from '../hooks/data';
+import { useAccounts, useCategories, useSubscriptions, useTransactionsSince } from '../hooks/data';
 import { daysUntil, totalOf } from '../lib/subscriptions';
 import { formatINR } from '../lib/format';
 import { isOffset } from '../lib/finance';
@@ -84,9 +84,7 @@ export function Dashboard() {
   const income = inPeriod.filter((t) => t.kind === 'income' && !isOffset(t)).reduce((s, t) => s + Number(t.amount), 0);
   const expense = inPeriod.filter((t) => t.kind === 'expense').reduce((s, t) => s + Number(t.amount), 0) - offsetTotal;
   const net = income - expense;
-  // Only accounts in the default currency, to match the transactions above.
-  const defaultAccounts = useDefaultCurrencyAccounts();
-  const openingTotal = (defaultAccounts.data ?? []).reduce((s, a) => s + Number(a.opening_balance), 0);
+  const openingTotal = (accounts.data ?? []).reduce((s, a) => s + Number(a.opening_balance), 0);
   const balance = openingTotal + all.reduce((s, t) => s + (t.kind === 'transfer' ? 0 : t.kind === 'income' ? t.amount : -t.amount), 0);
 
   // Spending by main category. Subcategory spend rolls up to its main category.

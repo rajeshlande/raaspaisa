@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { CreditCard, Pencil, Plus, X } from 'lucide-react';
-import { useAccountTotals, useCreateMutation, useDefaultCurrencyAccounts, useUpdateMutation, type Account } from '../hooks/data';
+import { useAccountTotals, useAccounts, useCreateMutation, useUpdateMutation, type Account } from '../hooks/data';
 import { daysBetween, dueDates } from '../lib/cards';
 import { formatINR } from '../lib/format';
 import { balanceDelta } from '../lib/finance';
@@ -12,8 +12,7 @@ import { cleanDigits } from '../lib/accounts';
 interface CardStatus { label: string; tone: 'ok' | 'soon' | 'overdue' | 'none' }
 
 export function CreditCards() {
-  // Cards in the default currency, so the totals below never add different currencies together.
-  const accounts = useDefaultCurrencyAccounts();
+  const accounts = useAccounts();
   const totals = useAccountTotals();
   const create = useCreateMutation<Record<string, unknown>>('accounts', ['accounts']);
   const [open, setOpen] = useState(false);
@@ -83,7 +82,6 @@ export function CreditCards() {
         </Button>
       }
     >
-      <p className="text-sm text-gray-600">Cards in the default currency. Cards in other currencies are on the Accounts page.</p>
       {cards.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-3">
           <Card><p className="text-sm text-gray-600">Owed on all cards</p><p className="text-2xl font-medium">{formatINR(totalOwed)}</p></Card>

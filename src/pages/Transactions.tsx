@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { accountLabel } from '../lib/accounts';
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { useAccounts, useCategories, useDeleteMutation, useTransactions } from '../hooks/data';
-import { DEFAULT_CURRENCY, formatMoney } from '../lib/currency';
+import { formatINR } from '../lib/format';
 import { Button, Card, Empty, Page, ListSkeleton, Select } from '../components/ui';
 
 type Filter = 'all' | 'income' | 'expense' | 'transfer';
@@ -53,19 +53,8 @@ export function Transactions() {
     () => inMonth.filter((t) => filter === 'all' || t.kind === filter),
     [inMonth, filter],
   );
-  // In and Out are totalled per currency, so amounts in different currencies are never added together.
-  const currencyOf = (id: string) => accounts.data?.find((a) => a.id === id)?.currency ?? DEFAULT_CURRENCY;
-  const sumsByCurrency = useMemo(() => {
-    const map = new Map<string, { income: number; expense: number }>();
-    for (const t of filtered) {
-      if (t.kind !== 'income' && t.kind !== 'expense') continue;
-      const code = currencyOf(t.account_id);
-      const cur = map.get(code) ?? { income: 0, expense: 0 };
-      cur[t.kind] += Number(t.amount);
-      map.set(code, cur);
-    }
-    return [...map.entries()];
-  }, [filtered, accounts.data]);
+  const income = filtered.filter((t) => t.kind === 'income').reduce((s, t) => s + Number(t.amount), 0);
+  const expense = filtered.filter((t) => t.kind === 'expense').reduce((s, t) => s + Number(t.amount), 0);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const current = Math.min(page, pageCount - 1);
@@ -147,7 +136,7 @@ export function Transactions() {
                         {t.kind === 'transfer' ? `${accName(t.account_id)} → ${accName(t.to_account_id ?? '')}` : accName(t.account_id)}
                       </td>
                       <td className={`px-4 py-3 text-right font-medium tabular-nums ${t.kind === 'income' ? 'text-green-700' : ''}`}>
-                        {t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatMoney(Number(t.amount), currencyOf(t.account_id))}
+                        {t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatINR(Number(t.amount))}
                       </td>
                       <td className="px-2 py-3">
                         <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => del.mutate(t.id)} aria-label={`Delete ${t.note || 'transaction'}`}>
@@ -172,7 +161,7 @@ export function Transactions() {
                   </div>
                   <div className="flex items-center gap-2">
                     <span className={`tabular-nums ${t.kind === 'income' ? 'font-medium text-green-700' : 'font-medium'}`}>
-                      {t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatMoney(Number(t.amount), currencyOf(t.account_id))}
+                      {t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatINR(Number(t.amount))}
                     </span>
                     <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => del.mutate(t.id)} aria-label={`Delete ${t.note || 'transaction'}`}>
                       <Trash2 size={18} aria-hidden="true" />
@@ -188,11 +177,7 @@ export function Transactions() {
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 bg-gray-50 px-4 py-3 text-sm">
               <p className="text-gray-600">
                 <span className="font-medium text-gray-900 tabular-nums">{filtered.length}</span> transaction{filtered.length === 1 ? '' : 's'} ·
-                {sumsByCurrency.map(([code, v]) => (
-                  <span key={code} className="block sm:inline">
-                    {' '}In <span className="tabular-nums text-gray-900">{formatMoney(v.income, code)}</span> · Out <span className="tabular-nums text-gray-900">{formatMoney(v.expense, code)}</span>
-                  </span>
-                ))}
+                {' '}In <span className="tabular-nums text-gray-900">{formatINR(income)}</span> · Out <span className="tabular-nums text-gray-900">{formatINR(expense)}</span>
               </p>
               <nav aria-label="Pages" className="flex items-center gap-2">
                 <span className="text-gray-600 tabular-nums">Page {current + 1} of {pageCount}</span>
