@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Link, useLocation } from 'react-router';
+import { motion, MotionConfig } from 'motion/react';
 import { Drawer } from '@base-ui/react/drawer';
 import {
   LayoutDashboard, ArrowLeftRight, PiggyBank, CreditCard, TrendingUp, HandCoins, Wallet, Users, BarChart3, Settings2, Settings, Ellipsis, Plus, PanelLeftClose, PanelLeftOpen, type LucideIcon, Inbox, Gift, Repeat, Coins,
@@ -50,11 +51,14 @@ export const MENU: MenuItem[] = MENU_SECTIONS.flatMap((s) => s.items);
 // Items shown in the mobile bottom bar. The rest appear under More.
 const BOTTOM = ['/', '/transactions', '/settings'];
 
+// The active highlight slides between items instead of jumping.
+const PILL = { type: 'spring', stiffness: 420, damping: 38 } as const;
+
 function sideLinkClass(isActive: boolean, collapsed: boolean) {
-  const base = 'flex min-h-11 items-center gap-3 rounded-lg text-sm transition-colors';
+  const base = 'relative isolate flex min-h-11 items-center gap-3 rounded-lg text-sm transition-colors';
   const layout = collapsed ? 'justify-center' : 'px-3';
   const state = isActive
-    ? 'bg-gray-100 font-medium text-gray-900 shadow-[inset_3px_0_0_var(--color-blue-600)]'
+    ? 'font-medium text-gray-900'
     : 'text-gray-900 hover:bg-gray-50 hover:text-gray-900';
   return `${base} ${layout} ${state}`;
 }
@@ -72,7 +76,8 @@ function BottomTab({ to, label, icon: Icon, end }: { to: string; label: string; 
     <NavLink to={to} end={end} className={({ isActive }) => tabClass(isActive)}>
       {({ isActive }) => (
         <>
-          <span className={tabIconClass(isActive)}>
+          <span className="relative isolate grid h-8 w-14 place-items-center rounded-lg">
+            {isActive && <motion.span layoutId="tab-active" aria-hidden="true" transition={PILL} className="absolute inset-0 -z-10 rounded-lg bg-gray-100" />}
             <Icon aria-hidden="true" size={22} strokeWidth={isActive ? 2 : 1.75} />
           </span>
           <span>{label}</span>
@@ -108,6 +113,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     .filter((s) => s.items.length > 0);
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="min-h-dvh bg-gray-50 text-gray-900">
       <Drawer.Root open={moreOpen} onOpenChange={setMoreOpen} swipeDirection="down">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:p-2">Skip to content</a>
@@ -140,9 +146,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               <ul className="menu w-full p-0">
                 {section.items.map(({ to, label, icon: Icon }) => (
                   <li key={to}>
-                    <NavLink to={to} end={to === '/'} title={collapsed ? label : undefined} aria-label={collapsed ? label : undefined} className={({ isActive }) => `${sideLinkClass(isActive, collapsed)}${isActive ? ' menu-active' : ''}`}>
-                      <Icon aria-hidden="true" size={20} strokeWidth={1.75} className="shrink-0" />
-                      {!collapsed && <span className="truncate">{label}</span>}
+                    <NavLink to={to} end={to === '/'} title={collapsed ? label : undefined} aria-label={collapsed ? label : undefined} className={({ isActive }) => sideLinkClass(isActive, collapsed)}>
+                      {({ isActive }) => (
+                        <>
+                          {isActive && <motion.span layoutId="side-active" aria-hidden="true" transition={PILL} className="absolute inset-0 -z-10 rounded-lg bg-gray-100 shadow-[inset_3px_0_0_var(--color-blue-600)]" />}
+                          <Icon aria-hidden="true" size={20} strokeWidth={1.75} className="shrink-0" />
+                          {!collapsed && <span className="truncate">{label}</span>}
+                        </>
+                      )}
                     </NavLink>
                   </li>
                 ))}
@@ -169,7 +180,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className={`transition-[padding] duration-200 ${collapsed ? 'md:pl-16' : 'md:pl-56'}`}>
-        <main id="main" tabIndex={-1} className="pb-28 md:pb-8">{children}</main>
+        <main id="main" tabIndex={-1} className="pb-28 md:pb-8">
+          <motion.div key={location.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: 'easeOut' }}>
+            {children}
+          </motion.div>
+        </main>
       </div>
 
       <nav aria-label="Mobile" className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
@@ -218,5 +233,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Drawer.Portal>
       </Drawer.Root>
     </div>
+    </MotionConfig>
   );
 }
