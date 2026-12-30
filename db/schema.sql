@@ -564,6 +564,9 @@ create policy "owner pending_messages" on public.pending_messages
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
 
+-- Anonymous visitors never read or write pasted messages.
+revoke all on public.pending_messages from anon;
+
 create or replace function public.check_pending_message_refs()
 returns trigger
 language plpgsql
