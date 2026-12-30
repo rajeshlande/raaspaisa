@@ -6,6 +6,7 @@ import { formatINR } from '../lib/format';
 import { balanceDelta } from '../lib/finance';
 import { todayISO } from '../lib/dates';
 import { Button, Card, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
+import { AccountLogo, BankFields, cleanOptional } from '../components/AccountParts';
 
 interface CardStatus { label: string; tone: 'ok' | 'soon' | 'overdue' | 'none' }
 
@@ -62,6 +63,8 @@ export function CreditCards() {
         credit_limit: Number(f.get('credit_limit')),
         billing_day: Number(f.get('billing_day')),
         due_day: Number(f.get('due_day')),
+        bank: cleanOptional(f.get('bank')),
+        card_network: cleanOptional(f.get('card_network')),
       },
       { onSuccess: () => { setOpen(false); e.currentTarget.reset(); } },
     );
@@ -92,6 +95,7 @@ export function CreditCards() {
             <Field label="Credit limit (₹)"><Input name="credit_limit" type="number" step="1" min="1" required /></Field>
             <Field label="Billing day (1–31)"><Input name="billing_day" type="number" min="1" max="31" required /></Field>
             <Field label="Due day (1–31)"><Input name="due_day" type="number" min="1" max="31" required /></Field>
+            <BankFields kind="credit_card" />
             <Field label="Already owed (₹)"><Input name="owed" type="number" step="0.01" min="0" defaultValue="0" /></Field>
             <div className="flex items-end"><Button type="submit" disabled={create.isPending}>Save card</Button></div>
             <div className="sm:col-span-2"><ErrorText error={create.error} /></div>
@@ -143,7 +147,17 @@ function CardRow({ card, owed, limit, utilisation, status }: {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     update.mutate(
-      { id: card.id, values: { name: String(f.get('name')).trim(), credit_limit: Number(f.get('credit_limit')), billing_day: Number(f.get('billing_day')), due_day: Number(f.get('due_day')) } },
+      {
+        id: card.id,
+        values: {
+          name: String(f.get('name')).trim(),
+          credit_limit: Number(f.get('credit_limit')),
+          billing_day: Number(f.get('billing_day')),
+          due_day: Number(f.get('due_day')),
+          bank: cleanOptional(f.get('bank')),
+          card_network: cleanOptional(f.get('card_network')),
+        },
+      },
       { onSuccess: () => setEditing(false) },
     );
   }
@@ -157,6 +171,7 @@ function CardRow({ card, owed, limit, utilisation, status }: {
             <Field label="Credit limit (₹)"><Input name="credit_limit" type="number" step="1" min="1" required defaultValue={card.credit_limit ?? ''} /></Field>
             <Field label="Billing day (1–31)"><Input name="billing_day" type="number" min="1" max="31" required defaultValue={card.billing_day ?? ''} /></Field>
             <Field label="Due day (1–31)"><Input name="due_day" type="number" min="1" max="31" required defaultValue={card.due_day ?? ''} /></Field>
+            <BankFields kind="credit_card" bank={card.bank} network={card.card_network} />
             <div className="flex items-end gap-2"><Button type="submit" disabled={update.isPending}>Save</Button><Button variant="ghost" type="button" onClick={() => setEditing(false)}>Cancel</Button></div>
             <div className="sm:col-span-2"><ErrorText error={update.error} /></div>
           </form>
@@ -171,7 +186,7 @@ function CardRow({ card, owed, limit, utilisation, status }: {
       <Card className="space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-gray-100 text-gray-900"><CreditCard size={20} aria-hidden="true" /></span>
+            <AccountLogo account={card} Icon={CreditCard} />
             <div className="min-w-0">
               <p className="truncate font-medium">{card.name}</p>
               <p className={`text-sm ${toneClass[status.tone]}`}>{status.label}</p>

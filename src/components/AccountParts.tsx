@@ -1,0 +1,63 @@
+import { Select, Field } from './ui';
+import { CARD_NETWORKS, BANKS, bankIcon } from '../lib/banks';
+import type { Account, AccountKind } from '../hooks/data';
+import type { LucideIcon } from 'lucide-react';
+
+// Only bank and credit card accounts have a bank; only credit cards have a network.
+export const takesBank = (kind: AccountKind) => kind === 'bank' || kind === 'credit_card';
+export const takesNetwork = (kind: AccountKind) => kind === 'credit_card';
+
+export function BankFields({ kind, bank, network }: { kind: AccountKind; bank?: string | null; network?: string | null }) {
+  return (
+    <>
+      {takesBank(kind) && (
+        <Field label="Bank">
+          <Select name="bank" defaultValue={bank ?? ''}>
+            <option value="">Not set</option>
+            {BANKS.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
+          </Select>
+        </Field>
+      )}
+      {takesNetwork(kind) && (
+        <Field label="Card network">
+          <Select name="card_network" defaultValue={network ?? ''}>
+            <option value="">Not set</option>
+            {CARD_NETWORKS.map((n) => <option key={n.value} value={n.value}>{n.label}</option>)}
+          </Select>
+        </Field>
+      )}
+    </>
+  );
+}
+
+export function cleanOptional(value: FormDataEntryValue | null): string | null {
+  const v = String(value ?? '').trim();
+  return v ? v : null;
+}
+
+/** The logo tile: a card network badge, a bank's brand icon, a bank monogram, or the kind icon. */
+export function AccountLogo({ account, Icon }: { account: Account; Icon: LucideIcon }) {
+  if (account.kind === 'credit_card' && account.card_network) {
+    const net = CARD_NETWORKS.find((n) => n.value === account.card_network);
+    return (
+      <span aria-hidden="true" className="grid h-10 min-w-12 shrink-0 place-items-center rounded-lg border border-gray-200 bg-white px-2 text-xs font-semibold text-gray-900">
+        {net?.badge ?? 'CARD'}
+      </span>
+    );
+  }
+  const icon = bankIcon(account.bank);
+  if (icon) {
+    return (
+      <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-lg border border-gray-200 bg-white">
+        <svg viewBox="0 0 24 24" className="size-5" role="presentation" focusable="false">
+          <path d={icon.path} fill={`#${icon.hex}`} />
+        </svg>
+      </span>
+    );
+  }
+  if (account.bank) {
+    const letters = account.bank.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+    return <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-lg border border-gray-200 bg-gray-100 text-xs font-semibold text-gray-700">{letters}</span>;
+  }
+  return <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-gray-200 bg-white text-gray-900"><Icon size={20} aria-hidden="true" /></span>;
+}
