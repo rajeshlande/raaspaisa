@@ -13,6 +13,9 @@ Each release below notes the schema version it needs.
 
 ### Added
 
+- Pasted bank messages: paste an SMS or email (you copy it yourself; the app does not read your messages). The app reads the amount, type, date, merchant and card ending, then you check it and add it. Available on Add Transaction (Paste a bank message) and on the new Inbox screen.
+- Inbox: To review, Imported and Ignored tabs. A draft shows possible matches (same amount, type and date within two days); Link attaches the message to that transaction without changing totals.
+- Schema 0.13.0: a `pending_messages` table for pasted messages, visible only to its owner. Run `db/schema.sql` in the Supabase SQL editor before using the Inbox.
 - Landing page at `/` for signed-out visitors: a short description of the app, what it does, and Sign in and Create account buttons. Signed-in users still see the dashboard at `/`.
 - Add Transaction: notes from past entries as chips, and autocomplete in the Note field. Category chips follow the chosen category.
 - Add Transaction: accounts, categories, and payment methods you use most appear first. Usage is counted on this device only, in a per-user PGlite database, and is not sent to Supabase.
