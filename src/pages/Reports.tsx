@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactElement } from 'react';
 import { useCategories, useTransactionsSince } from '../hooks/data';
 import { formatINR } from '../lib/format';
+import { isOffset } from '../lib/finance';
 import { Card, Empty, Page, ListSkeleton, Select } from '../components/ui';
 
 type View = 'spending' | 'monthly';
@@ -37,8 +38,10 @@ export function Reports() {
     const inMonth = txs.filter((t) => t.occurred_on.startsWith(m));
     return {
       month: m,
-      income: inMonth.filter((t) => t.kind === 'income').reduce((s, t) => s + Number(t.amount), 0),
-      expense: inMonth.filter((t) => t.kind === 'expense').reduce((s, t) => s + Number(t.amount), 0),
+      income: inMonth.filter((t) => t.kind === 'income' && !isOffset(t)).reduce((s, t) => s + Number(t.amount), 0),
+      // Refunds and cashback lower spending in the month they arrive.
+      expense: inMonth.filter((t) => t.kind === 'expense').reduce((s, t) => s + Number(t.amount), 0)
+        - inMonth.filter((t) => isOffset(t)).reduce((s, t) => s + Number(t.amount), 0),
     };
   }), [txs, months]);
 
@@ -51,6 +54,13 @@ export function Reports() {
       const key = t.category_id ?? 'none';
       sums.set(key, (sums.get(key) ?? 0) + Number(t.amount));
     }
+    const byId = new Map(txs.map((t) => [t.id, t]));
+    for (const t of txs) {
+      if (!isOffset(t) || !t.occurred_on.startsWith(month)) continue;
+      const original = byId.get(t.refund_of_id as string);
+      const key = original?.category_id ?? 'none';
+      sums.set(key, (sums.get(key) ?? 0) - Number(t.amount));
+    }
     const total = [...sums.values()].reduce((s, v) => s + v, 0);
     const rows = [...sums.entries()]
       .map(([id, amount]) => ({
@@ -59,6 +69,7 @@ export function Reports() {
         amount,
         share: total ? amount / total : 0,
       }))
+      .filter((r) => r.amount > 0)
       .sort((a, b) => b.amount - a.amount);
     return { rows, total };
   }, [txs, month, categories.data]);

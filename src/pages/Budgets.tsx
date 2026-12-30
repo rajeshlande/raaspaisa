@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useCategories, useDeleteBudget, useBudgets, useSaveBudget, useTransactionsSince } from '../hooks/data';
 import { formatINR } from '../lib/format';
+import { isOffset } from '../lib/finance';
 import { Button, Card, Empty, ErrorText, Input, Page, ListSkeleton, Select } from '../components/ui';
 
 type Filter = 'all' | 'risk';
@@ -34,9 +35,18 @@ export function Budgets() {
 
   const spentByCategory = useMemo(() => {
     const map = new Map<string, number>();
-    for (const t of txs.data ?? []) {
+    const rows = txs.data ?? [];
+    for (const t of rows) {
       if (t.kind !== 'expense' || !t.category_id || !t.occurred_on.startsWith(month.slice(0, 7))) continue;
       map.set(t.category_id, (map.get(t.category_id) ?? 0) + Number(t.amount));
+    }
+    // A refund or cashback lowers the budget of the category it refunds (if that purchase is in the loaded months).
+    const byId = new Map(rows.map((t) => [t.id, t]));
+    for (const t of rows) {
+      if (!isOffset(t) || !t.occurred_on.startsWith(month.slice(0, 7))) continue;
+      const original = byId.get(t.refund_of_id as string);
+      if (!original?.category_id) continue;
+      map.set(original.category_id, (map.get(original.category_id) ?? 0) - Number(t.amount));
     }
     return map;
   }, [txs.data, month]);
