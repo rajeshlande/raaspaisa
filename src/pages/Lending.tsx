@@ -145,17 +145,26 @@ export function Lending() {
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {pageRows.map((r) => (
-                    <LoanRow key={r.loan.id} row={r} name={name(r.loan.contact_id)} today={today} desktop />
+                    <LoanRow key={r.loan.id} row={r} name={name(r.loan.contact_id)} today={today} />
                   ))}
                 </tbody>
               </table>
             </div>
           ) : (
-            <ul className="divide-y divide-gray-100">
-              {pageRows.map((r) => (
-                <LoanRow key={r.loan.id} row={r} name={name(r.loan.contact_id)} today={today} desktop={false} />
+            <div className="divide-y divide-gray-100">
+              {groupRows(pageRows, today).map((g) => (
+                <section key={g.key} aria-labelledby={`group-${g.key}`}>
+                  <h2 id={`group-${g.key}`} className={`px-4 pb-1 pt-3 text-xs font-medium uppercase tracking-wide ${g.tone}`}>
+                    {g.label} <span className="tabular-nums text-gray-500">({g.rows.length})</span>
+                  </h2>
+                  <ul className="divide-y divide-gray-100">
+                    {g.rows.map((r) => (
+                      <MobileLoan key={r.loan.id} row={r} name={name(r.loan.contact_id)} today={today} />
+                    ))}
+                  </ul>
+                </section>
               ))}
-            </ul>
+            </div>
           )}
         </Card>
       )}
@@ -173,6 +182,30 @@ export function Lending() {
   );
 }
 
+type GroupKey = 'overdue' | 'lent' | 'borrowed' | 'settled';
+
+const GROUP_LABEL: Record<GroupKey, { label: string; tone: string }> = {
+  overdue: { label: 'Overdue', tone: 'text-red-700' },
+  lent: { label: 'Owed to you', tone: 'text-gray-600' },
+  borrowed: { label: 'You owe', tone: 'text-gray-600' },
+  settled: { label: 'Settled', tone: 'text-gray-600' },
+};
+
+/** Each loan falls in exactly one group. Overdue takes priority over the direction. */
+function groupOf(r: Row, today: string): GroupKey {
+  if (r.settled || r.left === 0) return 'settled';
+  if (r.loan.due_on && r.loan.due_on < today) return 'overdue';
+  return r.loan.direction === 'lent' ? 'lent' : 'borrowed';
+}
+
+/** Keeps the order of the rows and groups them under headings, in a fixed order. */
+function groupRows(rows: Row[], today: string) {
+  const order: GroupKey[] = ['overdue', 'lent', 'borrowed', 'settled'];
+  return order
+    .map((key) => ({ key, ...GROUP_LABEL[key], rows: rows.filter((r) => groupOf(r, today) === key) }))
+    .filter((g) => g.rows.length > 0);
+}
+
 function StatusChip({ row, today }: { row: Row; today: string }) {
   if (row.settled || row.left === 0) {
     return (
@@ -188,13 +221,12 @@ function StatusChip({ row, today }: { row: Row; today: string }) {
   return <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-800">Open</span>;
 }
 
-/** One loan. Outstanding loans get Add transaction (a repayment) and Settle (what was received, the rest written off). */
-function LoanRow({ row, name, today, desktop }: { row: Row; name: string; today: string; desktop: boolean }) {
-  const { loan, principal, left, repaid } = row;
+/** Add transaction (a repayment) and Settle (what was received, the rest written off) for one loan. */
+function useLoanActions(row: Row) {
+  const { loan, left } = row;
   const addPayment = useCreateMutation<Record<string, unknown>>('loan_payments', ['loan_payments']);
   const [mode, setMode] = useState<null | 'payment' | 'settle'>(null);
   const canAct = !row.settled && left > 0;
-  const direction = loan.direction === 'lent' ? 'Owed to you' : 'You owe';
 
   function onSubmit(e: FormEvent<HTMLFormElement>, settle: boolean) {
     e.preventDefault();
@@ -207,16 +239,19 @@ function LoanRow({ row, name, today, desktop }: { row: Row; name: string; today:
     );
   }
 
-  const actions = canAct && (
-    <div className="flex flex-wrap justify-end gap-2">
-      <Button variant="ghost" className="min-h-11 px-3" aria-expanded={mode === 'payment'} onClick={() => setMode(mode === 'payment' ? null : 'payment')}>
-        {mode === 'payment' ? 'Cancel' : 'Add transaction'}
-      </Button>
-      <Button variant="ghost" className="min-h-11 px-3" aria-expanded={mode === 'settle'} onClick={() => setMode(mode === 'settle' ? null : 'settle')}>
-        {mode === 'settle' ? 'Cancel' : 'Settle'}
-      </Button>
-    </div>
-  );
+  function buttons(size: string) {
+    if (!canAct) return null;
+    return (
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="ghost" className={size} aria-expanded={mode === 'payment'} onClick={() => setMode(mode === 'payment' ? null : 'payment')}>
+          {mode === 'payment' ? 'Cancel' : 'Add transaction'}
+        </Button>
+        <Button variant="ghost" className={size} aria-expanded={mode === 'settle'} onClick={() => setMode(mode === 'settle' ? null : 'settle')}>
+          {mode === 'settle' ? 'Cancel' : 'Settle'}
+        </Button>
+      </div>
+    );
+  }
 
   const forms = (
     <>
@@ -240,44 +275,80 @@ function LoanRow({ row, name, today, desktop }: { row: Row; name: string; today:
     </>
   );
 
-  if (desktop) {
-    return (
-      <>
-        <tr className="align-middle">
-          <td className="px-4 py-3">
-            <p className="font-medium">{name}</p>
-            {loan.note && <p className="max-w-xs truncate text-xs text-gray-600">{loan.note}</p>}
-          </td>
-          <td className="px-4 py-3">{direction}</td>
-          <td className="px-4 py-3 tabular-nums">{shortDate(loan.given_on)}</td>
-          <td className="px-4 py-3 text-right tabular-nums">{formatINR(repaid)} <span className="text-gray-600">of {formatINR(principal)}</span></td>
-          <td className="px-4 py-3 text-right font-medium tabular-nums">{row.settled ? '—' : formatINR(left)}</td>
-          <td className="px-4 py-3 tabular-nums">{loan.due_on ? shortDate(loan.due_on) : '—'}</td>
-          <td className="px-4 py-3"><StatusChip row={row} today={today} /></td>
-          <td className="px-4 py-3">{actions}</td>
-        </tr>
-        {mode && (
-          <tr>
-            <td colSpan={8} className="bg-gray-50 px-4 py-4">{forms}</td>
-          </tr>
-        )}
-      </>
-    );
-  }
+  return { mode, buttons, forms };
+}
+
+function LoanRow({ row, name, today }: { row: Row; name: string; today: string }) {
+  const { loan, principal, left, repaid } = row;
+  const { mode, buttons, forms } = useLoanActions(row);
+  const direction = loan.direction === 'lent' ? 'Owed to you' : 'You owe';
 
   return (
-    <li className="space-y-3 p-4 text-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate font-medium">{name}</p>
-          <p className="text-gray-600">{direction} · Given {shortDate(loan.given_on)}{loan.due_on ? ` · Due ${shortDate(loan.due_on)}` : ''}</p>
-          <p className="text-gray-600">Repaid {formatINR(repaid)} of {formatINR(principal)}</p>
-          <div className="mt-1"><StatusChip row={row} today={today} /></div>
+    <>
+      <tr className="align-middle">
+        <td className="px-4 py-3">
+          <p className="font-medium">{name}</p>
+          {loan.note && <p className="max-w-xs truncate text-xs text-gray-600">{loan.note}</p>}
+        </td>
+        <td className="px-4 py-3">{direction}</td>
+        <td className="px-4 py-3 tabular-nums">{shortDate(loan.given_on)}</td>
+        <td className="px-4 py-3 text-right tabular-nums">{formatINR(repaid)} <span className="text-gray-600">of {formatINR(principal)}</span></td>
+        <td className="px-4 py-3 text-right font-medium tabular-nums">{row.settled ? '—' : formatINR(left)}</td>
+        <td className="px-4 py-3 tabular-nums">{loan.due_on ? shortDate(loan.due_on) : '—'}</td>
+        <td className="px-4 py-3"><StatusChip row={row} today={today} /></td>
+        <td className="px-4 py-3">{buttons('min-h-11 px-3')}</td>
+      </tr>
+      {mode && (
+        <tr>
+          <td colSpan={8} className="bg-gray-50 px-4 py-4">{forms}</td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+/** Phone card: name, due date, status and balance. Tap to open the rest, the actions, and the forms. */
+function MobileLoan({ row, name, today }: { row: Row; name: string; today: string }) {
+  const { loan, principal, left, repaid } = row;
+  const { mode, buttons, forms } = useLoanActions(row);
+  const [open, setOpen] = useState(false);
+  const direction = loan.direction === 'lent' ? 'Owed to you' : 'You owe';
+  const panelId = `loan-${loan.id}-details`;
+
+  return (
+    <li className="text-sm">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((o) => !o)}
+        className="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left"
+      >
+        <span className="min-w-0">
+          <span className="block truncate font-medium text-gray-900">{name}</span>
+          <span className="mt-0.5 flex flex-wrap items-center gap-2 text-gray-600">
+            {loan.due_on ? <span>Due {shortDate(loan.due_on)}</span> : <span>No due date</span>}
+            <StatusChip row={row} today={today} />
+          </span>
+        </span>
+        <span className="shrink-0 text-right font-medium tabular-nums">
+          {row.settled ? 'Settled' : formatINR(left)}
+        </span>
+      </button>
+
+      {open && (
+        <div id={panelId} className="space-y-3 px-4 pb-4">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-gray-700">
+            <dt className="text-gray-600">Direction</dt><dd>{direction}</dd>
+            <dt className="text-gray-600">Given</dt><dd className="tabular-nums">{shortDate(loan.given_on)}</dd>
+            <dt className="text-gray-600">Repaid</dt><dd className="tabular-nums">{formatINR(repaid)} of {formatINR(principal)}</dd>
+            {loan.note && (<><dt className="text-gray-600">Note</dt><dd className="min-w-0 break-words">{loan.note}</dd></>)}
+          </dl>
+          {buttons('min-h-11 px-3')}
+          {forms}
         </div>
-        <p className="shrink-0 font-medium tabular-nums">{row.settled ? 'Settled' : formatINR(left)}</p>
-      </div>
-      {actions}
-      {forms}
+      )}
+      {!open && mode && <div className="px-4 pb-4">{forms}</div>}
     </li>
   );
 }
