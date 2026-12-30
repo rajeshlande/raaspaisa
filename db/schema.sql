@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.19.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.20.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;

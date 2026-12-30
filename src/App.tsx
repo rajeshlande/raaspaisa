@@ -8,6 +8,7 @@ import { Subscriptions } from './pages/Subscriptions';
 import { Investments } from './pages/Investments';
 import { AppShell } from './components/AppShell';
 import { ForgotPassword, Login, Register, ResetPassword } from './pages/auth/AuthForm';
+import { AuthLayout } from './pages/auth/AuthLayout';
 import { Dashboard } from './pages/Dashboard';
 import { Transactions } from './pages/Transactions';
 import { AddTransaction } from './pages/AddTransaction';
@@ -41,10 +42,12 @@ function Home() {
 export function App() {
   return (
     <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
-      <Route path="/forgot-password" element={<ForgotPassword />} />
-      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route element={<AuthLayout />}>
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+      </Route>
       <Route path="/" element={<Home />} />
       <Route path="/transactions" element={<Protected><Transactions /></Protected>} />
       <Route path="/inbox" element={<Protected><Inbox /></Protected>} />

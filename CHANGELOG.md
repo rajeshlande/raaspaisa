@@ -13,6 +13,8 @@ Each release below notes the schema version it needs.
 
 ### Changed
 
+- Sign in and create account now animate: the brand panel slides between the left and right sides (desktop), the copy fades in, and the form fades in. The motion library is used (motion.dev). Reduced-motion settings turn it off. On mobile there is no panel.
+- Fixed: the Versions panel asked for schema 0.19.0 while the database was on 0.20.0. The app now expects 0.20.0, the credit card statement and colour change.
 - Sign in and create account redesigned: a brand panel with an abstract savings graphic sits on the left for sign in and slides to the right on create account (desktop). On mobile the graphic is removed and the logo sits above the form. Motion is turned off when reduced motion is on.
 - Credit cards: each card is drawn as a card (bank logo, network logo, card name, due date) with its limit, last statement amount (the bill) and owed amount. Add a last statement amount, statement date and card colour (blue, teal, violet, rose or graphite). Schema 0.20.0 adds these to accounts. RuPay and other networks show as text. On a mouse, the card tilts and catches a light shine as the pointer moves over it; touch screens and reduced-motion settings keep it flat.
 - Side menu: Profile removed from the Account section. Profile is reached from Settings. Settings stays in the menu.
