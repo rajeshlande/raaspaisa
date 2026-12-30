@@ -1,15 +1,27 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { CreditCard, Pencil, Plus, X } from 'lucide-react';
+import { Pencil, Plus, X } from 'lucide-react';
 import { useAccountTotals, useAccounts, useCreateMutation, useUpdateMutation, type Account } from '../hooks/data';
 import { daysBetween, dueDates } from '../lib/cards';
 import { formatINR } from '../lib/format';
 import { balanceDelta } from '../lib/finance';
-import { todayISO } from '../lib/dates';
-import { Button, Card, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
-import { AccountLogo, BankFields, cleanOptional } from '../components/AccountParts';
+import { formatDay, todayISO } from '../lib/dates';
+import { Button, Card, Empty, ErrorText, Field, Input, Page, ListSkeleton, Select } from '../components/ui';
+import { BankFields, cleanOptional } from '../components/AccountParts';
+import { CreditCardVisual } from '../components/CreditCardVisual';
+import { CARD_COLOURS } from '../lib/cardLook';
 import { cleanDigits } from '../lib/accounts';
 
 interface CardStatus { label: string; tone: 'ok' | 'soon' | 'overdue' | 'none' }
+
+// Blank optional fields are stored as null.
+function optionalNumber(v: FormDataEntryValue | null): number | null {
+  const s = String(v ?? '').trim();
+  return s ? Number(s) : null;
+}
+function optionalDate(v: FormDataEntryValue | null): string | null {
+  const s = String(v ?? '').trim();
+  return s || null;
+}
 
 export function CreditCards() {
   const accounts = useAccounts();
@@ -67,6 +79,9 @@ export function CreditCards() {
         bank: cleanOptional(f.get('bank')),
         card_network: cleanOptional(f.get('card_network')),
         last_digits: cleanDigits(f.get('last_digits')),
+        statement_amount: optionalNumber(f.get('statement_amount')),
+        statement_date: optionalDate(f.get('statement_date')),
+        card_colour: String(f.get('card_colour') || 'blue'),
       },
       { onSuccess: () => { setOpen(false); e.currentTarget.reset(); } },
     );
@@ -97,7 +112,10 @@ export function CreditCards() {
             <Field label="Credit limit (₹)"><Input name="credit_limit" type="number" step="1" min="1" required /></Field>
             <Field label="Billing day (1–31)"><Input name="billing_day" type="number" min="1" max="31" required /></Field>
             <Field label="Due day (1–31)"><Input name="due_day" type="number" min="1" max="31" required /></Field>
+            <Field label="Last statement amount (₹)"><Input name="statement_amount" type="number" step="0.01" min="0" /></Field>
+            <Field label="Statement date"><Input name="statement_date" type="date" /></Field>
             <BankFields kind="credit_card" />
+            <Field label="Card colour"><Select name="card_colour" defaultValue="blue">{CARD_COLOURS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>
             <Field label="Already owed (₹)"><Input name="owed" type="number" step="0.01" min="0" defaultValue="0" /></Field>
             <div className="flex items-end"><Button type="submit" disabled={create.isPending}>Save card</Button></div>
             <div className="sm:col-span-2"><ErrorText error={create.error} /></div>
@@ -138,7 +156,7 @@ const toneClass: Record<CardStatus['tone'], string> = {
   none: 'text-gray-600',
 };
 
-function CardRow({ card, owed, limit, utilisation, status }: {
+function CardRow({ card, owed, limit, utilisation, status, due }: {
   card: Account; owed: number; limit: number | null; utilisation: number | null;
   due: { lastDue: string | null; nextDue: string | null }; status: CardStatus;
 }) {
@@ -159,6 +177,9 @@ function CardRow({ card, owed, limit, utilisation, status }: {
           bank: cleanOptional(f.get('bank')),
           card_network: cleanOptional(f.get('card_network')),
           last_digits: cleanDigits(f.get('last_digits')),
+          statement_amount: optionalNumber(f.get('statement_amount')),
+          statement_date: optionalDate(f.get('statement_date')),
+          card_colour: String(f.get('card_colour') || 'blue'),
         },
       },
       { onSuccess: () => setEditing(false) },
@@ -174,7 +195,10 @@ function CardRow({ card, owed, limit, utilisation, status }: {
             <Field label="Credit limit (₹)"><Input name="credit_limit" type="number" step="1" min="1" required defaultValue={card.credit_limit ?? ''} /></Field>
             <Field label="Billing day (1–31)"><Input name="billing_day" type="number" min="1" max="31" required defaultValue={card.billing_day ?? ''} /></Field>
             <Field label="Due day (1–31)"><Input name="due_day" type="number" min="1" max="31" required defaultValue={card.due_day ?? ''} /></Field>
+            <Field label="Last statement amount (₹)"><Input name="statement_amount" type="number" step="0.01" min="0" defaultValue={card.statement_amount ?? ''} /></Field>
+            <Field label="Statement date"><Input name="statement_date" type="date" defaultValue={card.statement_date ?? ''} /></Field>
             <BankFields kind="credit_card" bank={card.bank} network={card.card_network} lastDigits={card.last_digits} />
+            <Field label="Card colour"><Select name="card_colour" defaultValue={card.card_colour}>{CARD_COLOURS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>
             <div className="flex items-end gap-2"><Button type="submit" disabled={update.isPending}>Save</Button><Button variant="ghost" type="button" onClick={() => setEditing(false)}>Cancel</Button></div>
             <div className="sm:col-span-2"><ErrorText error={update.error} /></div>
           </form>
@@ -184,23 +208,28 @@ function CardRow({ card, owed, limit, utilisation, status }: {
   }
 
   const barWidth = Math.min(100, (utilisation ?? 0) * 100);
+  const bill = card.statement_amount != null ? formatINR(Number(card.statement_amount)) : '—';
   return (
     <li>
-      <Card className="space-y-3">
+      <Card className="space-y-4">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <AccountLogo account={card} Icon={CreditCard} />
-            <div className="min-w-0">
-              <p className="truncate font-medium">{card.name}{card.last_digits ? <span className="font-normal text-gray-600"> ··{card.last_digits}</span> : null}</p>
-              <p className={`text-sm ${toneClass[status.tone]}`}>{status.label}</p>
-            </div>
+          <div className="min-w-0">
+            <p className="truncate font-medium">{card.name}{card.last_digits ? <span className="font-normal text-gray-600"> ··{card.last_digits}</span> : null}</p>
+            <p className={`text-sm ${toneClass[status.tone]}`}>{status.label}</p>
           </div>
           <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => setEditing(true)} aria-label={`Edit ${card.name}`}><Pencil size={18} aria-hidden="true" /></Button>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 text-sm">
-          <div><p className="text-gray-600">Owed</p><p className="font-medium">{formatINR(owed)}</p></div>
+        <CreditCardVisual card={card} nextDue={due.nextDue} />
+
+        <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
           <div><p className="text-gray-600">Limit</p><p className="font-medium">{limit ? formatINR(limit) : 'Not set'}</p></div>
+          <div>
+            <p className="text-gray-600">Bill</p>
+            <p className="font-medium">{bill}</p>
+            {card.statement_date ? <p className="text-xs text-gray-600">Statement {formatDay(card.statement_date)}</p> : null}
+          </div>
+          <div><p className="text-gray-600">Owed now</p><p className="font-medium">{formatINR(owed)}</p></div>
         </div>
 
         {limit ? (

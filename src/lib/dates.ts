@@ -5,3 +5,8 @@ export function todayISO(): string {
   const day = String(d.getDate()).padStart(2, '0');
   return `${d.getFullYear()}-${m}-${day}`;
 }
+
+/** A stored ISO date (YYYY-MM-DD) as a short readable day, e.g. "5 Jan 2027". */
+export function formatDay(iso: string): string {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}

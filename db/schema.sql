@@ -919,3 +919,23 @@ end $$;
 create index if not exists budgets_user_period_idx on public.budgets (user_id, period, start_on);
 
 insert into public.schema_version (version) values ('0.19.0') on conflict do nothing;
+
+-- Card statement and card look (0.20.0). The last statement amount and date show as the card's bill.
+-- The colour only changes how the card is drawn. All three are optional or have a default.
+alter table public.accounts add column if not exists statement_amount numeric(14,2);
+alter table public.accounts add column if not exists statement_date date;
+alter table public.accounts add column if not exists card_colour text not null default 'blue';
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'accounts_statement_amount_check') then
+    alter table public.accounts add constraint accounts_statement_amount_check
+      check (statement_amount is null or statement_amount >= 0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'accounts_card_colour_check') then
+    alter table public.accounts add constraint accounts_card_colour_check
+      check (card_colour in ('blue', 'teal', 'violet', 'rose', 'graphite'));
+  end if;
+end $$;
+
+insert into public.schema_version (version) values ('0.20.0') on conflict do nothing;
