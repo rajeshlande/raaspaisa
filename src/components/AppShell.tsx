@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Link, useLocation } from 'react-router';
 import { Drawer } from '@base-ui/react/drawer';
 import {
-  LayoutDashboard, ArrowLeftRight, PiggyBank, CreditCard, TrendingUp, HandCoins, Wallet, Users, BarChart3, Settings2, Settings, UserCircle, Ellipsis, Plus, PanelLeftClose, PanelLeftOpen, type LucideIcon, Inbox,
+  LayoutDashboard, ArrowLeftRight, PiggyBank, CreditCard, TrendingUp, HandCoins, Wallet, Users, BarChart3, Settings2, Settings, UserCircle, Ellipsis, Plus, PanelLeftClose, PanelLeftOpen, type LucideIcon, Inbox, Gift,
 } from 'lucide-react';
 import { useAuth } from '../hooks/auth';
 
@@ -16,6 +16,7 @@ export const MENU_SECTIONS: MenuSection[] = [
       { to: '/', label: 'Dashboard', icon: LayoutDashboard },
       { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight },
       { to: '/inbox', label: 'Inbox', icon: Inbox },
+      { to: '/rewards', label: 'Rewards', icon: Gift },
       { to: '/reports', label: 'Reports', icon: BarChart3 },
       { to: '/networth', label: 'Net worth', icon: TrendingUp },
     ],

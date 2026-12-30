@@ -3,6 +3,7 @@ import { RequireAuth } from './components/RequireAuth';
 import { useAuth } from './hooks/auth';
 import { Landing } from './pages/Landing';
 import { Inbox } from './pages/Inbox';
+import { Rewards } from './pages/Rewards';
 import { AppShell } from './components/AppShell';
 import { ForgotPassword, Login, Register, ResetPassword } from './pages/auth/AuthForm';
 import { Dashboard } from './pages/Dashboard';
@@ -46,6 +47,7 @@ export function App() {
       <Route path="/" element={<Home />} />
       <Route path="/transactions" element={<Protected><Transactions /></Protected>} />
       <Route path="/inbox" element={<Protected><Inbox /></Protected>} />
+      <Route path="/rewards" element={<Protected><Rewards /></Protected>} />
       <Route path="/transactions/new" element={<RequireAuth><AddTransaction /></RequireAuth>} />
       <Route path="/accounts" element={<Protected><Accounts /></Protected>} />
       <Route path="/contacts" element={<Protected><Contacts /></Protected>} />
