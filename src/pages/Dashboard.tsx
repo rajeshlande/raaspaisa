@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { Plus } from 'lucide-react';
 import { useAccounts, useCategories, useTransactionsSince } from '../hooks/data';
 import { formatINR } from '../lib/format';
+import { isOffset } from '../lib/finance';
 import { todayISO } from '../lib/dates';
 import { Empty, ErrorText, Field, Input, Segmented, ListSkeleton, Skeleton } from '../components/ui';
 
@@ -69,14 +70,17 @@ export function Dashboard() {
     [all, start, end],
   );
 
-  const income = inPeriod.filter((t) => t.kind === 'income').reduce((s, t) => s + t.amount, 0);
-  const expense = inPeriod.filter((t) => t.kind === 'expense').reduce((s, t) => s + t.amount, 0);
+  // Refunds, cashback and reward credits that point at a purchase lower that purchase's cost. They are not income.
+  const offsetTotal = inPeriod.filter((t) => isOffset(t)).reduce((s, t) => s + Number(t.amount), 0);
+  const income = inPeriod.filter((t) => t.kind === 'income' && !isOffset(t)).reduce((s, t) => s + Number(t.amount), 0);
+  const expense = inPeriod.filter((t) => t.kind === 'expense').reduce((s, t) => s + Number(t.amount), 0) - offsetTotal;
   const net = income - expense;
   const openingTotal = (accounts.data ?? []).reduce((s, a) => s + Number(a.opening_balance), 0);
   const balance = openingTotal + all.reduce((s, t) => s + (t.kind === 'transfer' ? 0 : t.kind === 'income' ? t.amount : -t.amount), 0);
 
   // Spending by main category. Subcategory spend rolls up to its main category.
   const catById = useMemo(() => new Map((categories.data ?? []).map((c) => [c.id, c])), [categories.data]);
+  const allById = useMemo(() => new Map(all.map((t) => [t.id, t])), [all]);
   const topSpend = useMemo(() => {
     const mainOf = (id: string | null) => {
       if (!id) return null;
@@ -85,16 +89,26 @@ export function Dashboard() {
       return c.parent_id ? catById.get(c.parent_id) ?? c : c;
     };
     const byMain = new Map<string, { name: string; total: number }>();
+    const add = (key: string, name: string, amount: number) => {
+      const entry = byMain.get(key) ?? { name, total: 0 };
+      entry.total += amount;
+      byMain.set(key, entry);
+    };
     for (const t of inPeriod) {
       if (t.kind !== 'expense') continue;
       const main = mainOf(t.category_id);
-      const key = main?.id ?? 'uncategorised';
-      const entry = byMain.get(key) ?? { name: main?.name ?? 'Uncategorised', total: 0 };
-      entry.total += t.amount;
-      byMain.set(key, entry);
+      add(main?.id ?? 'uncategorised', main?.name ?? 'Uncategorised', Number(t.amount));
     }
-    return [...byMain.values()].sort((a, b) => b.total - a.total).slice(0, 5);
-  }, [inPeriod, catById]);
+    // A linked credit lowers the category of the purchase it refunds.
+    for (const t of inPeriod) {
+      if (!isOffset(t)) continue;
+      const original = allById.get(t.refund_of_id as string);
+      if (!original) continue;
+      const main = mainOf(original.category_id);
+      add(main?.id ?? 'uncategorised', main?.name ?? 'Uncategorised', -Number(t.amount));
+    }
+    return [...byMain.values()].filter((r) => r.total > 0).sort((a, b) => b.total - a.total).slice(0, 5);
+  }, [inPeriod, catById, allById]);
   const topMax = topSpend[0]?.total ?? 0;
 
   const recent = inPeriod.slice(0, 5);
@@ -119,7 +133,8 @@ export function Dashboard() {
 
   const transfers = inPeriod.filter((t) => t.kind === 'transfer');
   const transferTotal = transfers.reduce((s, t) => s + Number(t.amount), 0);
-  const incomeCount = inPeriod.filter((t) => t.kind === 'income').length;
+  const incomeCount = inPeriod.filter((t) => t.kind === 'income' && !isOffset(t)).length;
+  const offsetCount = inPeriod.filter((t) => isOffset(t)).length;
   const expenseCount = inPeriod.filter((t) => t.kind === 'expense').length;
   const accountName = (id: string) => (accounts.data ?? []).find((a) => a.id === id)?.name ?? '';
 
@@ -176,7 +191,7 @@ export function Dashboard() {
         <Stat label="Total balance" sub="All accounts, all dates" value={loaded ? formatINR(balance) : null} />
         <Stat label="Net cash flow" sub={`${inPeriod.length} transactions`} value={loaded ? `${net >= 0 ? '+' : '−'}${formatINR(Math.abs(net))}` : null} tone={net >= 0 ? 'text-green-700' : 'text-red-700'} />
         <Stat label="Income" sub={`${incomeCount} transaction${incomeCount === 1 ? '' : 's'}`} value={loaded ? formatINR(income) : null} tone="text-green-700" />
-        <Stat label="Expenses" sub={`${expenseCount} transaction${expenseCount === 1 ? '' : 's'}`} value={loaded ? formatINR(expense) : null} />
+        <Stat label="Expenses" sub={offsetCount > 0 ? `${expenseCount} transactions, after ${offsetCount} refund or cashback` : `${expenseCount} transaction${expenseCount === 1 ? '' : 's'}`} value={loaded ? formatINR(expense) : null} />
         <Stat label="Transfers" sub={`${transfers.length} transaction${transfers.length === 1 ? '' : 's'}, not counted above`} value={loaded ? formatINR(transferTotal) : null} />
       </div>
 
