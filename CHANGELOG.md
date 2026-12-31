@@ -13,6 +13,7 @@ Each release below notes the schema version it needs.
 
 ### Changed
 
+- Banks: logos for 19 banks added to the Accounts bank list and shown on account rows and the credit card visual. Banks without a logo keep their icon or letter tile. Logos are 48px tall, so they are used at small size only.
 - App icon: replaced with the new rupee and chart mark. Used for the home screen icon, browser tab, Apple touch icon, PWA icons and the sidebar.
 - Performance: the landing page loads only for signed-out visitors, so signed-in users download less. First page view JavaScript is now at the 200 KB budget (about 196 KiB gzipped).
 - Performance: the phone "More" sheet loads the first time it is opened. The first page view ships about 13% less JavaScript again (234.6 KB → 204.5 KB gzipped). Focus returns to the More button when the sheet closes.
