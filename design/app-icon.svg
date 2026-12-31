@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="rupeeGrad" x1="150" y1="120" x2="310" y2="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0E6B2E" />
+      <stop offset="65%" stop-color="#0C5438" />
+      <stop offset="100%" stop-color="#0D2C4D" />
+    </linearGradient>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#F5F3EE" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded Square App Icon Background -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bgGrad)" stroke="#EAE6DF" stroke-width="4" />
+
+  <!-- Top Right Saffron Gold Accent -->
+  <path d="M276 120 H366 L348 152 H292 C287 140 282 129 276 120 Z" fill="#F59B38" />
+
+  <!-- Stylized Indian Rupee (₹) Symbol -->
+  <path d="M174 120 H252 C298 120 330 148 335 186 H366 L348 218 H333 C325 262 288 292 238 292 H214 L322 392 H276 L174 296 V264 H232 C266 264 290 245 296 218 H158 L176 186 H295 C289 164 268 152 240 152 H158 L174 120 Z" fill="url(#rupeeGrad)" />
+
+  <!-- Bottom Left Upward Line & Navy Triangle -->
+  <path d="M144 392 L202 334 L224 354 L208 370 L202 364 L174 392 H144 Z" fill="#0E6B2E" />
+  <path d="M188 392 L214 366 L242 392 H188 Z" fill="#0D2C4D" />
+
+  <!-- Bottom Right Tracking Chart Line & Area -->
+  <path d="M262 328 L296 294 H334 L368 260 V290 L342 316 H304 L278 342 L262 328 Z" fill="#F59B38" />
+  <path d="M286 350 L312 324 H348 L368 304 V372 C368 383 359 392 348 392 H328 L286 350 Z" fill="#0D2C4D" />
+</svg>

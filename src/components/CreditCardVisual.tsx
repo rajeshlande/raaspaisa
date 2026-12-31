@@ -7,7 +7,7 @@
 import type { PointerEvent } from 'react';
 import { motion, useMotionTemplate, useMotionValue, useSpring } from 'motion/react';
 import { siAmericanexpress, siMastercard, siVisa, type SimpleIcon } from 'simple-icons';
-import { bankIcon } from '../lib/banks';
+import { bankIcon, bankLogo } from '../lib/banks';
 import { cardColour } from '../lib/cardLook';
 import { formatDay } from '../lib/dates';
 import type { Account } from '../hooks/data';
@@ -52,6 +52,7 @@ export function CreditCardVisual({ card, nextDue }: { card: Account; nextDue: st
     shineOpacity.set(0);
   }
   const bank = bankIcon(card.bank);
+  const bankImage = bankLogo(card.bank);
   const tail = (card.last_digits ?? '').slice(-4).padStart(4, '•');
   const network = card.card_network ? NETWORK_MARKS[card.card_network] : undefined;
   const networkText = card.card_network ? TEXT_NETWORKS[card.card_network] : undefined;
@@ -75,7 +76,11 @@ export function CreditCardVisual({ card, nextDue }: { card: Account; nextDue: st
         style={{ opacity: shineOpacity, backgroundImage: shineBackground }}
       />
       <div className="absolute inset-x-0 top-0 flex items-center justify-between p-[18px]">
-        {bank ? (
+        {bankImage ? (
+          <span className="flex h-8 max-w-32 items-center rounded-md bg-white/95 px-2">
+            <img src={bankImage} alt="" className="h-5 w-auto max-w-28 object-contain" />
+          </span>
+        ) : bank ? (
           <span className="grid size-8 place-items-center rounded-md bg-white/95">
             <svg viewBox="0 0 24 24" className="size-5" focusable="false"><path d={bank.path} fill={`#${bank.hex}`} /></svg>
           </span>

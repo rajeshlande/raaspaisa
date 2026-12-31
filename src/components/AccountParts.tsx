@@ -1,6 +1,6 @@
 import { Select, Field, Input } from './ui';
 import { ACCOUNT_TYPES } from '../lib/accounts';
-import { CARD_NETWORKS, BANKS, bankIcon } from '../lib/banks';
+import { CARD_NETWORKS, BANKS, bankIcon, bankLogo } from '../lib/banks';
 import type { Account, AccountKind } from '../hooks/data';
 import type { LucideIcon } from 'lucide-react';
 
@@ -62,6 +62,14 @@ export function AccountLogo({ account, Icon }: { account: Account; Icon: LucideI
     return (
       <span aria-hidden="true" className="grid h-10 min-w-12 shrink-0 place-items-center rounded-lg border border-gray-200 bg-white px-2 text-xs font-semibold text-gray-900">
         {net?.badge ?? 'CARD'}
+      </span>
+    );
+  }
+  const logo = bankLogo(account.bank);
+  if (logo) {
+    return (
+      <span aria-hidden="true" className="flex h-10 max-w-28 shrink-0 items-center rounded-lg border border-gray-200 bg-white px-2">
+        <img src={logo} alt="" className="h-6 w-auto max-w-24 object-contain" />
       </span>
     );
   }

@@ -13,6 +13,8 @@ Each release below notes the schema version it needs.
 
 ### Changed
 
+- Banks: the Accounts bank list now includes 79 banks with logos from the supplied SVG set (`public/banks`). Each bank with a logo shows it on account rows and the credit card visual. Banks without a logo keep their icon or letter tile. HDFC, ICICI and HSBC keep their simple-icons brand icon. Maybank is left out because the set has no Malaysian Maybank logo. Empty files in the set are removed; Karur Vysya has no usable logo yet because its file is empty.
+- App icon: replaced with the new rupee and chart mark. Used for the home screen icon, browser tab, Apple touch icon, PWA icons and the sidebar.
 - Performance: the landing page loads only for signed-out visitors, so signed-in users download less. First page view JavaScript is now at the 200 KB budget (about 196 KiB gzipped).
 - Performance: the phone "More" sheet loads the first time it is opened. The first page view ships about 13% less JavaScript again (234.6 KB → 204.5 KB gzipped). Focus returns to the More button when the sheet closes.
 - Performance: screens other than the dashboard now load when first opened. The first page view ships about 18% less JavaScript (285.6 KB → 234.6 KB gzipped). See PERF.md.
