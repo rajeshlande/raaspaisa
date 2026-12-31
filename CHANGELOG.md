@@ -13,6 +13,7 @@ Each release below notes the schema version it needs.
 
 ### Changed
 
+- App icon: replaced with the new rupee and chart mark. Used for the home screen icon, browser tab, Apple touch icon, PWA icons and the sidebar.
 - Performance: the landing page loads only for signed-out visitors, so signed-in users download less. First page view JavaScript is now at the 200 KB budget (about 196 KiB gzipped).
 - Performance: the phone "More" sheet loads the first time it is opened. The first page view ships about 13% less JavaScript again (234.6 KB → 204.5 KB gzipped). Focus returns to the More button when the sheet closes.
 - Performance: screens other than the dashboard now load when first opened. The first page view ships about 18% less JavaScript (285.6 KB → 234.6 KB gzipped). See PERF.md.
