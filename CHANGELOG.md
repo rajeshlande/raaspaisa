@@ -11,6 +11,8 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Add transaction: the Category field is now a search box. Type to filter categories by name or parent name (for example, "food" finds "Food › Groceries"). Choose from the list with the mouse or arrow keys and Enter, and use × to clear. Works the same on phones and desktops.
+
 ### Changed
 
 - Banks: the Accounts bank list now includes 79 banks with logos from the supplied SVG set (`public/banks`). Each bank with a logo shows it on account rows and the credit card visual. Banks without a logo keep their icon or letter tile. HDFC, ICICI and HSBC keep their simple-icons brand icon. Maybank is left out because the set has no Malaysian Maybank logo. Empty files in the set are removed; Karur Vysya has no usable logo yet because its file is empty.

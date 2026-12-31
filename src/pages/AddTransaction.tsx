@@ -10,6 +10,7 @@ import { USAGE_FIELDS, sortByUsage } from '../lib/usage';
 import { useRecordUsage, useUsage } from '../hooks/usage';
 import { Button, Chip, ErrorText, Field, Input, Segmented, ListSkeleton, Select } from '../components/ui';
 import { parseMessage } from '../lib/parseMessage';
+import { CategoryCombobox, type CategoryOption } from '../components/CategoryCombobox';
 
 type EntryKind = TxKind | 'transfer';
 
@@ -65,6 +66,17 @@ export function AddTransaction() {
   const sortedAccounts = sortByUsage(accounts.data ?? [], (a) => a.id, accountUsage);
   const sortedToAccounts = sortByUsage(accounts.data ?? [], (a) => a.id, toAccountUsage);
   const sortedCategories = sortByUsage(kindCategories, (c) => c.id, categoryUsage);
+  const categoryOptions = useMemo<CategoryOption[]>(() => [
+    { id: '', label: 'Uncategorised', search: 'uncategorised' },
+    ...sortedCategories.map((c) => {
+      const parent = c.parent_id ? kindCategories.find((k) => k.id === c.parent_id)?.name ?? '' : '';
+      return {
+        id: c.id,
+        label: parent ? `${parent} › ${c.name}` : c.name,
+        search: `${c.name} ${parent}`.toLowerCase(),
+      };
+    }),
+  ], [sortedCategories, kindCategories]);
   const sortedMethods = sortByUsage(paymentMethods.data ?? [], (m) => m.id, methodUsage);
   const noteOptions = useMemo(() => suggestNotes(history.data ?? [], kind, null, 100), [history.data, kind]);
 
@@ -257,14 +269,12 @@ export function AddTransaction() {
               )
             ) : (
               <>
-                <Field label="Category">
-                  <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                    <option value="">Uncategorised</option>
-                    {sortedCategories.map((c) => (
-                      <option key={c.id} value={c.id}>{c.parent_id ? `${kindCategories.find((k) => k.id === c.parent_id)?.name ?? ''} › ${c.name}` : c.name}</option>
-                    ))}
-                  </Select>
-                </Field>
+                <CategoryCombobox
+                  label="Category"
+                  value={categoryId}
+                  onChange={setCategoryId}
+                  options={categoryOptions}
+                />
 
                 {kind === 'income' && (
                   <Field label="Reduces the cost of a purchase (optional)">
