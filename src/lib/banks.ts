@@ -62,7 +62,6 @@ export const BANKS: { name: string; icon?: SimpleIcon; logo?: string }[] = [
   { name: 'Kookmin Bank', logo: '/banks/kookmin-bank.svg' },
   { name: 'Kotak Mahindra Bank', logo: '/banks/kotak-mahindra-bank.svg' },
   { name: 'Krung Thai Bank', logo: '/banks/krung-thai-bank.svg' },
-  { name: 'Maybank', logo: '/banks/maybank.png' },
   { name: 'Mizuho Corporate Bank', logo: '/banks/mizuho-corporate-bank.svg' },
   { name: 'MUFG Bank', logo: '/banks/mufg-bank.svg' },
   { name: 'Nainital Bank', logo: '/banks/nainital-bank.svg' },
