@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { ChevronDown, ChevronRight, CornerDownRight, Pencil, Plus, Trash2, X } from 'lucide-react';
 import {
   useAddPaymentMethod, useCategories, useCreateMutation, useDeleteMutation, usePaymentMethods, useUpdateMutation,
@@ -6,6 +6,7 @@ import {
 } from '../hooks/data';
 import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
 import { BUCKETS } from '../lib/buckets';
+import { CategoryCombobox, type CategoryOption } from '../components/CategoryCombobox';
 
 const BUCKET_CHOICES = [{ value: '' as const, label: 'None' }, ...BUCKETS.map((b) => ({ value: b.value, label: b.short }))];
 
@@ -56,6 +57,14 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
   const all = (categories.data ?? []).filter((c) => c.kind === kind);
   const mains = all.filter((c) => !c.parent_id);
   const childrenOf = (id: string) => all.filter((c) => c.parent_id === id);
+  const parentOptions = useMemo<CategoryOption[]>(() => [
+    { id: '', label: 'Main category', search: 'main category' },
+    ...mains.map((m) => ({ id: m.id, label: m.name, search: m.name.toLowerCase() })),
+  ], [mains]);
+  const trimmedName = name.trim();
+  // The database allows one name per kind, so check before saving.
+  const duplicate = trimmedName !== '' && all.some((c) => c.name.toLowerCase() === trimmedName.toLowerCase());
+  const parentName = parentId ? mains.find((m) => m.id === parentId)?.name ?? '' : '';
 
   function openFor(parent: string) {
     setParentId(parent);
@@ -71,10 +80,9 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
 
   function onAdd(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmedName || duplicate) return;
     create.mutate(
-      { name: trimmed, kind, parent_id: parentId || null, bucket: kind === 'expense' && !parentId ? bucket || null : null },
+      { name: trimmedName, kind, parent_id: parentId || null, bucket: kind === 'expense' && !parentId ? bucket || null : null },
       {
         onSuccess: () => {
           if (parentId) setExpanded((e) => ({ ...e, [parentId]: true })); // show the new subcategory
@@ -92,12 +100,10 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
     >
       {open && (
         <form onSubmit={onAdd} className="grid gap-4">
-          <ChipGroup
-            label="Goes under"
-            options={[{ value: '', label: 'Main category' }, ...mains.map((m) => ({ value: m.id, label: m.name }))]}
-            value={parentId}
-            onChange={setParentId}
-          />
+          <p className="text-sm text-gray-600">
+            {parentId ? <>Adding a subcategory under <span className="font-medium text-gray-900">{parentName}</span>.</> : 'Adding a main category.'}
+          </p>
+          <CategoryCombobox label="Goes under" options={parentOptions} value={parentId} onChange={setParentId} />
           {kind === 'expense' && !parentId && (
             <ChipGroup
               label="Bucket (main category)"
@@ -111,10 +117,11 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
           )}
           <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
             <Field label="Name">
-              <Input name="name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'income' ? 'Freelance' : 'Vegetables'} />
+              <Input name="name" required maxLength={60} autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'income' ? 'Freelance' : 'Vegetables'} aria-invalid={duplicate || undefined} />
             </Field>
-            <Button type="submit" disabled={create.isPending}>Save</Button>
+            <Button type="submit" disabled={create.isPending || !trimmedName || duplicate}>{create.isPending ? 'Saving…' : 'Save'}</Button>
           </div>
+          {duplicate && <p role="alert" className="text-sm text-red-700">A {kind} category named “{trimmedName}” already exists.</p>}
           <ErrorText error={create.error} />
         </form>
       )}

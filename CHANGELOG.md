@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Configuration: the add category form uses the searchable picker for "Goes under", says whether you are adding a main category or a subcategory, and blocks a name that already exists for that kind (the database allows one name per kind).
 - Budgets: limits are set per main category only, and include its subcategories. Each main category has Set limit (or Edit and Clear when a limit exists). Clear asks for confirmation and keeps spending tracked. Limits on subcategories are no longer shown.
 - Budgets: a Needs, wants and savings card at the top of the screen. Each main expense category can be set to Need, Want or Savings / investment in Configuration. Subcategories use their main category's bucket. The card shows income for the period, and a share of income for each bucket (default 50 / 30 / 20, editable; the shares should add up to 100%). Each bucket shows what has been spent against its target. The shares are saved on this device. Schema 0.21.0 adds `categories.bucket`; run `db/schema.sql` in Supabase.
 - Configuration: income and expense categories are shown as nested groups. Each main category with subcategories has an arrow to show or hide them (closed by default) and a count. Adding a subcategory opens its group. The add form stays at the top.
