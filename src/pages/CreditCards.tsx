@@ -77,6 +77,9 @@ export function CreditCards() {
   });
 
   const totalOwed = rows.reduce((s, r) => s + r.owed, 0);
+  const bankCount = new Set(cards.map((c) => (c.bank ?? '').trim().toLowerCase()).filter(Boolean)).size;
+  const coBrandedCount = cards.filter((c) => c.cobrand_partner).length;
+  const sharedLimitCount = [...groups.values()].filter((g) => g.members.length > 1 && g.members.some((m) => m.bank)).length;
   // A shared limit counts once, not once per card.
   const totalLimit = [...groups.values()].reduce((s, g) => s + (g.limit ?? 0), 0);
   const overall = totalLimit ? totalOwed / totalLimit : null;
@@ -120,6 +123,15 @@ export function CreditCards() {
           <Card><p className="text-sm text-gray-600">Owed on all cards</p><p className="text-2xl font-medium">{formatINR(totalOwed)}</p></Card>
           <Card><p className="text-sm text-gray-600">Total limit</p><p className="text-2xl font-medium">{totalLimit ? formatINR(totalLimit) : '—'}</p></Card>
           <Card><p className="text-sm text-gray-600">Utilisation</p><p className="text-2xl font-medium">{overall === null ? '—' : `${Math.round(overall * 100)}%`}</p></Card>
+        </div>
+      )}
+
+      {cards.length > 0 && (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4" aria-label="Card statistics">
+          <Card><p className="text-sm text-gray-600">Cards</p><p className="text-2xl font-medium tabular-nums">{cards.length}</p></Card>
+          <Card><p className="text-sm text-gray-600">Banks</p><p className="text-2xl font-medium tabular-nums">{bankCount}</p></Card>
+          <Card><p className="text-sm text-gray-600">Co-branded</p><p className="text-2xl font-medium tabular-nums">{coBrandedCount}</p></Card>
+          <Card><p className="text-sm text-gray-600">Shared limits</p><p className="text-2xl font-medium tabular-nums">{sharedLimitCount}</p><p className="text-xs text-gray-600">Groups of 2 or more cards</p></Card>
         </div>
       )}
 

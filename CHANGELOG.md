@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Credit cards: a statistics row shows the number of cards, banks, co-branded cards and shared-limit groups.
 - Credit cards: a checkbox on each card, "Share this bank's limit with other cards from the same bank", on by default. Turn it off for a card that has its own limit. Schema 0.23.0 adds `accounts.share_limit`; run `db/schema.sql` in Supabase.
 - Credit cards: 15 colours to choose from (was 5). An optional co-brand partner name (for example Amazon Pay or IRCTC) shows on the card. Cards from the same bank share one limit, and their owed amounts are added together. Statement and due dates are calculated from the billing and due days, and the next statement moves on automatically; the manual statement date field is removed. Schema 0.22.0 adds `accounts.cobrand_partner` and widens the colour list; run `db/schema.sql` in Supabase.
 - Credit cards on Accounts show the same figures as the Credit cards screen: amount owed and credit limit. Edit opens the Credit cards screen. The Accounts total and the Credit card group count a card as what it owes, never as a credit.
