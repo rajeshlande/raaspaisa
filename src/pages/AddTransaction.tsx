@@ -11,6 +11,9 @@ import { useRecordUsage, useUsage } from '../hooks/usage';
 import { Button, Chip, ErrorText, Field, Input, Segmented, ListSkeleton, Select } from '../components/ui';
 import { parseMessage } from '../lib/parseMessage';
 import { CategoryCombobox, type CategoryOption } from '../components/CategoryCombobox';
+import { LogoPicker } from '../components/LogoPicker';
+import { AccountMini } from '../components/AccountMini';
+import { PaymentMarks } from '../components/PaymentMarks';
 
 type EntryKind = TxKind | 'transfer';
 
@@ -246,12 +249,13 @@ export function AddTransaction() {
             </div>
 
             <Field label={isTransfer ? 'From account' : 'Account'}>
-              <Select value={accountId} onChange={(e) => setAccountId(e.target.value)} required>
-                <option value="" disabled>Choose an account</option>
-                {sortedAccounts.map((a) => (
-                  <option key={a.id} value={a.id}>{accountLabel(a)}</option>
-                ))}
-              </Select>
+              <LogoPicker
+                label={isTransfer ? 'From account' : 'Account'}
+                value={accountId}
+                placeholder="Choose an account"
+                onChange={setAccountId}
+                options={sortedAccounts.map((a) => ({ id: a.id, text: accountLabel(a), content: <AccountMini account={a} /> }))}
+              />
             </Field>
 
             {isTransfer ? (
@@ -259,12 +263,13 @@ export function AddTransaction() {
                 <p className="text-sm text-gray-900">A transfer needs two accounts. Add another on the <Link className="underline" to="/accounts">Accounts</Link> page.</p>
               ) : (
                 <Field label="To account">
-                  <Select value={toAccountId} onChange={(e) => setToAccountId(e.target.value)} required>
-                    <option value="" disabled>Choose an account</option>
-                    {sortedToAccounts.filter((a) => a.id !== accountId).map((a) => (
-                      <option key={a.id} value={a.id}>{accountLabel(a)}</option>
-                    ))}
-                  </Select>
+                  <LogoPicker
+                    label="To account"
+                    value={toAccountId}
+                    placeholder="Choose an account"
+                    onChange={setToAccountId}
+                    options={sortedToAccounts.filter((a) => a.id !== accountId).map((a) => ({ id: a.id, text: accountLabel(a), content: <AccountMini account={a} /> }))}
+                  />
                 </Field>
               )
             ) : (
@@ -294,12 +299,16 @@ export function AddTransaction() {
 
                 {paymentMethods.data && paymentMethods.data.length > 0 && (
                   <Field label="Payment method">
-                    <Select value={paymentMethodId} onChange={(e) => setPaymentMethodId(e.target.value)}>
-                      <option value="">Not set</option>
-                      {sortedMethods.map((m) => (
-                        <option key={m.id} value={m.id}>{m.name}</option>
-                      ))}
-                    </Select>
+                    <LogoPicker
+                      label="Payment method"
+                      value={paymentMethodId}
+                      placeholder="Not set"
+                      onChange={setPaymentMethodId}
+                      options={[
+                        { id: '', text: 'Not set', content: <span>Not set</span> },
+                        ...sortedMethods.map((m) => ({ id: m.id, text: m.name, content: <span className="flex min-w-0 items-center gap-2"><PaymentMarks name={m.name} /><span className="truncate">{m.name}</span></span> })),
+                      ]}
+                    />
                   </Field>
                 )}
               </>

@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Add transaction: the Account, To account and Payment method pickers show logos. Accounts show the bank logo, card network and last digits. Payment methods show their logos (UPI, IMPS, RuPay and others). Each picker is a dropdown that closes when an option is chosen.
 - Transactions: a payment method logo is not repeated when the account on the same row already shows that network (for example RuPay). Repeated logos within one payment method name are also removed.
 - Payment methods: logos are matched from the name. UPI, IMPS, Digital Rupee, RuPay, Visa, Mastercard, American Express and Cash. A name can show several logos (for example "RuPay Credit Card on UPI"). Shown on the Configuration list and next to the account on Transactions.
 - Transactions: the Account column shows each account's bank logo, name, last digits and, for credit cards, the network mark. Transfers show both accounts. Amounts are coloured by type: income green, expense red, transfer blue.
