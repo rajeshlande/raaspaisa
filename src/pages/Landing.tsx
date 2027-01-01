@@ -191,18 +191,18 @@ function Header() {
   return (
     <header className="sticky top-0 z-20 border-b border-gray-200 bg-white/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <Link to="/" className="flex items-center gap-2 font-semibold">
+        <Link to="/" aria-label="Raas Paisa home" className="flex shrink-0 items-center gap-2 whitespace-nowrap font-semibold">
           <img src="/logo.png" alt="" aria-hidden="true" className="h-8 w-auto dark:invert" />
-          Raas Paisa
+          <span className="hidden min-[400px]:inline">Raas Paisa</span>
         </Link>
         <nav aria-label="Sections" className="hidden items-center gap-1 md:flex">
           <a href="#how" className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm text-gray-600 hover:bg-gray-100 hover:text-gray-900">How it works</a>
           <a href="#features" className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm text-gray-600 hover:bg-gray-100 hover:text-gray-900">Features</a>
           <a href="#faq" className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm text-gray-600 hover:bg-gray-100 hover:text-gray-900">Questions</a>
         </nav>
-        <nav aria-label="Account" className="flex items-center gap-1 sm:gap-2">
-          <Link to="/login" className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-gray-900 hover:bg-gray-100">Sign in</Link>
-          <Link to="/register" className="inline-flex min-h-11 items-center rounded-lg bg-gray-900 px-4 text-sm font-medium text-white hover:bg-gray-800">Create account</Link>
+        <nav aria-label="Account" className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <Link to="/login" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-sm font-medium text-gray-900 hover:bg-gray-100 sm:px-3">Sign in</Link>
+          <Link to="/register" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg bg-gray-900 px-3 text-sm font-medium text-white hover:bg-gray-800 sm:px-4">Create account</Link>
         </nav>
       </div>
     </header>
