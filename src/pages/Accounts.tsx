@@ -8,6 +8,7 @@ import {
 import { formatINR } from '../lib/format';
 import { balanceDelta } from '../lib/finance';
 import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
+import { NetworkMark } from '../components/NetworkMark';
 import { AccountLogo, BankFields, cleanOptional, takesBank, takesDigits, takesNetwork, takesType } from '../components/AccountParts';
 import { ACCOUNT_TYPES, accountTypeLabel, cleanDigits } from '../lib/accounts';
 
@@ -169,8 +170,13 @@ function CreditCardRow({ account, owed, txCount }: { account: Account; owed: num
       <AccountLogo account={account} Icon={CreditCard} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{account.name}</p>
-        <p className="truncate text-sm text-gray-600">
-          {[account.bank, account.last_digits ? `··${account.last_digits}` : null].filter(Boolean).join(' · ')} · {txCount} transaction{txCount === 1 ? '' : 's'}
+        <p className="flex min-w-0 items-center gap-1.5 text-sm text-gray-600">
+          {account.bank ? <span className="truncate">{account.bank}</span> : null}
+          {account.bank && (account.card_network || account.last_digits) ? <span aria-hidden="true">·</span> : null}
+          <NetworkMark network={account.card_network} />
+          {account.last_digits ? <span className="shrink-0 tabular-nums">··{account.last_digits}</span> : null}
+          <span aria-hidden="true">·</span>
+          <span className="shrink-0">{txCount} transaction{txCount === 1 ? '' : 's'}</span>
         </p>
         <p className="mt-1 text-sm text-gray-600 md:hidden">Owed {formatINR(owed)}{limit ? ` of ${formatINR(limit)}` : ''}</p>
       </div>

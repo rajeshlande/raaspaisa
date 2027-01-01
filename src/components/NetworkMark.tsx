@@ -1,0 +1,26 @@
+import { siAmericanexpress, siMastercard, siVisa, type SimpleIcon } from 'simple-icons';
+import type { CardNetwork } from '../hooks/data';
+
+// Same marks as the card visual, drawn in dark ink for light backgrounds. RuPay and other networks are text.
+const MARKS: Partial<Record<string, { icon: SimpleIcon; label: string }>> = {
+  visa: { icon: siVisa, label: 'Visa' },
+  mastercard: { icon: siMastercard, label: 'Mastercard' },
+  amex: { icon: siAmericanexpress, label: 'American Express' },
+};
+
+const TEXT: Partial<Record<string, string>> = { rupay: 'RuPay', other: 'CARD' };
+
+/** Card network shown inline, for example before the last digits. Renders nothing when no network is set. */
+export function NetworkMark({ network }: { network: CardNetwork | null }) {
+  if (!network) return null;
+  const mark = MARKS[network];
+  if (mark) {
+    return (
+      <svg viewBox="0 0 24 24" className="h-3.5 w-auto shrink-0" focusable="false" role="img" aria-label={mark.label}>
+        <path d={mark.icon.path} fill={`#${mark.icon.hex}`} />
+      </svg>
+    );
+  }
+  const text = TEXT[network];
+  return text ? <span className="shrink-0 rounded border border-gray-300 px-1 text-[11px] font-semibold leading-4 text-gray-900">{text}</span> : null;
+}

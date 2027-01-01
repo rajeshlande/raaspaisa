@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Accounts: credit cards show their bank logo on the left (network badge only when the bank has no logo). The card network mark (Visa, Mastercard, American Express, or a text badge for RuPay and others) appears just before the last digits.
 - Credit cards: the card row shows Owed (current), Unbilled (spend since the last statement), Limit and Billed. Billed is the amount owed on the last statement date, calculated from transactions, so it is correct on statement day without entering it. The entered statement amount is used only when the card has no billing day.
 - Credit cards: the first figure on each card row is now Unbilled: expenses since the last statement date. It shows "—" when no billing day is set. Owed stays in the summary at the top of the screen.
 - Credit cards: on the add and edit forms, a Has AMC toggle (off means a free card). The AMC fields show only when it is on, placed after the card colour.

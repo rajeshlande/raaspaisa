@@ -57,14 +57,6 @@ export function cleanOptional(value: FormDataEntryValue | null): string | null {
 
 /** The logo tile: a card network badge, a bank's brand icon, a bank monogram, or the kind icon. */
 export function AccountLogo({ account, Icon }: { account: Account; Icon: LucideIcon }) {
-  if (account.kind === 'credit_card' && account.card_network) {
-    const net = CARD_NETWORKS.find((n) => n.value === account.card_network);
-    return (
-      <span aria-hidden="true" className="grid h-10 min-w-12 shrink-0 place-items-center rounded-lg border border-gray-200 bg-white px-2 text-xs font-semibold text-gray-900">
-        {net?.badge ?? 'CARD'}
-      </span>
-    );
-  }
   const logo = bankLogo(account.bank);
   if (logo) {
     return (
@@ -80,6 +72,14 @@ export function AccountLogo({ account, Icon }: { account: Account; Icon: LucideI
         <svg viewBox="0 0 24 24" className="size-5" role="presentation" focusable="false">
           <path d={icon.path} fill={`#${icon.hex}`} />
         </svg>
+      </span>
+    );
+  }
+  if (account.kind === 'credit_card' && account.card_network) {
+    const net = CARD_NETWORKS.find((n) => n.value === account.card_network);
+    return (
+      <span aria-hidden="true" className="grid h-10 min-w-12 shrink-0 place-items-center rounded-lg border border-gray-200 bg-white px-2 text-xs font-semibold text-gray-900">
+        {net?.badge ?? 'CARD'}
       </span>
     );
   }
