@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Transactions edit: payment method can be changed on income and expenses. The savings bucket is named "Savings & Investment" everywhere.
 - Mobile: the landing header keeps its brand name, Sign in and Create account on one line, and no longer overflows at 360 px wide (the name is hidden below 400 px).
 - Budgets: the Needs / Wants / Savings & Investment split is saved on your account (new `budget_splits` table, schema 0.27.0, run `db/schema.sql` in Supabase). Edit the three shares, then Save split; the save is only allowed when they add up to 100%. The split was previously kept only on the device, so a split set before this change is not carried over and the 50 / 30 / 20 default applies until you save one.
 - Mobile: Add transaction no longer scrolls sideways when a past note is long. Note suggestions wrap instead of stretching the page.
