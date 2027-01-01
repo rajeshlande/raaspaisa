@@ -197,6 +197,39 @@ export function useBudgets(w: { period: string; start: string; end: string }) {
   });
 }
 
+/** The Needs / Wants / Savings & Investment split, in percent of income. Null until the user saves one. */
+export interface BudgetSplitRow { need: number; want: number; savings: number }
+
+export function useBudgetSplit() {
+  return useQuery({
+    queryKey: ['budget_splits'],
+    queryFn: async () => {
+      const rows = unwrap<{ need: number | string; want: number | string; savings: number | string }[]>(
+        await supabase.from('budget_splits').select('need,want,savings').limit(1),
+      );
+      const r = rows[0];
+      return r ? { need: Number(r.need), want: Number(r.want), savings: Number(r.savings) } : null;
+    },
+  });
+}
+
+/** Saves the split for the signed-in user. The three values must add up to 100; the database checks this too. */
+export function useSaveBudgetSplit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (split: BudgetSplitRow) => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Not signed in');
+      unwrap(
+        await supabase
+          .from('budget_splits')
+          .upsert({ user_id: auth.user.id, need: split.need, want: split.want, savings: split.savings, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }),
+      );
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['budget_splits'] }),
+  });
+}
+
 export interface BudgetInput { category_id: string; amount: number }
 
 /** Creates or replaces budgets for a window. A monthly budget also sets its month. */

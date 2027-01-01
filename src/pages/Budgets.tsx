@@ -1,7 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { useBudgets, useCategories, useDeleteBudget, useSaveBudgets, useTransactionsSince, type Budget } from '../hooks/data';
-import { PREF_KEYS, usePref } from '../hooks/prefs';
-import { bucketTotals, parseSplit, type Split } from '../lib/buckets';
+import { useBudgetSplit, useBudgets, useCategories, useDeleteBudget, useSaveBudgets, useSaveBudgetSplit, useTransactionsSince, type Budget } from '../hooks/data';
+import { bucketTotals, DEFAULT_SPLIT, splitTotal, type Split } from '../lib/buckets';
 import { BucketCard } from '../components/BucketCard';
 import { formatINR } from '../lib/format';
 import { todayISO } from '../lib/dates';
@@ -57,8 +56,14 @@ export function Budgets() {
   const [rangeEnd, setRangeEnd] = useState(today);
   const [filter, setFilter] = useState<Filter>('all');
   const [copyNote, setCopyNote] = useState<string | null>(null);
-  const [splitRaw, setSplitRaw] = usePref(PREF_KEYS.bucketSplit);
-  const split = useMemo(() => parseSplit(splitRaw), [splitRaw]);
+  const splitQuery = useBudgetSplit();
+  const saveSplit = useSaveBudgetSplit();
+  // The saved split (default 50 / 30 / 20 until one is saved). Edits stay in `splitDraft` until the user saves them.
+  const savedSplit: Split = splitQuery.data ?? DEFAULT_SPLIT;
+  const [splitDraft, setSplitDraft] = useState<Split | null>(null);
+  const split = splitDraft ?? savedSplit;
+  const splitDirty = splitDraft !== null && (['need', 'want', 'savings'] as const).some((k) => splitDraft[k] !== savedSplit[k]);
+  const splitValid = splitTotal(split) === 100;
 
   const rangeError = period === 'custom' && rangeStart > rangeEnd ? 'The start date must be on or before the end date.' : null;
   const w: BudgetWindow = period === 'month' ? monthWindow(month) : period === 'year' ? yearWindow(year) : customWindow(rangeStart, rangeEnd);
@@ -135,8 +140,13 @@ export function Budgets() {
       <BucketCard
         totals={totals}
         split={split}
-        onSplitChange={(next: Split) => setSplitRaw(JSON.stringify(next))}
+        onSplitChange={(next: Split) => setSplitDraft(next)}
         windowLabel={windowLabel}
+        dirty={splitDirty}
+        canSave={splitValid}
+        saving={saveSplit.isPending}
+        onSave={() => saveSplit.mutate(split, { onSuccess: () => setSplitDraft(null) })}
+        error={splitQuery.error ?? saveSplit.error}
       />
       <Card className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-4">

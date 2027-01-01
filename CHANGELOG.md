@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Budgets: the Needs / Wants / Savings & Investment split is saved on your account (new `budget_splits` table, schema 0.27.0, run `db/schema.sql` in Supabase). Edit the three shares, then Save split; the save is only allowed when they add up to 100%. The split was previously kept only on the device, so a split set before this change is not carried over and the 50 / 30 / 20 default applies until you save one.
 - Mobile: Add transaction no longer scrolls sideways when a past note is long. Note suggestions wrap instead of stretching the page.
 - Mobile: Transactions rows show the full note and amount, with the date, account and category wrapping below instead of being cut off. Credit cards no longer scroll sideways on phones.
 - Deploy: each build has a build id (the commit, marked `-dirty` if uncommitted) shown in Settings and written to `version.json`. `npm run deploy` checks that the live site serves that build and fails if it does not. Stale copies are now visible.
