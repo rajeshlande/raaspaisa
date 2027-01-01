@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Subscriptions: a free trial can be added with an end date and no price yet. The row shows "Free" and "Free trial until <date>". When the trial ends without a price, it asks for the price. Outside a trial the price must still be above zero. Schema 0.26.0 adds `subscriptions.trial_ends_on` and changes the price rule; run `db/schema.sql` in Supabase.
 - Amounts: money coming in is green and money going out is red on Dashboard, Inbox, Rewards points, Contacts balances and the Landing preview. Transfers are blue on Dashboard, matching Transactions.
 - Reports, Accounts: accounts are grouped by kind (Bank, Cash, Wallet / UPI, Credit card, Investment, Other), each with a count and subtotal. Bank accounts are grouped again by account type. Exports list accounts in the same kind order.
 - Reports: the Accounts view shows each account's bank logo, name and last digits in the first column. Exported reports keep plain text.

@@ -13,6 +13,7 @@ import {
 import { Button, Card, Empty, ErrorText, Field, Input, ListSkeleton, Page, Select } from '../components/ui';
 
 export interface SubscriptionValues {
+  trial_ends_on: string | null;
   name: string;
   provider: string | null;
   category: SubscriptionCategory;
@@ -165,8 +166,11 @@ function SubscriptionRow({ sub, accounts, accountName, transactions, today }: {
   const matches = useMemo(() => suggestMatches(sub, transactions), [sub, transactions]);
   const total = totalOf(sub);
   const days = daysUntil(today, sub.next_due);
+  const trialLeft = sub.trial_ends_on ? daysUntil(today, sub.trial_ends_on) : null;
+  const trialEnded = trialLeft !== null && trialLeft < 0;
   const dueText = sub.status !== 'active'
     ? 'Not renewing'
+    : total === 0 && trialEnded ? 'Trial ended. Add the price to renew.'
     : days < 0 ? `Overdue since ${fmtDate(sub.next_due)}`
     : days === 0 ? 'Due today'
     : `Due ${fmtDate(sub.next_due)} (in ${days} day${days === 1 ? '' : 's'})`;
@@ -183,9 +187,10 @@ function SubscriptionRow({ sub, accounts, accountName, transactions, today }: {
           <p className="truncate font-medium">{sub.name}{sub.provider ? <span className="font-normal text-gray-600"> · {sub.provider}</span> : null}</p>
           <p className="truncate text-sm text-gray-600">{categoryLabel(sub.category)} · {cycleLabel(sub.cycle)}{accountName ? <> · {accountName}</> : null}</p>
           <p className={`text-sm ${dueTone}`}>{dueText}</p>
+          {sub.trial_ends_on ? <p className="text-sm text-gray-600">{trialEnded ? `Trial ended ${fmtDate(sub.trial_ends_on)}` : `Free trial until ${fmtDate(sub.trial_ends_on)}`}</p> : null}
         </div>
         <div className="text-right">
-          <p className="font-medium tabular-nums">{formatINR(total)}</p>
+          <p className="font-medium tabular-nums">{total === 0 && sub.trial_ends_on ? 'Free' : formatINR(total)}</p>
           {Number(sub.gst_amount) > 0 && (
             <p className="text-xs text-gray-600 tabular-nums">{formatINR(Number(sub.base_amount))} + {formatINR(Number(sub.gst_amount))} GST</p>
           )}
@@ -343,6 +348,8 @@ function SubscriptionForm({ initial, accounts, onSubmit, busy, error, submitLabe
   const [accountId, setAccountId] = useState(initial?.account_id ?? '');
   const [cancelBy, setCancelBy] = useState(initial?.cancel_by ?? '');
   const [notes, setNotes] = useState(initial?.notes ?? '');
+  const [trial, setTrial] = useState(!!initial?.trial_ends_on);
+  const [trialEnds, setTrialEnds] = useState(initial?.trial_ends_on ?? '');
   const [localError, setLocalError] = useState<string | null>(null);
   const baseNum = Number(base);
   const gstNum = Number(gst || 0);
@@ -350,17 +357,22 @@ function SubscriptionForm({ initial, accounts, onSubmit, busy, error, submitLabe
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!(baseNum > 0)) return setLocalError('Enter the price before GST.');
+    if (trial) {
+      if (!trialEnds) return setLocalError('Enter the day the free trial ends.');
+    } else if (!(baseNum > 0)) {
+      return setLocalError('Enter the price before GST.');
+    }
     if (!(gstNum >= 0)) return setLocalError('GST cannot be negative.');
     setLocalError(null);
     onSubmit({
+      trial_ends_on: trial ? trialEnds : null,
       name: name.trim(),
       provider: provider.trim() || null,
       category,
       cycle,
       base_amount: round2(baseNum),
       gst_amount: round2(gstNum),
-      next_due: nextDue,
+      next_due: trial ? trialEnds : nextDue,
       account_id: accountId || null,
       cancel_by: cancelBy || null,
       notes: notes.trim() || null,
@@ -381,7 +393,7 @@ function SubscriptionForm({ initial, accounts, onSubmit, busy, error, submitLabe
           {CYCLES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
         </Select>
       </Field>
-      <Field label="Price before GST (₹)"><Input type="number" step="0.01" min="0.01" value={base} onChange={(e) => setBase(e.target.value)} required /></Field>
+      <Field label={trial ? 'Price before GST (₹), optional during trial' : 'Price before GST (₹)'}><Input type="number" step="0.01" min={trial ? '0' : '0.01'} value={base} onChange={(e) => setBase(e.target.value)} required={!trial} /></Field>
       <div className="grid gap-2">
         <Field label="GST (₹)"><Input type="number" step="0.01" min="0" value={gst} onChange={(e) => setGst(e.target.value)} /></Field>
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-600">
@@ -391,7 +403,15 @@ function SubscriptionForm({ initial, accounts, onSubmit, busy, error, submitLabe
           </Button>
         </div>
       </div>
-      <Field label="Next renewal"><Input type="date" value={nextDue} onChange={(e) => setNextDue(e.target.value)} required /></Field>
+      <label className="flex min-h-11 items-center gap-3 text-sm text-gray-900 sm:col-span-2">
+        <input type="checkbox" checked={trial} onChange={(e) => setTrial(e.target.checked)} className="size-5 accent-gray-900" />
+        This is a free trial
+      </label>
+      {trial ? (
+        <Field label="Trial ends on"><Input type="date" value={trialEnds} onChange={(e) => setTrialEnds(e.target.value)} required /></Field>
+      ) : (
+        <Field label="Next renewal"><Input type="date" value={nextDue} onChange={(e) => setNextDue(e.target.value)} required /></Field>
+      )}
       <Field label="Paid from (optional)">
         <LogoPicker label="Paid from (optional)" value={accountId} placeholder="Not set" onChange={setAccountId} options={[{ id: '', text: 'Not set', content: <span>Not set</span> }, ...accountOptions(accounts)]} />
       </Field>

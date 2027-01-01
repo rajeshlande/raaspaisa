@@ -450,6 +450,7 @@ export interface Subscription {
   status: SubscriptionStatus;
   cancel_by: string | null;
   notes: string | null;
+  trial_ends_on: string | null;
 }
 
 export function useSubscriptions() {
@@ -459,7 +460,7 @@ export function useSubscriptions() {
       unwrap<Subscription[]>(
         await supabase
           .from('subscriptions')
-          .select('id,name,provider,category,base_amount,gst_amount,cycle,next_due,account_id,status,cancel_by,notes')
+          .select('id,name,provider,category,base_amount,gst_amount,cycle,next_due,account_id,status,cancel_by,notes,trial_ends_on')
           .order('next_due'),
       ),
   });

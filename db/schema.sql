@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.25.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.26.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -1001,4 +1001,13 @@ insert into public.schema_version (version) values ('0.24.0') on conflict do not
 alter table public.accounts add column if not exists amc_gst_percent numeric(5,2) not null default 0;
 
 insert into public.schema_version (version) values ('0.25.0') on conflict do nothing;
+
+-- Free trials for subscriptions (0.26.0). A trial has an end date and may have no price yet.
+-- Outside a trial the price must be above zero, as before.
+alter table public.subscriptions add column if not exists trial_ends_on date;
+alter table public.subscriptions drop constraint if exists subscriptions_base_amount_check;
+alter table public.subscriptions add constraint subscriptions_base_amount_check
+  check (base_amount >= 0 and (base_amount > 0 or trial_ends_on is not null));
+
+insert into public.schema_version (version) values ('0.26.0') on conflict do nothing;
 
