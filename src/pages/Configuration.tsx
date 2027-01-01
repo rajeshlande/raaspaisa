@@ -7,6 +7,7 @@ import {
 import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
 import { BUCKETS } from '../lib/buckets';
 import { CategoryCombobox, type CategoryOption } from '../components/CategoryCombobox';
+import { PaymentMarks } from '../components/PaymentMarks';
 
 const BUCKET_CHOICES = [{ value: '' as const, label: 'None' }, ...BUCKETS.map((b) => ({ value: b.value, label: b.short }))];
 
@@ -285,7 +286,10 @@ function PaymentMethodSection() {
       <ul className="divide-y divide-gray-100">
         {(methods.data ?? []).map((m: PaymentMethod) => (
           <li key={m.id} className="flex items-center justify-between gap-3 py-3">
-            <span className="min-w-0 truncate text-sm font-medium">{m.name}</span>
+            <span className="flex min-w-0 items-center gap-2">
+              <PaymentMarks name={m.name} />
+              <span className="min-w-0 truncate text-sm font-medium">{m.name}</span>
+            </span>
             <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => del.mutate(m.id)} aria-label={`Delete ${m.name}`} disabled={del.isPending}>
               <Trash2 size={18} aria-hidden="true" />
             </Button>

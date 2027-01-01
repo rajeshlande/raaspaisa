@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { AccountMini } from '../components/AccountMini';
+import { PaymentMarks } from '../components/PaymentMarks';
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useAccounts, useCategories, useDeleteMutation, useTransactions, type Transaction } from '../hooks/data';
+import { useAccounts, useCategories, useDeleteMutation, usePaymentMethods, useTransactions, type Transaction } from '../hooks/data';
 import { EditTransaction } from '../components/EditTransaction';
 import { formatINR } from '../lib/format';
 import { Button, Card, Empty, Page, ListSkeleton, Select } from '../components/ui';
@@ -33,7 +34,9 @@ export function Transactions() {
   const [page, setPage] = useState(0);
   const [editing, setEditing] = useState<Transaction | null>(null);
 
+  const paymentMethods = usePaymentMethods();
   const findAccount = (id: string) => accounts.data?.find((x) => x.id === id);
+  const payName = (id: string | null) => (id ? paymentMethods.data?.find((x) => x.id === id)?.name ?? '' : '');
   const accNode = (id: string) => { const a = findAccount(id); return a ? <AccountMini account={a} /> : null; };
   // Amount colour: income green, expense red, transfer blue.
   const amountClass = (kind: string) => (kind === 'income' ? 'text-green-700' : kind === 'expense' ? 'text-red-700' : 'text-blue-700');
@@ -142,6 +145,9 @@ export function Transactions() {
                         {t.kind === 'transfer' ? (
                           <span className="inline-flex max-w-full flex-wrap items-center gap-1">{accNode(t.account_id)}<span aria-hidden="true">→</span>{accNode(t.to_account_id ?? '')}</span>
                         ) : accNode(t.account_id)}
+                        {payName(t.payment_method_id) ? (
+                          <span className="mt-1 flex items-center gap-1.5 text-xs text-gray-600"><PaymentMarks name={payName(t.payment_method_id)} /><span className="truncate">{payName(t.payment_method_id)}</span></span>
+                        ) : null}
                       </td>
                       <td className={`px-4 py-3 text-right font-medium tabular-nums ${amountClass(t.kind)}`}>
                         {t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatINR(Number(t.amount))}
@@ -172,7 +178,7 @@ export function Transactions() {
                       {t.occurred_on} · {t.kind === 'transfer' ? (
                         <span className="inline-flex max-w-full flex-wrap items-center gap-1 align-middle">{accNode(t.account_id)}<span aria-hidden="true">→</span>{accNode(t.to_account_id ?? '')}</span>
                       ) : (
-                        <span className="inline-flex max-w-full items-center gap-1 align-middle">{accNode(t.account_id)}<span aria-hidden="true">·</span><span className="truncate">{catName(t.category_id)}</span></span>
+                        <span className="inline-flex max-w-full items-center gap-1 align-middle">{accNode(t.account_id)}<span aria-hidden="true">·</span><span className="truncate">{catName(t.category_id)}</span>{payName(t.payment_method_id) ? <><span aria-hidden="true">·</span><PaymentMarks name={payName(t.payment_method_id)} /></> : null}</span>
                       )}
                     </p>
                   </div>
