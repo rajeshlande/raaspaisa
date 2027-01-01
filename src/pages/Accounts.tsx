@@ -8,7 +8,7 @@ import { formatINR } from '../lib/format';
 import { balanceDelta } from '../lib/finance';
 import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
 import { AccountLogo, BankFields, cleanOptional, takesBank, takesDigits, takesNetwork, takesType } from '../components/AccountParts';
-import { accountTypeLabel, cleanDigits } from '../lib/accounts';
+import { ACCOUNT_TYPES, accountTypeLabel, cleanDigits } from '../lib/accounts';
 
 const KINDS: { value: AccountKind; label: string; icon: LucideIcon }[] = [
   { value: 'bank', label: 'Bank', icon: Landmark },
@@ -48,6 +48,25 @@ export function Accounts() {
     0,
   );
   const count = accounts.data?.length ?? 0;
+
+  const balanceOf = (a: Account) => Number(a.opening_balance) + (balances.get(a.id)?.balance ?? 0);
+  // One section per kind, in KINDS order. Empty kinds are left out.
+  const groups = KINDS.map((k) => {
+    const list = (accounts.data ?? []).filter((a) => a.kind === k.value);
+    return { kind: k, list, total: list.reduce((sum, a) => sum + balanceOf(a), 0) };
+  }).filter((g) => g.list.length > 0);
+  // Bank accounts are split again by account type. Accounts with no known type go last.
+  const typeGroups = (list: Account[]) => {
+    const known = new Set<string>(ACCOUNT_TYPES.map((t) => t.value));
+    return [
+      ...ACCOUNT_TYPES.map((t) => ({
+        key: t.value,
+        label: t.label,
+        list: list.filter((a) => a.account_type === t.value),
+      })),
+      { key: 'none', label: 'No type set', list: list.filter((a) => !a.account_type || !known.has(a.account_type)) },
+    ].filter((g) => g.list.length > 0);
+  };
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -101,17 +120,40 @@ export function Accounts() {
         {accounts.data?.length === 0 && !open && <Empty>No accounts yet. Add a bank, cash, or wallet account to start.</Empty>}
 
         {count > 0 && (
-          <Card className="p-0">
-            <ul className="divide-y divide-gray-200">
-              {accounts.data?.map((a) => (
-                <AccountRow key={a.id} account={a} balance={Number(a.opening_balance) + (balances.get(a.id)?.balance ?? 0)} txCount={balances.get(a.id)?.count ?? 0} />
-              ))}
-            </ul>
-            <div className="flex items-center justify-between gap-4 border-t border-gray-200 px-4 py-4 sm:px-5">
+          <>
+            {groups.map((g) => {
+              const Icon = g.kind.icon;
+              const row = (a: Account) => (
+                <AccountRow key={a.id} account={a} balance={balanceOf(a)} txCount={balances.get(a.id)?.count ?? 0} />
+              );
+              return (
+                <Card key={g.kind.value} className="p-0">
+                  <div className="flex items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 sm:px-5">
+                    <h3 className="flex items-center gap-2 font-medium">
+                      <Icon size={18} aria-hidden="true" className="text-gray-600" />
+                      {g.kind.label}
+                      <span className="text-sm font-normal text-gray-600">({g.list.length})</span>
+                    </h3>
+                    <p className="font-medium tabular-nums">{formatINR(g.total)}</p>
+                  </div>
+                  {takesType(g.kind.value) ? (
+                    typeGroups(g.list).map((tg) => (
+                      <div key={tg.key}>
+                        <p className="bg-gray-50 px-4 py-2 text-xs font-medium text-gray-600 sm:px-5">{tg.label} ({tg.list.length})</p>
+                        <ul className="divide-y divide-gray-200">{tg.list.map(row)}</ul>
+                      </div>
+                    ))
+                  ) : (
+                    <ul className="divide-y divide-gray-200">{g.list.map(row)}</ul>
+                  )}
+                </Card>
+              );
+            })}
+            <Card className="flex items-center justify-between gap-4 p-4 sm:px-5">
               <p className="font-medium">Total balance</p>
               <p className="text-lg font-medium tabular-nums">{formatINR(grandTotal)}</p>
-            </div>
-          </Card>
+            </Card>
+          </>
         )}
       </section>
     </Page>

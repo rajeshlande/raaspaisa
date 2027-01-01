@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Accounts: the list is grouped by type (Bank, Cash, Wallet / UPI, Credit card, Investment, Other). Each group shows its count and subtotal. Bank accounts are grouped again by account type (Savings, Current and so on).
 - Transactions: each row has an Edit button. The edit panel changes the amount, date, account, category (or the transfer's to account) and note. The type does not change, and refund and subscription links are kept.
 - Configuration: the add category form uses the searchable picker for "Goes under", says whether you are adding a main category or a subcategory, and blocks a name that already exists for that kind (the database allows one name per kind).
 - Budgets: limits are set per main category only, and include its subcategories. Each main category has Set limit (or Edit and Clear when a limit exists). Clear asks for confirmation and keeps spending tracked. Limits on subcategories are no longer shown.
