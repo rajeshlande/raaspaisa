@@ -15,7 +15,7 @@ import {
   type ReportDoc, type ReportTable, type Kpi,
 } from '../lib/reports';
 import { csvText, download, pdfBlob, xlsxBytes } from '../lib/reportFiles';
-import { Button, Card, Empty, ListSkeleton, Page, Select } from '../components/ui';
+import { Button, Card, Empty, ListSkeleton, Page, Segmented, Select } from '../components/ui';
 
 type View = 'spending' | 'income' | 'monthly' | 'cashflow' | 'investments' | 'lending' | 'accounts';
 type ExportKind = 'pdf' | 'xlsx' | 'csv';
@@ -49,6 +49,8 @@ export function Reports() {
   const [view, setView] = useState<View>('spending');
   const [month, setMonth] = useState(nowKey);
   const [accountId, setAccountId] = useState(ALL_ACCOUNTS);
+  // Spending totals are grouped by main category unless the user picks subcategories.
+  const [spendBy, setSpendBy] = useState<'main' | 'sub'>('main');
   const [exporting, setExporting] = useState<ExportKind | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
 
@@ -69,6 +71,7 @@ export function Reports() {
   // Lines that explain what the numbers include. Shown on screen and written into every export.
   const notes: string[] = [];
   if (view === 'investments') notes.push('Investment values have no currency of their own and are added as plain amounts.');
+  if (view === 'spending' && spendBy === 'main') notes.push('Grouped by main category. Subcategories are added into their main category.');
   if (meta.account && accountId === ALL_ACCOUNTS && (accounts.data ?? []).some((a) => !isInDefaultCurrency(a))) {
     notes.push(`Amounts are in ${currency}. Accounts in other currencies are left out.`);
   }
@@ -82,7 +85,8 @@ export function Reports() {
       case 'spending':
       case 'income': {
         const kind = view === 'spending' ? 'expense' : 'income';
-        const bd = categoryBreakdown(txs, kind, month, accountId, categories.data ?? []);
+        // Income keeps its per-category rows.
+        const bd = categoryBreakdown(txs, kind, month, accountId, categories.data ?? [], kind === 'expense' ? spendBy : 'sub');
         const title = view === 'spending' ? 'Spending' : 'Income';
         return { kind: 'breakdown', doc: spendingDoc(bd, title, month, accountName), rows: bd.rows, total: bd.total };
       }
@@ -112,7 +116,7 @@ export function Reports() {
         return { kind: 'accounts', doc: accountsDoc(rows, today), rows };
       }
     }
-  }, [view, txs, month, accountId, accountName, categories.data, investments.data, loans.data, payments.data, contacts.data, accounts.data, totals.data, today]);
+  }, [view, txs, month, accountId, accountName, spendBy, categories.data, investments.data, loans.data, payments.data, contacts.data, accounts.data, totals.data, today]);
 
   const queries = [txQuery, categories, accounts, totals, investments, loans, payments, contacts];
   const isLoading = queries.some((q) => q.isLoading);
@@ -183,6 +187,11 @@ export function Reports() {
             <Select value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month">
               {pickerMonths(nowKey).map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
             </Select>
+          )}
+          {view === 'spending' && (
+            <div className="w-full sm:w-80">
+              <Segmented label="Group spending by" value={spendBy} onChange={setSpendBy} options={[{ value: 'main', label: 'Main categories' }, { value: 'sub', label: 'Subcategories' }]} />
+            </div>
           )}
           {meta.account && (
             <LogoPicker label="Account" value={accountId} placeholder="All accounts" onChange={setAccountId} options={[{ id: ALL_ACCOUNTS, text: 'All accounts', content: <span>All accounts</span> }, ...accountOptions(accounts.data ?? [])]} />

@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Reports: Spending has a toggle for Main categories (the default, subcategories added into their main category) or Subcategories. Exports follow the toggle. Income is unchanged.
 - Configuration mobile: subcategory rows keep Edit and Delete on the name line. The bucket tag sits under a long name.
 - Configuration mobile: the category table fits phones at 360 and 390 pixels. On phones "+ Sub" is an icon, and names wrap beside the chevron.
 - Configuration: on phones, a main category shows its subcategory count and bucket on a line under its name.
