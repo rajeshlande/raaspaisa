@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { accountLabel } from '../lib/accounts';
+import { AccountMini } from '../components/AccountMini';
 import { useAccountTotals, useAccounts, useContacts, useInvestments, useLoanPayments, useLoans, type Account } from '../hooks/data';
 import { kindLabel as investmentKindLabel, valueOf } from '../lib/investments';
 import { loanState } from '../lib/lending';
@@ -8,7 +9,7 @@ import { balanceDelta } from '../lib/finance';
 import { formatINR } from '../lib/format';
 import { Card, Empty, Page, ListSkeleton } from '../components/ui';
 
-interface Line { id: string; label: string; sub: string; amount: number }
+interface Line { id: string; label: string; node?: ReactNode; sub: string; amount: number }
 
 export function Networth() {
   const accounts = useAccounts();
@@ -36,9 +37,9 @@ export function Networth() {
       const balance = Number(a.opening_balance) + (balanceByAccount.get(a.id) ?? 0);
       if (a.kind === 'credit_card') {
         // A card balance below zero is money owed on the card.
-        if (balance < 0) lLines.push({ id: a.id, label: accountLabel(a), sub: 'Card balance owed', amount: -balance });
+        if (balance < 0) lLines.push({ id: a.id, label: accountLabel(a), node: <AccountMini account={a} />, sub: 'Card balance owed', amount: -balance });
       } else if (balance !== 0) {
-        aLines.push({ id: a.id, label: accountLabel(a), sub: kindLabel(a), amount: balance });
+        aLines.push({ id: a.id, label: accountLabel(a), node: <AccountMini account={a} />, sub: kindLabel(a), amount: balance });
       }
     }
     const nameOf = (id: string) => contacts.data?.find((c) => c.id === id)?.name ?? 'Contact';
@@ -112,7 +113,7 @@ function Breakdown({ title, lines, total, emptyText = 'Nothing here yet.' }: { t
             return (
               <li key={`${title}-${l.id}`} className="space-y-1">
                 <div className="flex justify-between gap-3 text-sm">
-                  <span className="min-w-0"><span className="block truncate font-medium">{l.label}</span><span className="text-gray-600">{l.sub}</span></span>
+                  <span className="min-w-0"><span className="block truncate font-medium">{l.node ?? l.label}</span><span className="text-gray-600">{l.sub}</span></span>
                   <span className="shrink-0">{formatINR(l.amount)}</span>
                 </div>
                 <div className="h-2 w-full rounded bg-gray-100" aria-hidden="true"><div className="h-2 rounded bg-gray-900" style={{ width: `${share}%` }} /></div>

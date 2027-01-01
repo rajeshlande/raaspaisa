@@ -1,6 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { useAccounts, useAddPointsEarned, useCategories, useRedeemPoints, useRewardPoints, useTransactions } from '../hooks/data';
+import { useAccounts, useAddPointsEarned, useCategories, useRedeemPoints, useRewardPoints, useTransactions, type Account } from '../hooks/data';
 import { accountLabel } from '../lib/accounts';
+import { AccountMini, accountOptions } from '../components/AccountMini';
+import { LogoPicker } from '../components/LogoPicker';
 import { formatINR } from '../lib/format';
 import { todayISO } from '../lib/dates';
 import { Button, Card, Empty, ErrorText, Field, Input, ListSkeleton, Page, Select } from '../components/ui';
@@ -21,7 +23,7 @@ export function Rewards() {
     return map;
   }, [points.data]);
   const total = [...balances.values()].reduce((s, v) => s + v, 0);
-  const accountName = (id: string) => { const a = (accounts.data ?? []).find((x) => x.id === id); return a ? accountLabel(a) : 'Account'; };
+  const accountName = (id: string) => { const a = (accounts.data ?? []).find((x) => x.id === id); return a ? <AccountMini account={a} /> : 'Account'; };
 
   return (
     <Page title="Rewards">
@@ -35,7 +37,7 @@ export function Rewards() {
           <ul className="divide-y divide-gray-200">
             {(accounts.data ?? []).filter((a) => (balances.get(a.id) ?? 0) !== 0).map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
-                <span className="truncate">{accountLabel(a)}</span>
+                <AccountMini account={a} />
                 <span className="tabular-nums font-medium">{(balances.get(a.id) ?? 0).toLocaleString('en-IN')} pts</span>
               </li>
             ))}
@@ -85,7 +87,7 @@ export function Rewards() {
   );
 }
 
-function EarnForm({ accounts }: { accounts: { id: string; name: string }[] }) {
+function EarnForm({ accounts }: { accounts: Account[] }) {
   const add = useAddPointsEarned();
   const [accountId, setAccountId] = useState('');
   const [pts, setPts] = useState('');
@@ -110,10 +112,7 @@ function EarnForm({ accounts }: { accounts: { id: string; name: string }[] }) {
       <form onSubmit={onSubmit} className="grid gap-4">
         <h2 className="font-medium">Add points earned</h2>
         <Field label="Card or account">
-          <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-            <option value="">Choose one</option>
-            {accounts.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
-          </Select>
+          <LogoPicker label="Card or account" value={accountId} placeholder="Choose one" onChange={setAccountId} options={[{ id: '', text: 'Choose one', content: <span>Choose one</span> }, ...accountOptions(accounts)]} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Points"><Input type="number" min="1" step="1" inputMode="numeric" value={pts} onChange={(e) => setPts(e.target.value)} /></Field>
@@ -129,7 +128,7 @@ function EarnForm({ accounts }: { accounts: { id: string; name: string }[] }) {
 }
 
 function RedeemForm({ accounts, balances, purchases, categoryId, catName }: {
-  accounts: { id: string; name: string }[];
+  accounts: Account[];
   balances: Map<string, number>;
   purchases: { id: string; occurred_on: string; note: string | null; amount: number; category_id: string | null }[];
   categoryId: string | null;
@@ -173,10 +172,7 @@ function RedeemForm({ accounts, balances, purchases, categoryId, catName }: {
         <h2 className="font-medium">Redeem points</h2>
         <p className="text-sm text-gray-600">Points turned into a statement credit or a discount. The rupee value is recorded as a credit, so the purchase it reduces shows its net cost.</p>
         <Field label="Card or account">
-          <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-            <option value="">Choose one</option>
-            {accounts.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)} ({(balances.get(a.id) ?? 0).toLocaleString('en-IN')} pts)</option>)}
-          </Select>
+          <LogoPicker label="Card or account" value={accountId} placeholder="Choose one" onChange={setAccountId} options={[{ id: '', text: 'Choose one', content: <span>Choose one</span> }, ...accounts.map((a) => ({ id: a.id, text: accountLabel(a), content: <span className="flex min-w-0 items-center gap-2"><AccountMini account={a} /><span className="shrink-0 text-gray-600">({(balances.get(a.id) ?? 0).toLocaleString('en-IN')} pts)</span></span> }))]} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Points redeemed"><Input type="number" min="1" step="1" inputMode="numeric" value={pts} onChange={(e) => setPts(e.target.value)} /></Field>

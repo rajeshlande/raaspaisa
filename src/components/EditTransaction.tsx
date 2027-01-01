@@ -1,8 +1,9 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { accountLabel } from '../lib/accounts';
+import { accountOptions } from './AccountMini';
+import { LogoPicker } from './LogoPicker';
 import { useAccounts, useCategories, useUpdateMutation, type Transaction } from '../hooks/data';
 import { CategoryCombobox, type CategoryOption } from './CategoryCombobox';
-import { Button, Card, ErrorText, Field, Input, Select } from './ui';
+import { Button, Card, ErrorText, Field, Input } from './ui';
 
 /**
  * Edit the main fields of a transaction: amount, date, account, category and note.
@@ -67,16 +68,11 @@ export function EditTransaction({ tx, onDone }: { tx: Transaction; onDone: () =>
           <Input type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
         <Field label={isTransfer ? 'From account' : 'Account'}>
-          <Select value={accountId} onChange={(e) => setAccountId(e.target.value)} required>
-            {accountChoices.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
-          </Select>
+          <LogoPicker label={isTransfer ? 'From account' : 'Account'} value={accountId} placeholder="Choose an account" onChange={setAccountId} options={accountOptions(accountChoices)} />
         </Field>
         {isTransfer ? (
           <Field label="To account">
-            <Select value={toAccountId} onChange={(e) => setToAccountId(e.target.value)} required>
-              <option value="">Choose an account</option>
-              {accountChoices.filter((a) => a.id !== accountId).map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
-            </Select>
+            <LogoPicker label="To account" value={toAccountId} placeholder="Choose an account" onChange={setToAccountId} options={accountOptions(accountChoices.filter((a) => a.id !== accountId))} />
           </Field>
         ) : (
           <div className="sm:col-span-2">

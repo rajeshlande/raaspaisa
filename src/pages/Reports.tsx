@@ -2,6 +2,8 @@ import { useMemo, useState, type ReactElement } from 'react';
 import { Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { useAccountTotals, useAccounts, useCategories, useContacts, useInvestments, useLoanPayments, useLoans, useTransactionsSince } from '../hooks/data';
 import { accountLabel } from '../lib/accounts';
+import { accountOptions } from '../components/AccountMini';
+import { LogoPicker } from '../components/LogoPicker';
 import { todayISO } from '../lib/dates';
 import { formatINR } from '../lib/format';
 import {
@@ -149,10 +151,7 @@ export function Reports() {
             </Select>
           )}
           {meta.account && (
-            <Select value={accountId} onChange={(e) => setAccountId(e.target.value)} aria-label="Account">
-              <option value={ALL_ACCOUNTS}>All accounts</option>
-              {(accounts.data ?? []).map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
-            </Select>
+            <LogoPicker label="Account" value={accountId} placeholder="All accounts" onChange={setAccountId} options={[{ id: ALL_ACCOUNTS, text: 'All accounts', content: <span>All accounts</span> }, ...accountOptions(accounts.data ?? [])]} />
           )}
           {!meta.period && !meta.account && <p className="text-sm text-gray-600">Shows the position today.</p>}
           <div className="ml-auto flex flex-wrap gap-2">

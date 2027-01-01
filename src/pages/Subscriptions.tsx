@@ -1,10 +1,10 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
-import { accountLabel } from '../lib/accounts';
+import { AccountMini, accountOptions } from '../components/AccountMini';
+import { LogoPicker } from '../components/LogoPicker';
 import {
   useAccounts, useCreateMutation, useDeleteMutation, useLinkRenewal, useRecordRenewal, useSubscriptions,
-  useTransactionsSince, useUpdateMutation, type Cycle, type Subscription, type SubscriptionCategory, type SubscriptionStatus,
-} from '../hooks/data';
+  useTransactionsSince, useUpdateMutation, type Cycle, type Subscription, type SubscriptionCategory, type SubscriptionStatus, type Account } from '../hooks/data';
 import { formatINR } from '../lib/format';
 import { todayISO } from '../lib/dates';
 import {
@@ -58,7 +58,7 @@ export function Subscriptions() {
     cancelled: list.filter((s) => s.status === 'cancelled').length,
   };
   const shown = list.filter((s) => s.status === tab && (category === 'all' || s.category === category));
-  const accountName = (id: string | null) => { const a = (accounts.data ?? []).find((x) => x.id === id); return a ? accountLabel(a) : ''; };
+  const accountName = (id: string | null) => { const a = (accounts.data ?? []).find((x) => x.id === id); return a ? <AccountMini account={a} /> : null; };
 
   function onCreate(v: SubscriptionValues) {
     create.mutate({ ...v, status: 'active' }, { onSuccess: () => setOpen(false) });
@@ -153,8 +153,8 @@ function Stat({ label, value, sub }: { label: string; value: string; sub: string
 
 function SubscriptionRow({ sub, accounts, accountName, transactions, today }: {
   sub: Subscription;
-  accounts: { id: string; name: string }[];
-  accountName: string;
+  accounts: Account[];
+  accountName: ReactNode;
   transactions: Parameters<typeof suggestMatches>[1];
   today: string;
 }) {
@@ -181,7 +181,7 @@ function SubscriptionRow({ sub, accounts, accountName, transactions, today }: {
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 px-4 py-4 sm:px-5">
         <div className="min-w-0">
           <p className="truncate font-medium">{sub.name}{sub.provider ? <span className="font-normal text-gray-600"> · {sub.provider}</span> : null}</p>
-          <p className="truncate text-sm text-gray-600">{categoryLabel(sub.category)} · {cycleLabel(sub.cycle)}{accountName ? ` · ${accountName}` : ''}</p>
+          <p className="truncate text-sm text-gray-600">{categoryLabel(sub.category)} · {cycleLabel(sub.cycle)}{accountName ? <> · {accountName}</> : null}</p>
           <p className={`text-sm ${dueTone}`}>{dueText}</p>
         </div>
         <div className="text-right">
@@ -231,7 +231,7 @@ function SubscriptionRow({ sub, accounts, accountName, transactions, today }: {
   );
 }
 
-function RecordPayment({ sub, accounts, onDone }: { sub: Subscription; accounts: { id: string; name: string }[]; onDone: () => void }) {
+function RecordPayment({ sub, accounts, onDone }: { sub: Subscription; accounts: Account[]; onDone: () => void }) {
   const record = useRecordRenewal();
   const [accountId, setAccountId] = useState(sub.account_id ?? '');
   const [amount, setAmount] = useState(String(totalOf(sub)));
@@ -254,10 +254,7 @@ function RecordPayment({ sub, accounts, onDone }: { sub: Subscription; accounts:
     <form onSubmit={onSubmit} className="grid gap-3 rounded-lg bg-gray-50 p-4 sm:grid-cols-2">
       <p className="text-sm text-gray-600 sm:col-span-2">Adds an expense for this payment and moves the due date to {fmtDate(addCycle(sub.next_due, sub.cycle))}.</p>
       <Field label="Paid from">
-        <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-          <option value="">Choose one</option>
-          {accounts.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
-        </Select>
+        <LogoPicker label="Paid from" value={accountId} placeholder="Choose one" onChange={setAccountId} options={[{ id: '', text: 'Choose one', content: <span>Choose one</span> }, ...accountOptions(accounts)]} />
       </Field>
       <Field label="Amount paid (₹, incl. GST)"><Input type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
       <Field label="Date paid"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
@@ -310,7 +307,7 @@ function Matches({ sub, matches, onDone }: { sub: Subscription; matches: Paramet
   );
 }
 
-function EditSubscription({ sub, accounts, onDone }: { sub: Subscription; accounts: { id: string; name: string }[]; onDone: () => void }) {
+function EditSubscription({ sub, accounts, onDone }: { sub: Subscription; accounts: Account[]; onDone: () => void }) {
   const update = useUpdateMutation<Record<string, unknown>>('subscriptions', ['subscriptions']);
   return (
     <div className="rounded-lg bg-gray-50 p-4">
@@ -329,7 +326,7 @@ function EditSubscription({ sub, accounts, onDone }: { sub: Subscription; accoun
 
 function SubscriptionForm({ initial, accounts, onSubmit, busy, error, submitLabel, onCancel }: {
   initial?: Subscription;
-  accounts: { id: string; name: string }[];
+  accounts: Account[];
   onSubmit: (v: SubscriptionValues) => void;
   busy: boolean;
   error: unknown;
@@ -396,10 +393,7 @@ function SubscriptionForm({ initial, accounts, onSubmit, busy, error, submitLabe
       </div>
       <Field label="Next renewal"><Input type="date" value={nextDue} onChange={(e) => setNextDue(e.target.value)} required /></Field>
       <Field label="Paid from (optional)">
-        <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-          <option value="">Not set</option>
-          {accounts.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
-        </Select>
+        <LogoPicker label="Paid from (optional)" value={accountId} placeholder="Not set" onChange={setAccountId} options={[{ id: '', text: 'Not set', content: <span>Not set</span> }, ...accountOptions(accounts)]} />
       </Field>
       <Field label="Cancel by (optional)"><Input type="date" value={cancelBy} onChange={(e) => setCancelBy(e.target.value)} /></Field>
       <Field label="Notes (optional)"><Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={200} placeholder="Annual plan, shared with family" /></Field>
