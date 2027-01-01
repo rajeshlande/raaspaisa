@@ -213,6 +213,31 @@ export function useBudgetSplit() {
   });
 }
 
+/**
+ * Sets a subscription's price so that a linked payment of `total` matches it. The GST rate is kept:
+ * GST is recalculated from the new total, and the base price is the rest. A subscription with no
+ * price yet (a free trial) takes the whole total as its base price.
+ */
+export function useSetSubscriptionTotal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { subscription_id: string; total: number }) => {
+      const row = unwrap<{ base_amount: number | string; gst_amount: number | string }>(
+        await supabase.from('subscriptions').select('base_amount,gst_amount').eq('id', args.subscription_id).single(),
+      );
+      const base = Number(row.base_amount);
+      const gst = Number(row.gst_amount);
+      const total = Math.round(args.total * 100) / 100;
+      const oldTotal = base + gst;
+      const round2 = (n: number) => Math.round(n * 100) / 100;
+      const newGst = oldTotal > 0 ? round2(total * (gst / oldTotal)) : 0;
+      const newBase = round2(total - newGst);
+      unwrap(await supabase.from('subscriptions').update({ base_amount: newBase, gst_amount: newGst }).eq('id', args.subscription_id));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['subscriptions'] }),
+  });
+}
+
 /** Saves the split for the signed-in user. The three values must add up to 100; the database checks this too. */
 export function useSaveBudgetSplit() {
   const qc = useQueryClient();

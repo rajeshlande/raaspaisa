@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Transactions edit: a payment linked to a subscription sets the subscription price when its amount changes. The GST rate stays the same, and the base price is recalculated. A free trial with no price takes the whole amount.
 - Performance: a smaller Supabase client (auth and table access only). The first load is about 28 KB smaller. Sessions are kept as before.
 - Transactions edit: payment method can be changed on income and expenses. The savings bucket is named "Savings & Investment" everywhere.
 - Mobile: the landing header keeps its brand name, Sign in and Create account on one line, and no longer overflows at 360 px wide (the name is hidden below 400 px).
