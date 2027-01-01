@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Pencil, Plus, X } from 'lucide-react';
 import { useAccountTotals, useAccounts, useCreateMutation, useUpdateMutation, type Account } from '../hooks/data';
-import { daysBetween, dueDates } from '../lib/cards';
+import { daysBetween, dueDates, sharedLimitKey } from '../lib/cards';
 import { formatINR } from '../lib/format';
 import { balanceDelta } from '../lib/finance';
 import { formatDay, todayISO } from '../lib/dates';
@@ -17,10 +17,6 @@ interface CardStatus { label: string; tone: 'ok' | 'soon' | 'overdue' | 'none' }
 function optionalNumber(v: FormDataEntryValue | null): number | null {
   const s = String(v ?? '').trim();
   return s ? Number(s) : null;
-}
-function optionalDate(v: FormDataEntryValue | null): string | null {
-  const s = String(v ?? '').trim();
-  return s || null;
 }
 
 export function CreditCards() {
@@ -49,19 +45,40 @@ export function CreditCards() {
     return map;
   }, [totals.data]);
 
+  const owedOf = (card: Account) => Math.max(0, -(Number(card.opening_balance) + (perCard.get(card.id)?.balance ?? 0)));
+
+  // Cards from the same bank share one limit: the largest limit entered, and the owed amounts added together.
+  const groups = useMemo(() => {
+    const map = new Map<string, { limit: number | null; owed: number; members: Account[] }>();
+    for (const card of cards) {
+      const key = sharedLimitKey(card);
+      const g = map.get(key) ?? { limit: null, owed: 0, members: [] };
+      g.members.push(card);
+      g.owed += owedOf(card);
+      if (card.credit_limit) g.limit = Math.max(g.limit ?? 0, Number(card.credit_limit));
+      map.set(key, g);
+    }
+    return map;
+  }, [cards, perCard]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const rows = cards.map((card) => {
     const info = perCard.get(card.id);
-    const owed = Math.max(0, -(Number(card.opening_balance) + (info?.balance ?? 0)));
-    const limit = card.credit_limit ? Number(card.credit_limit) : null;
-    const utilisation = limit ? owed / limit : null;
+    const owed = owedOf(card);
+    const group = groups.get(sharedLimitKey(card))!;
+    const limit = group.limit;
+    const utilisation = limit ? group.owed / limit : null;
     const due = dueDates(card.due_day, today);
+    const statement = dueDates(card.billing_day, today); // lastDue = last statement, nextDue = next statement
     const paidSinceLastDue = !!due.lastDue && (info?.payments ?? []).some((d) => d >= due.lastDue!);
     const status = cardStatus(owed, due, paidSinceLastDue, today, card.due_day);
-    return { card, owed, limit, utilisation, due, status };
+    const others = group.members.filter((c) => c.id !== card.id);
+    const shared = others.length > 0 ? { others: others.map((c) => c.name), owed: group.owed } : null;
+    return { card, owed, limit, utilisation, due, status, statement, shared };
   });
 
   const totalOwed = rows.reduce((s, r) => s + r.owed, 0);
-  const totalLimit = rows.reduce((s, r) => s + (r.limit ?? 0), 0);
+  // A shared limit counts once, not once per card.
+  const totalLimit = [...groups.values()].reduce((s, g) => s + (g.limit ?? 0), 0);
   const overall = totalLimit ? totalOwed / totalLimit : null;
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -80,8 +97,8 @@ export function CreditCards() {
         card_network: cleanOptional(f.get('card_network')),
         last_digits: cleanDigits(f.get('last_digits')),
         statement_amount: optionalNumber(f.get('statement_amount')),
-        statement_date: optionalDate(f.get('statement_date')),
         card_colour: String(f.get('card_colour') || 'blue'),
+        cobrand_partner: cleanOptional(f.get('cobrand_partner')),
       },
       { onSuccess: () => { setOpen(false); e.currentTarget.reset(); } },
     );
@@ -113,8 +130,8 @@ export function CreditCards() {
             <Field label="Billing day (1–31)"><Input name="billing_day" type="number" min="1" max="31" required /></Field>
             <Field label="Due day (1–31)"><Input name="due_day" type="number" min="1" max="31" required /></Field>
             <Field label="Last statement amount (₹)"><Input name="statement_amount" type="number" step="0.01" min="0" /></Field>
-            <Field label="Statement date"><Input name="statement_date" type="date" /></Field>
             <BankFields kind="credit_card" />
+            <Field label="Co-brand partner (optional)"><Input name="cobrand_partner" maxLength={60} placeholder="Amazon Pay, IRCTC" /></Field>
             <Field label="Card colour"><Select name="card_colour" defaultValue="blue">{CARD_COLOURS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>
             <Field label="Already owed (₹)"><Input name="owed" type="number" step="0.01" min="0" defaultValue="0" /></Field>
             <div className="flex items-end"><Button type="submit" disabled={create.isPending}>Save card</Button></div>
@@ -156,9 +173,11 @@ const toneClass: Record<CardStatus['tone'], string> = {
   none: 'text-gray-600',
 };
 
-function CardRow({ card, owed, limit, utilisation, status, due }: {
+function CardRow({ card, owed, limit, utilisation, status, due, statement, shared }: {
   card: Account; owed: number; limit: number | null; utilisation: number | null;
   due: { lastDue: string | null; nextDue: string | null }; status: CardStatus;
+  statement: { lastDue: string | null; nextDue: string | null };
+  shared: { others: string[]; owed: number } | null;
 }) {
   const [editing, setEditing] = useState(false);
   const update = useUpdateMutation<Record<string, unknown>>('accounts', ['accounts']);
@@ -178,8 +197,8 @@ function CardRow({ card, owed, limit, utilisation, status, due }: {
           card_network: cleanOptional(f.get('card_network')),
           last_digits: cleanDigits(f.get('last_digits')),
           statement_amount: optionalNumber(f.get('statement_amount')),
-          statement_date: optionalDate(f.get('statement_date')),
           card_colour: String(f.get('card_colour') || 'blue'),
+          cobrand_partner: cleanOptional(f.get('cobrand_partner')),
         },
       },
       { onSuccess: () => setEditing(false) },
@@ -196,8 +215,8 @@ function CardRow({ card, owed, limit, utilisation, status, due }: {
             <Field label="Billing day (1–31)"><Input name="billing_day" type="number" min="1" max="31" required defaultValue={card.billing_day ?? ''} /></Field>
             <Field label="Due day (1–31)"><Input name="due_day" type="number" min="1" max="31" required defaultValue={card.due_day ?? ''} /></Field>
             <Field label="Last statement amount (₹)"><Input name="statement_amount" type="number" step="0.01" min="0" defaultValue={card.statement_amount ?? ''} /></Field>
-            <Field label="Statement date"><Input name="statement_date" type="date" defaultValue={card.statement_date ?? ''} /></Field>
             <BankFields kind="credit_card" bank={card.bank} network={card.card_network} lastDigits={card.last_digits} />
+            <Field label="Co-brand partner (optional)"><Input name="cobrand_partner" maxLength={60} defaultValue={card.cobrand_partner ?? ''} placeholder="Amazon Pay, IRCTC" /></Field>
             <Field label="Card colour"><Select name="card_colour" defaultValue={card.card_colour}>{CARD_COLOURS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>
             <div className="flex items-end gap-2"><Button type="submit" disabled={update.isPending}>Save</Button><Button variant="ghost" type="button" onClick={() => setEditing(false)}>Cancel</Button></div>
             <div className="sm:col-span-2"><ErrorText error={update.error} /></div>
@@ -215,6 +234,7 @@ function CardRow({ card, owed, limit, utilisation, status, due }: {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate font-medium">{card.name}{card.last_digits ? <span className="font-normal text-gray-600"> ··{card.last_digits}</span> : null}</p>
+            {card.cobrand_partner ? <p className="text-xs text-gray-600">Co-brand · {card.cobrand_partner}</p> : null}
             <p className={`text-sm ${toneClass[status.tone]}`}>{status.label}</p>
           </div>
           <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => setEditing(true)} aria-label={`Edit ${card.name}`}><Pencil size={18} aria-hidden="true" /></Button>
@@ -227,14 +247,19 @@ function CardRow({ card, owed, limit, utilisation, status, due }: {
           <div>
             <p className="text-gray-600">Bill</p>
             <p className="font-medium">{bill}</p>
-            {card.statement_date ? <p className="text-xs text-gray-600">Statement {formatDay(card.statement_date)}</p> : null}
+            {statement.lastDue ? <p className="text-xs text-gray-600">Statement {formatDay(statement.lastDue)}</p> : null}
+            {statement.nextDue ? <p className="text-xs text-gray-600">Next statement {formatDay(statement.nextDue)}</p> : null}
           </div>
           <div><p className="text-gray-600">Owed now</p><p className="font-medium">{formatINR(owed)}</p></div>
         </div>
 
+        {shared ? (
+          <p className="text-xs text-gray-600">Shares a limit with {shared.others.join(', ')}. Shared owed {formatINR(shared.owed)}.</p>
+        ) : null}
+
         {limit ? (
           <div className="space-y-1">
-            <div className="flex justify-between text-xs text-gray-600"><span>Utilisation</span><span>{Math.round((utilisation ?? 0) * 100)}%</span></div>
+            <div className="flex justify-between text-xs text-gray-600"><span>{shared ? 'Shared utilisation' : 'Utilisation'}</span><span>{Math.round((utilisation ?? 0) * 100)}%</span></div>
             <div className="h-2 w-full rounded bg-gray-100" role="meter" aria-label={`${card.name} utilisation`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(barWidth)}>
               <div className={`h-2 rounded ${barWidth >= 75 ? 'bg-red-700' : 'bg-gray-900'}`} style={{ width: `${barWidth}%` }} />
             </div>

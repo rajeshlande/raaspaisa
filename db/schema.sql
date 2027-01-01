@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.21.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.22.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -953,3 +953,22 @@ begin
 end $$;
 
 insert into public.schema_version (version) values ('0.21.0') on conflict do nothing;
+
+-- Credit card co-brand partner and a wider colour palette (0.22.0).
+-- Statement and due dates are now calculated from billing_day and due_day, so statement_date is no longer written.
+alter table public.accounts add column if not exists cobrand_partner text;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'accounts_cobrand_partner_check') then
+    alter table public.accounts add constraint accounts_cobrand_partner_check
+      check (cobrand_partner is null or char_length(cobrand_partner) <= 60);
+  end if;
+end $$;
+
+alter table public.accounts drop constraint if exists accounts_card_colour_check;
+alter table public.accounts add constraint accounts_card_colour_check
+  check (card_colour in ('blue', 'navy', 'teal', 'green', 'olive', 'yellow', 'orange', 'red', 'rose', 'pink', 'violet', 'purple', 'brown', 'graphite', 'silver'));
+
+insert into public.schema_version (version) values ('0.22.0') on conflict do nothing;
+
