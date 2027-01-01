@@ -10,7 +10,8 @@ export type TxKind = 'income' | 'expense';
 export type CardNetwork = 'visa' | 'mastercard' | 'rupay' | 'amex' | 'other';
 export interface Account { id: string; name: string; kind: AccountKind; opening_balance: number; credit_limit: number | null; billing_day: number | null; due_day: number | null; bank: string | null; card_network: CardNetwork | null; account_type: string | null; last_digits: string | null; statement_amount: number | null; statement_date: string | null; card_colour: CardColour }
 export interface Contact { id: string; name: string; phone: string | null; relation: Relation | null }
-export interface Category { id: string; name: string; kind: TxKind; parent_id: string | null }
+export type CategoryBucket = 'need' | 'want' | 'savings';
+export interface Category { id: string; name: string; kind: TxKind; parent_id: string | null; bucket: CategoryBucket | null }
 export interface Transaction {
   id: string;
   account_id: string;
@@ -61,7 +62,7 @@ export function useDatabaseSchemaVersion() {
 export function useCategories() {
   return useQuery({
     queryKey: ['categories'],
-    queryFn: async () => unwrap<Category[]>(await supabase.from('categories').select('id,name,kind,parent_id').order('name')),
+    queryFn: async () => unwrap<Category[]>(await supabase.from('categories').select('id,name,kind,parent_id,bucket').order('name')),
   });
 }
 

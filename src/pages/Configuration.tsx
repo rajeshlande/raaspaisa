@@ -2,9 +2,12 @@ import { useState, type FormEvent } from 'react';
 import { ChevronDown, ChevronRight, CornerDownRight, Pencil, Plus, Trash2, X } from 'lucide-react';
 import {
   useAddPaymentMethod, useCategories, useCreateMutation, useDeleteMutation, usePaymentMethods, useUpdateMutation,
-  type Category, type PaymentMethod, type TxKind,
+  type Category, type CategoryBucket, type PaymentMethod, type TxKind,
 } from '../hooks/data';
 import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
+import { BUCKETS } from '../lib/buckets';
+
+const BUCKET_CHOICES = [{ value: '' as const, label: 'None' }, ...BUCKETS.map((b) => ({ value: b.value, label: b.short }))];
 
 export function Configuration() {
   return (
@@ -48,6 +51,7 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
   const [parentId, setParentId] = useState<string>(''); // '' means a main category
   const [name, setName] = useState('');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({}); // groups start closed
+  const [bucket, setBucket] = useState<CategoryBucket | ''>('');
 
   const all = (categories.data ?? []).filter((c) => c.kind === kind);
   const mains = all.filter((c) => !c.parent_id);
@@ -56,6 +60,7 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
   function openFor(parent: string) {
     setParentId(parent);
     setName('');
+    setBucket('');
     setOpen(true);
     if (parent) setExpanded((e) => ({ ...e, [parent]: true }));
   }
@@ -69,11 +74,11 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
     const trimmed = name.trim();
     if (!trimmed) return;
     create.mutate(
-      { name: trimmed, kind, parent_id: parentId || null },
+      { name: trimmed, kind, parent_id: parentId || null, bucket: kind === 'expense' ? bucket || null : null },
       {
         onSuccess: () => {
           if (parentId) setExpanded((e) => ({ ...e, [parentId]: true })); // show the new subcategory
-          setOpen(false); setName(''); setParentId('');
+          setOpen(false); setName(''); setParentId(''); setBucket('');
         },
       },
     );
@@ -93,6 +98,14 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
             value={parentId}
             onChange={setParentId}
           />
+          {kind === 'expense' && (
+            <ChipGroup
+              label="Bucket"
+              options={BUCKET_CHOICES}
+              value={bucket}
+              onChange={setBucket}
+            />
+          )}
           <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
             <Field label="Name">
               <Input name="name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'income' ? 'Freelance' : 'Vegetables'} />
@@ -144,6 +157,7 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
   const [confirming, setConfirming] = useState(false);
   const [name, setName] = useState(category.name);
   const [parent, setParent] = useState<string>(category.parent_id ?? '');
+  const [bucket, setBucket] = useState<CategoryBucket | ''>(category.bucket ?? '');
   const update = useUpdateMutation<Record<string, unknown>>('categories', ['categories']);
   const del = useDeleteMutation('categories', ['categories', 'transactions', 'budgets']);
   const hasChildren = !category.parent_id && parents.some((p) => p.parent_id === category.id);
@@ -152,7 +166,10 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
-    update.mutate({ id: category.id, values: { name: trimmed, parent_id: parent || null } }, { onSuccess: () => setEditing(false) });
+    update.mutate(
+      { id: category.id, values: { name: trimmed, parent_id: parent || null, bucket: category.kind === 'expense' ? bucket || null : null } },
+      { onSuccess: () => setEditing(false) },
+    );
   }
 
   if (editing) {
@@ -161,6 +178,9 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
       <div className="py-3">
         <form onSubmit={onRename} className="grid gap-3">
           <Field label="Category name"><Input name="name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} /></Field>
+          {category.kind === 'expense' && (
+            <ChipGroup label="Bucket" options={BUCKET_CHOICES} value={bucket} onChange={setBucket} />
+          )}
           {!hasChildren && (
             <ChipGroup
               label="Goes under"
@@ -197,6 +217,7 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
           )}
           {indent && <CornerDownRight size={16} aria-hidden="true" className="shrink-0 text-gray-500" />}
           <span className="truncate">{category.name}</span>
+          {category.bucket && <span className="shrink-0 rounded-full border border-gray-300 px-2 text-xs font-normal text-gray-700">{BUCKETS.find((b) => b.value === category.bucket)?.short}</span>}
           {subCount > 0 && <span className="shrink-0 text-xs font-normal text-gray-500">({subCount})</span>}
         </span>
         <div className="flex shrink-0 gap-1">

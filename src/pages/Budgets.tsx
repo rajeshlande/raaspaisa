@@ -1,5 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useBudgets, useCategories, useDeleteBudget, useSaveBudgets, useTransactionsSince, type Budget } from '../hooks/data';
+import { PREF_KEYS, usePref } from '../hooks/prefs';
+import { bucketTotals, parseSplit, type Split } from '../lib/buckets';
+import { BucketCard } from '../components/BucketCard';
 import { formatINR } from '../lib/format';
 import { todayISO } from '../lib/dates';
 import {
@@ -54,6 +57,8 @@ export function Budgets() {
   const [rangeEnd, setRangeEnd] = useState(today);
   const [filter, setFilter] = useState<Filter>('all');
   const [copyNote, setCopyNote] = useState<string | null>(null);
+  const [splitRaw, setSplitRaw] = usePref(PREF_KEYS.bucketSplit);
+  const split = useMemo(() => parseSplit(splitRaw), [splitRaw]);
 
   const rangeError = period === 'custom' && rangeStart > rangeEnd ? 'The start date must be on or before the end date.' : null;
   const w: BudgetWindow = period === 'month' ? monthWindow(month) : period === 'year' ? yearWindow(year) : customWindow(rangeStart, rangeEnd);
@@ -66,6 +71,7 @@ export function Budgets() {
   const save = useSaveBudgets();
 
   const expenseCategories = useMemo(() => (categories.data ?? []).filter((c) => c.kind === 'expense'), [categories.data]);
+  const totals = useMemo(() => bucketTotals(txs.data ?? [], w, categories.data ?? []), [txs.data, categories.data, w.start, w.end]); // eslint-disable-line react-hooks/exhaustive-deps
   const nameOf = (id: string) => expenseCategories.find((c) => c.id === id)?.name ?? '';
 
   const spent = useMemo(() => rollUp(spendInWindow(txs.data ?? [], w), expenseCategories), [txs.data, w.start, w.end, expenseCategories]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -124,6 +130,12 @@ export function Budgets() {
 
   return (
     <Page title="Budgets">
+      <BucketCard
+        totals={totals}
+        split={split}
+        onSplitChange={(next: Split) => setSplitRaw(JSON.stringify(next))}
+        windowLabel={windowLabel}
+      />
       <Card className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <Segmented<BudgetPeriod> label="Budget period" options={PERIODS} value={period} onChange={setPeriod} />

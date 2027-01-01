@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.20.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.21.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -939,3 +939,17 @@ begin
 end $$;
 
 insert into public.schema_version (version) values ('0.20.0') on conflict do nothing;
+
+-- Needs, wants and savings (0.21.0). An expense category can be a Need, a Want or Savings / investment.
+-- Subcategories without their own bucket use their parent's. Null means no bucket.
+alter table public.categories add column if not exists bucket text;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'categories_bucket_check') then
+    alter table public.categories add constraint categories_bucket_check
+      check (bucket is null or bucket in ('need', 'want', 'savings'));
+  end if;
+end $$;
+
+insert into public.schema_version (version) values ('0.21.0') on conflict do nothing;
