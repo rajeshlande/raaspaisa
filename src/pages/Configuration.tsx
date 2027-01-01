@@ -293,8 +293,8 @@ function CategoryRow({ category, parents, subCount, expanded, detailId, onToggle
   return (
     <>
       <TableRow>
-        <TableCell className="whitespace-normal py-3 pr-2 align-top">
-          <div className="flex min-w-0 items-center gap-x-2 text-sm font-medium">
+        <TableCell className="whitespace-normal py-3 pl-0 pr-0 align-top">
+          <div className="flex min-w-0 items-center gap-x-1 text-sm font-medium">
             {onToggle ? (
               <Button
                 variant="ghost"
@@ -321,9 +321,12 @@ function CategoryRow({ category, parents, subCount, expanded, detailId, onToggle
           )}
         </TableCell>
         <TableCell className="hidden py-3 pr-2 align-top sm:table-cell"><BucketBadge category={category} parents={parents} /></TableCell>
-        <TableCell className="py-3 align-top">
-          <div className="flex shrink-0 justify-end gap-1">
-            <Button variant="ghost" className="min-h-11 px-2 text-sm" onClick={onAddChild} aria-label={`Add subcategory under ${category.name}`}>+ Sub</Button>
+        <TableCell className="py-3 pl-1 pr-0 align-top">
+          <div className="flex shrink-0 justify-end gap-0 sm:gap-1">
+            <Button variant="ghost" className="min-h-11 min-w-11 px-2 text-sm" onClick={onAddChild} aria-label={`Add subcategory under ${category.name}`}>
+              <Plus size={18} aria-hidden="true" className="sm:hidden" />
+              <span className="hidden sm:inline">+ Sub</span>
+            </Button>
             <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => a.setEditing(true)} aria-label={`Edit ${category.name}`}><Pencil size={18} aria-hidden="true" /></Button>
             <Button variant="destructive" className="min-h-11 min-w-11 px-2" onClick={() => a.setConfirming((c) => !c)} aria-label={`Delete ${category.name}`}><Trash2 size={18} aria-hidden="true" /></Button>
           </div>
