@@ -1,4 +1,4 @@
-import { siHdfcbank, siHsbc, siIcicibank, type SimpleIcon } from 'simple-icons';
+import { siHsbc, siIcicibank, type SimpleIcon } from 'simple-icons';
 import type { CardNetwork } from '../hooks/data';
 
 /**
@@ -8,7 +8,7 @@ import type { CardNetwork } from '../hooks/data';
  * A bank with neither shows a letter tile.
  */
 export const BANKS: { name: string; icon?: SimpleIcon; logo?: string }[] = [
-  { name: 'HDFC Bank', icon: siHdfcbank },
+  { name: 'HDFC Bank', logo: '/banks/hdfc-bank.svg' },
   { name: 'ICICI Bank', icon: siIcicibank },
   { name: 'American Express', logo: '/banks/american-express.svg' },
   { name: 'Axis Bank', logo: '/banks/axis-bank.svg' },

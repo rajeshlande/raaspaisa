@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Banks: HDFC Bank uses the supplied logo (public/banks/hdfc-bank.svg, from the small set) instead of the simple-icons mark.
 - Banks: American Express added to the bank list, with its logo (public/banks/american-express.svg, from the supplied large set). American Express cards use the logo on the card, in Accounts and in the network mark. The network badge text is now AMXE.
 - Add transaction: the Account, To account and Payment method pickers show logos. Accounts show the bank logo, card network and last digits. Payment methods show their logos (UPI, IMPS, RuPay and others). Each picker is a dropdown that closes when an option is chosen.
 - Transactions: a payment method logo is not repeated when the account on the same row already shows that network (for example RuPay). Repeated logos within one payment method name are also removed.
