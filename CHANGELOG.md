@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Configuration: categories use shadcn/ui Table, Badge and Button (components in src/components/shadcn, MIT). Colours map onto the app palette in src/index.css. Adds class-variance-authority, clsx, tailwind-merge and @radix-ui/react-slot; the entry bundle grows about 2 kB gzip.
 - Configuration: categories with subcategories have Expand all / Collapse all and an open count above the table. Bucket and subcategory counts are shown as badges.
 - Configuration: income and expense categories show as a table (Category, Bucket, Actions). On phones the bucket tag sits under the name. Edit and delete open as a full-width row under the category.
 - Configuration: on phones, category names wrap in full instead of being cut off, and the row buttons sit below the name.

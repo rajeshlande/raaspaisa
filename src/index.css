@@ -2,6 +2,25 @@
 @plugin "flyonui";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * shadcn/ui colour names (used by src/components/shadcn) mapped onto the app's own palette.
+ * Each name points at a FlyonUI variable, so light and dark themes follow the app.
+ */
+@theme inline {
+  --color-background: var(--color-base-100);
+  --color-foreground: var(--color-base-content);
+  --color-primary-foreground: var(--color-primary-content);
+  --color-secondary-foreground: var(--color-secondary-content);
+  --color-muted: var(--color-base-200);
+  --color-muted-foreground: #6b7280;
+  --color-accent: var(--color-base-200);
+  --color-accent-foreground: var(--color-base-content);
+  --color-destructive: #b91c1c;
+  --color-border: var(--color-base-300);
+  --color-input: var(--color-base-300);
+  --color-ring: #2563eb;
+}
+
 /* Motion tokens (emil-design-eng): one strong ease-out for entering and exiting UI. */
 @theme {
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);

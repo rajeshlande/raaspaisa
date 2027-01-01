@@ -50,11 +50,6 @@ export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
   return <select className={inputClass} {...props} />;
 }
 
-/** A small outlined label, used for tags such as a bucket or a count. */
-export function Badge({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <span className={`inline-flex shrink-0 items-center rounded-full border border-gray-300 px-2 py-0.5 text-xs font-normal text-gray-700 ${className}`}>{children}</span>;
-}
-
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="rounded-xl border border-dashed border-gray-300 p-6 text-center text-sm text-gray-600">{children}</p>;
 }

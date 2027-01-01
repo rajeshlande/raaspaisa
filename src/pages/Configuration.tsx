@@ -4,7 +4,10 @@ import {
   useAddPaymentMethod, useCategories, useCreateMutation, useDeleteMutation, usePaymentMethods, useUpdateMutation,
   type Category, type CategoryBucket, type PaymentMethod, type TxKind,
 } from '../hooks/data';
-import { Badge, Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
+import { Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
+import { Button } from '../components/shadcn/button';
+import { Badge } from '../components/shadcn/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/shadcn/table';
 import { BUCKETS } from '../lib/buckets';
 import { CategoryCombobox, type CategoryOption } from '../components/CategoryCombobox';
 import { PaymentMarks } from '../components/PaymentMarks';
@@ -39,7 +42,7 @@ function SectionShell({ title, hint, action, children }: { title: string; hint: 
 
 function AddToggle({ open, onToggle, label = 'Add' }: { open: boolean; onToggle: () => void; label?: string }) {
   return (
-    <Button variant="ghost" onClick={onToggle}>
+    <Button variant="ghost" className="min-h-11" onClick={onToggle}>
       {open ? <X size={18} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}
       {open ? 'Cancel' : label}
     </Button>
@@ -132,7 +135,7 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
             <Field label="Name">
               <Input name="name" required maxLength={60} autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'income' ? 'Freelance' : 'Vegetables'} aria-invalid={duplicate || undefined} />
             </Field>
-            <Button type="submit" disabled={create.isPending || !trimmedName || duplicate}>{create.isPending ? 'Saving…' : 'Save'}</Button>
+            <Button type="submit" className="min-h-11 bg-gray-900 text-white hover:bg-gray-800" disabled={create.isPending || !trimmedName || duplicate}>{create.isPending ? 'Saving…' : 'Save'}</Button>
           </div>
           {duplicate && <p role="alert" className="text-sm text-red-700">A {kind} category named “{trimmedName}” already exists.</p>}
           <ErrorText error={create.error} />
@@ -149,21 +152,20 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
               <Button variant="ghost" className="min-h-11 px-3 text-sm" onClick={() => setAllGroups(!allOpen)}>{allOpen ? 'Collapse all' : 'Expand all'}</Button>
             </div>
           )}
-        <div className="overflow-x-auto">
-          <table className="w-full table-auto text-left">
+                  <Table>
             <caption className="sr-only">{title}</caption>
-            <thead className="text-xs text-gray-600">
-              <tr>
-                <th scope="col" className="py-2 pr-2 font-medium">Category</th>
-                <th scope="col" className="hidden py-2 pr-2 font-medium sm:table-cell">Bucket</th>
-                <th scope="col" className="py-2 text-right font-medium"><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
+            <TableHeader className="text-xs text-gray-600">
+              <TableRow>
+                <TableHead scope="col" className="py-2 pr-2 font-medium">Category</TableHead>
+                <TableHead scope="col" className="hidden py-2 pr-2 font-medium sm:table-cell">Bucket</TableHead>
+                <TableHead scope="col" className="py-2 text-right font-medium"><span className="sr-only">Actions</span></TableHead>
+              </TableRow>
+            </TableHeader>
             {mains.map((m) => {
               const subs = childrenOf(m.id);
               const isOpen = !!expanded[m.id] && subs.length > 0;
               return (
-                <tbody key={m.id} id={`${kind}-group-${m.id}`} className="border-t border-gray-100">
+                <TableBody key={m.id} id={`${kind}-group-${m.id}`} className="border-t border-gray-100">
                   <CategoryRow
                     category={m}
                     canAddChild
@@ -176,11 +178,10 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
                   {isOpen && subs.map((c) => (
                     <CategoryRow key={c.id} category={c} canAddChild={false} parents={mains} indent />
                   ))}
-                </tbody>
+                </TableBody>
               );
             })}
-          </table>
-        </div>
+          </Table>
         </div>
       )}
     </SectionShell>
@@ -213,8 +214,8 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
   if (editing) {
     const choices = parents.filter((p) => p.id !== category.id);
     return (
-      <tr>
-        <td colSpan={3} className="py-3">
+      <TableRow>
+        <TableCell colSpan={3} className="py-3">
         <form onSubmit={onRename} className="grid gap-3">
           <Field label="Category name"><Input name="name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} /></Field>
           {category.kind === 'expense' && !parent && (
@@ -229,21 +230,21 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
             />
           )}
           {hasChildren && <p className="text-sm text-gray-600">This category has subcategories, so it stays a main category.</p>}
-          <div className="flex gap-2"><Button type="submit" disabled={update.isPending}>Save</Button><Button variant="ghost" type="button" onClick={() => setEditing(false)}>Cancel</Button></div>
+          <div className="flex gap-2"><Button type="submit" className="min-h-11 bg-gray-900 text-white hover:bg-gray-800" disabled={update.isPending}>Save</Button><Button variant="ghost" className="min-h-11" type="button" onClick={() => setEditing(false)}>Cancel</Button></div>
           <ErrorText error={update.error} />
         </form>
-        </td>
-      </tr>
+        </TableCell>
+      </TableRow>
     );
   }
 
   const bucket_ = category.parent_id ? parents.find((p) => p.id === category.parent_id)?.bucket : category.bucket;
-  const bucketTag = bucket_ ? <Badge>{BUCKETS.find((x) => x.value === bucket_)?.short}</Badge> : null;
+  const bucketTag = bucket_ ? <Badge variant="outline">{BUCKETS.find((x) => x.value === bucket_)?.short}</Badge> : null;
 
   return (
     <>
-      <tr>
-        <td className={`py-3 pr-2 align-top ${indent ? 'pl-6' : ''}`}>
+      <TableRow>
+        <TableCell className={`whitespace-normal py-3 pr-2 align-top ${indent ? 'pl-6' : ''}`}>
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
             {onToggle ? (
               <Button
@@ -261,37 +262,37 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
             )}
             {indent && <CornerDownRight size={16} aria-hidden="true" className="shrink-0 text-gray-500" />}
             <span className="min-w-0 break-words">{category.name}</span>
-            {subCount > 0 && <Badge className="text-gray-600">{subCount} sub</Badge>}
+            {subCount > 0 && <Badge variant="secondary">{subCount} sub</Badge>}
             {/* Phones have no Bucket column, so the tag sits under the name. */}
             <span className="sm:hidden">{bucketTag}</span>
           </div>
-        </td>
-        <td className="hidden py-3 pr-2 align-top sm:table-cell">{bucketTag}</td>
-        <td className="py-3 align-top">
+        </TableCell>
+        <TableCell className="hidden py-3 pr-2 align-top sm:table-cell">{bucketTag}</TableCell>
+        <TableCell className="py-3 align-top">
           <div className="flex shrink-0 justify-end gap-1">
             {canAddChild && onAddChild && (
               <Button variant="ghost" className="min-h-11 px-2 text-sm" onClick={onAddChild} aria-label={`Add subcategory under ${category.name}`}>+ Sub</Button>
             )}
             <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => setEditing(true)} aria-label={`Edit ${category.name}`}><Pencil size={18} aria-hidden="true" /></Button>
-            <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => setConfirming((c) => !c)} aria-label={`Delete ${category.name}`}><Trash2 size={18} aria-hidden="true" /></Button>
+            <Button variant="destructive" className="min-h-11 min-w-11 px-2" onClick={() => setConfirming((c) => !c)} aria-label={`Delete ${category.name}`}><Trash2 size={18} aria-hidden="true" /></Button>
           </div>
-        </td>
-      </tr>
+        </TableCell>
+      </TableRow>
       {confirming && (
-        <tr>
-          <td colSpan={3} className="pb-3">
+        <TableRow>
+          <TableCell colSpan={3} className="pb-3">
             <div role="alert" className="space-y-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">
               <p>
                 Delete “{category.name}”?{hasChildren ? ' Its subcategories are deleted too.' : ''} Its transactions become Uncategorised, and any budget on it is removed.
               </p>
               <div className="flex gap-2">
-                <Button variant="danger" className="bg-red-700 text-white hover:bg-red-800" onClick={() => del.mutate(category.id)} disabled={del.isPending}>Delete</Button>
-                <Button variant="ghost" onClick={() => setConfirming(false)}>Keep</Button>
+                <Button variant="destructive" className="min-h-11" onClick={() => del.mutate(category.id)} disabled={del.isPending}>Delete</Button>
+                <Button variant="ghost" className="min-h-11" onClick={() => setConfirming(false)}>Keep</Button>
               </div>
               <ErrorText error={del.error} />
             </div>
-          </td>
-        </tr>
+          </TableCell>
+        </TableRow>
       )}
     </>
   );
@@ -315,7 +316,7 @@ function PaymentMethodSection() {
       {open && (
         <form onSubmit={onAdd} className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
           <Field label="Name"><Input name="name" required maxLength={60} placeholder="Amazon Pay" /></Field>
-          <Button type="submit" disabled={add.isPending}>Save</Button>
+          <Button type="submit" className="min-h-11 bg-gray-900 text-white hover:bg-gray-800" disabled={add.isPending}>Save</Button>
           <div className="sm:col-span-2"><ErrorText error={add.error} /></div>
         </form>
       )}
@@ -328,7 +329,7 @@ function PaymentMethodSection() {
               <PaymentMarks name={m.name} />
               <span className="min-w-0 truncate text-sm font-medium">{m.name}</span>
             </span>
-            <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => del.mutate(m.id)} aria-label={`Delete ${m.name}`} disabled={del.isPending}>
+            <Button variant="destructive" className="min-h-11 min-w-11 px-2" onClick={() => del.mutate(m.id)} aria-label={`Delete ${m.name}`} disabled={del.isPending}>
               <Trash2 size={18} aria-hidden="true" />
             </Button>
           </li>
