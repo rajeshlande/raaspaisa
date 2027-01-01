@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { BudgetsCard } from '../components/BudgetsCard';
-import { accountLabel } from '../lib/accounts';
+import { AccountMini } from '../components/AccountMini';
 import { CalendarDays, Plus } from 'lucide-react';
 import { useAccounts, useCategories, useSubscriptions, useTransactionsSince } from '../hooks/data';
 import { daysUntil, totalOf } from '../lib/subscriptions';
@@ -155,7 +155,7 @@ export function Dashboard() {
   const incomeCount = inPeriod.filter((t) => t.kind === 'income' && !isOffset(t)).length;
   const offsetCount = inPeriod.filter((t) => isOffset(t)).length;
   const expenseCount = inPeriod.filter((t) => t.kind === 'expense').length;
-  const accountName = (id: string) => { const a = (accounts.data ?? []).find((x) => x.id === id); return a ? accountLabel(a) : ''; };
+  const accountName = (id: string) => { const a = (accounts.data ?? []).find((x) => x.id === id); return a ? <AccountMini account={a} /> : null; };
 
   return (
     <section className="mx-auto w-full max-w-[1600px] space-y-5 p-4 md:p-8 xl:px-10">
@@ -330,7 +330,7 @@ export function Dashboard() {
                     <p className="truncate font-medium">{t.note || label}</p>
                     <p className="truncate text-gray-600">{shortDate(t.occurred_on)} · {accountName(t.account_id)} · {label}</p>
                   </div>
-                  <span className={`shrink-0 tabular-nums font-medium ${t.kind === 'income' ? 'text-green-700' : ''}`}>{sign}{formatINR(Number(t.amount))}</span>
+                  <span className={`shrink-0 tabular-nums font-medium ${t.kind === 'income' ? 'text-green-700' : t.kind === 'expense' ? 'text-red-700' : 'text-blue-700'}`}>{sign}{formatINR(Number(t.amount))}</span>
                 </li>
               );
             })}

@@ -30,7 +30,8 @@ export default defineConfig(({ mode, command }) => {
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // Prompt, not autoUpdate: a new version waits until the user chooses to update (see UpdatePrompt).
+      registerType: 'prompt',
       includeAssets: ['favicon-32.png', 'favicon-64.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'],
       manifest: {
         name: 'Raas Paisa',

@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './hooks/auth';
 import { App } from './App';
 import { PullToRefresh } from './components/PullToRefresh';
+import { UpdatePrompt } from './components/UpdatePrompt';
 import { applyAppearance } from './lib/appearance';
 import './index.css';
 
@@ -19,6 +20,7 @@ createRoot(document.getElementById('root')!).render(
         <BrowserRouter>
           <PullToRefresh />
           <App />
+          <UpdatePrompt />
         </BrowserRouter>
       </AuthProvider>
     </QueryClientProvider>

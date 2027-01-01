@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.20.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.26.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -939,3 +939,75 @@ begin
 end $$;
 
 insert into public.schema_version (version) values ('0.20.0') on conflict do nothing;
+
+-- Needs, wants and savings (0.21.0). A main expense category can be a Need, a Want or Savings / investment.
+-- Subcategories use their main category's bucket. Null means no bucket.
+alter table public.categories add column if not exists bucket text;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'categories_bucket_check') then
+    alter table public.categories add constraint categories_bucket_check
+      check (bucket is null or bucket in ('need', 'want', 'savings'));
+  end if;
+end $$;
+
+insert into public.schema_version (version) values ('0.21.0') on conflict do nothing;
+
+-- Credit card co-brand partner and a wider colour palette (0.22.0).
+-- Statement and due dates are now calculated from billing_day and due_day, so statement_date is no longer written.
+alter table public.accounts add column if not exists cobrand_partner text;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'accounts_cobrand_partner_check') then
+    alter table public.accounts add constraint accounts_cobrand_partner_check
+      check (cobrand_partner is null or char_length(cobrand_partner) <= 60);
+  end if;
+end $$;
+
+alter table public.accounts drop constraint if exists accounts_card_colour_check;
+alter table public.accounts add constraint accounts_card_colour_check
+  check (card_colour in ('blue', 'navy', 'teal', 'green', 'olive', 'yellow', 'orange', 'red', 'rose', 'pink', 'violet', 'purple', 'brown', 'graphite', 'silver'));
+
+insert into public.schema_version (version) values ('0.22.0') on conflict do nothing;
+
+-- Share a bank's credit limit (0.23.0). On by default. A card with this off keeps its own limit.
+alter table public.accounts add column if not exists share_limit boolean not null default true;
+
+insert into public.schema_version (version) values ('0.23.0') on conflict do nothing;
+
+-- Annual maintenance charge (AMC) for credit cards (0.24.0).
+-- amc_amount is the yearly charge as entered (including GST). amc_date is the renewal date; the year is ignored.
+-- amc_waiver_spend is the spend in a cycle that waives the AMC. Null means no spend waiver.
+alter table public.accounts add column if not exists amc_amount numeric(14,2);
+alter table public.accounts add column if not exists amc_date date;
+alter table public.accounts add column if not exists amc_waiver_spend numeric(14,2);
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'accounts_amc_amount_check') then
+    alter table public.accounts add constraint accounts_amc_amount_check check (amc_amount is null or amc_amount >= 0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'accounts_amc_waiver_spend_check') then
+    alter table public.accounts add constraint accounts_amc_waiver_spend_check check (amc_waiver_spend is null or amc_waiver_spend >= 0);
+  end if;
+end $$;
+
+insert into public.schema_version (version) values ('0.24.0') on conflict do nothing;
+
+-- AMC before GST plus GST percent (0.25.0). amc_amount is now the fee before GST; the total is amc_amount * (1 + amc_gst_percent / 100).
+-- Existing rows default to 0 because their amc_amount already includes GST.
+alter table public.accounts add column if not exists amc_gst_percent numeric(5,2) not null default 0;
+
+insert into public.schema_version (version) values ('0.25.0') on conflict do nothing;
+
+-- Free trials for subscriptions (0.26.0). A trial has an end date and may have no price yet.
+-- Outside a trial the price must be above zero, as before.
+alter table public.subscriptions add column if not exists trial_ends_on date;
+alter table public.subscriptions drop constraint if exists subscriptions_base_amount_check;
+alter table public.subscriptions add constraint subscriptions_base_amount_check
+  check (base_amount >= 0 and (base_amount > 0 or trial_ends_on is not null));
+
+insert into public.schema_version (version) values ('0.26.0') on conflict do nothing;
+

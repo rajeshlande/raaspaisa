@@ -306,9 +306,13 @@ export function lendingDoc(rows: LoanRowView[], today: string): ReportDoc {
 
 // ---- Accounts --------------------------------------------------------------------------------
 
+/** Order in which accounts are grouped, on screen and in exports. */
+export const ACCOUNT_KIND_ORDER: Account['kind'][] = ['bank', 'cash', 'wallet', 'credit_card', 'investment', 'other'];
+
 export interface AccountRowView { id: string; label: string; kindName: string; bank: string; digits: string; balance: number; kind: Account['kind'] }
 
 export function accountRows(accounts: Account[], totals: TxSummaryRow[], accountId: string): AccountRowView[] {
+  const rank = (k: Account['kind']) => ACCOUNT_KIND_ORDER.indexOf(k);
   return accounts
     .filter((a) => accountId === ALL_ACCOUNTS || a.id === accountId)
     .map((a) => {
@@ -323,7 +327,8 @@ export function accountRows(accounts: Account[], totals: TxSummaryRow[], account
         balance: round2(Number(a.opening_balance) + movement),
         kind: a.kind,
       };
-    });
+    })
+    .sort((x, y) => rank(x.kind) - rank(y.kind));
 }
 
 function kindLabel2(kind: Account['kind']): string {

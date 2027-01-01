@@ -1,10 +1,10 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
-import { accountLabel } from '../lib/accounts';
+import { AccountMini, accountOptions } from '../components/AccountMini';
+import { LogoPicker } from '../components/LogoPicker';
 import {
   useAccountTotals, useAccounts, useCreateMutation, useDeleteMutation, useInvestments, useTransactionsSince, useUpdateMutation,
-  type Investment, type InvestmentKind, type InvestmentStatus,
-} from '../hooks/data';
+  type Investment, type InvestmentKind, type InvestmentStatus, type Account } from '../hooks/data';
 import { formatINR } from '../lib/format';
 import { todayISO } from '../lib/dates';
 import { PREF_KEYS, usePref } from '../hooks/prefs';
@@ -55,7 +55,7 @@ export function Investments() {
   const maturing = active.filter((i) => i.maturity_on && daysBetween(today, i.maturity_on) >= 0 && daysBetween(today, i.maturity_on) <= 90).length;
   const counts = (g: 'all' | InvestmentGroup) => active.filter((i) => g === 'all' || groupOf(i.kind) === g).length;
   const shown = list.filter((i) => (showClosed || i.status === 'active') && (group === 'all' || groupOf(i.kind) === group));
-  const accountName = (id: string | null) => { const a = (accounts.data ?? []).find((x) => x.id === id); return a ? accountLabel(a) : ''; };
+  const accountName = (id: string | null) => { const a = (accounts.data ?? []).find((x) => x.id === id); return a ? <AccountMini account={a} /> : null; };
 
   return (
     <Page
@@ -194,7 +194,7 @@ function EmergencyFundCard({ accounts, totals, txs, today, loading }: {
 }
 
 function InvestmentRow({ inv, accounts, accountName, today }: {
-  inv: Investment; accounts: { id: string; name: string }[]; accountName: string; today: string;
+  inv: Investment; accounts: Account[]; accountName: ReactNode; today: string;
 }) {
   const [panel, setPanel] = useState<null | 'value' | 'edit'>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -214,7 +214,7 @@ function InvestmentRow({ inv, accounts, accountName, today }: {
         <div className="min-w-0">
           <p className="truncate font-medium">{inv.name}{inv.symbol ? <span className="font-normal text-gray-600"> · {inv.symbol}</span> : null}</p>
           <p className="truncate text-sm text-gray-600">
-            {kindLabel(inv.kind)}{accountName ? ` · ${accountName}` : ''}{inv.rate !== null ? ` · ${Number(inv.rate)}% a year` : ''}
+            {kindLabel(inv.kind)}{accountName ? <> · {accountName}</> : null}{inv.rate !== null ? ` · ${Number(inv.rate)}% a year` : ''}
           </p>
           {inv.status === 'active' && maturityDays !== null && (
             <p className={`text-sm ${maturityDays < 0 ? 'font-medium text-red-700' : maturityDays <= 90 ? 'text-amber-800' : 'text-gray-600'}`}>
@@ -295,7 +295,7 @@ function ValueForm({ inv, onDone }: { inv: Investment; onDone: () => void }) {
 
 function InvestmentForm({ initial, accounts, onSubmit, busy, error, submitLabel, onCancel }: {
   initial?: Investment;
-  accounts: { id: string; name: string }[];
+  accounts: Account[];
   onSubmit: (v: InvestmentValues) => void;
   busy: boolean;
   error: unknown;
@@ -364,10 +364,7 @@ function InvestmentForm({ initial, accounts, onSubmit, busy, error, submitLabel,
       </Field>
       <Field label="Symbol or code (optional)"><Input value={symbol} onChange={(e) => setSymbol(e.target.value)} maxLength={40} placeholder="Ticker, ISIN or scheme code" /></Field>
       <Field label="Held in (optional)">
-        <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-          <option value="">Not set</option>
-          {accounts.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
-        </Select>
+        <LogoPicker label="Held in" value={accountId} placeholder="Not set" onChange={setAccountId} options={[{ id: '', text: 'Not set', content: <span>Not set</span> }, ...accountOptions(accounts)]} />
       </Field>
       <Field label="Amount invested (₹)"><Input type="number" step="0.01" min="0" value={invested} onChange={(e) => setInvested(e.target.value)} required /></Field>
       <Field label="Units (shares, units or grams)"><Input type="number" step="0.0001" min="0" value={units} onChange={(e) => setUnits(e.target.value)} /></Field>

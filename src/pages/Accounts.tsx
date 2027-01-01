@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { Banknote, CreditCard, Landmark, Plus, Smartphone, TrendingUp, Trash2, Wallet, X, Pencil, type LucideIcon } from 'lucide-react';
 import {
   useAccountTotals, useAccounts, useCreateMutation, useDeleteMutation, useUpdateMutation,
@@ -7,8 +8,9 @@ import {
 import { formatINR } from '../lib/format';
 import { balanceDelta } from '../lib/finance';
 import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
+import { NetworkMark } from '../components/NetworkMark';
 import { AccountLogo, BankFields, cleanOptional, takesBank, takesDigits, takesNetwork, takesType } from '../components/AccountParts';
-import { accountTypeLabel, cleanDigits } from '../lib/accounts';
+import { ACCOUNT_TYPES, accountTypeLabel, cleanDigits } from '../lib/accounts';
 
 const KINDS: { value: AccountKind; label: string; icon: LucideIcon }[] = [
   { value: 'bank', label: 'Bank', icon: Landmark },
@@ -43,11 +45,30 @@ export function Accounts() {
     return map;
   }, [totals.data]);
 
-  const grandTotal = (accounts.data ?? []).reduce(
-    (s, a) => s + Number(a.opening_balance) + (balances.get(a.id)?.balance ?? 0),
-    0,
-  );
+  const balanceOf = (a: Account) => Number(a.opening_balance) + (balances.get(a.id)?.balance ?? 0);
+  // A credit card counts as what it owes (never a credit), the same as the Credit cards screen.
+  const owedOf = (a: Account) => Math.max(0, -balanceOf(a));
+  const totalOf = (a: Account) => (a.kind === 'credit_card' ? -owedOf(a) : balanceOf(a));
+  const grandTotal = (accounts.data ?? []).reduce((s, a) => s + totalOf(a), 0);
   const count = accounts.data?.length ?? 0;
+
+  // One section per kind, in KINDS order. Empty kinds are left out.
+  const groups = KINDS.map((k) => {
+    const list = (accounts.data ?? []).filter((a) => a.kind === k.value);
+    return { kind: k, list, total: list.reduce((sum, a) => sum + totalOf(a), 0) };
+  }).filter((g) => g.list.length > 0);
+  // Bank accounts are split again by account type. Accounts with no known type go last.
+  const typeGroups = (list: Account[]) => {
+    const known = new Set<string>(ACCOUNT_TYPES.map((t) => t.value));
+    return [
+      ...ACCOUNT_TYPES.map((t) => ({
+        key: t.value,
+        label: t.label,
+        list: list.filter((a) => a.account_type === t.value),
+      })),
+      { key: 'none', label: 'No type set', list: list.filter((a) => !a.account_type || !known.has(a.account_type)) },
+    ].filter((g) => g.list.length > 0);
+  };
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -101,20 +122,72 @@ export function Accounts() {
         {accounts.data?.length === 0 && !open && <Empty>No accounts yet. Add a bank, cash, or wallet account to start.</Empty>}
 
         {count > 0 && (
-          <Card className="p-0">
-            <ul className="divide-y divide-gray-200">
-              {accounts.data?.map((a) => (
-                <AccountRow key={a.id} account={a} balance={Number(a.opening_balance) + (balances.get(a.id)?.balance ?? 0)} txCount={balances.get(a.id)?.count ?? 0} />
-              ))}
-            </ul>
-            <div className="flex items-center justify-between gap-4 border-t border-gray-200 px-4 py-4 sm:px-5">
+          <>
+            {groups.map((g) => {
+              const Icon = g.kind.icon;
+              const row = (a: Account) => (a.kind === 'credit_card'
+                ? <CreditCardRow key={a.id} account={a} owed={owedOf(a)} txCount={balances.get(a.id)?.count ?? 0} />
+                : <AccountRow key={a.id} account={a} balance={balanceOf(a)} txCount={balances.get(a.id)?.count ?? 0} />);
+              return (
+                <Card key={g.kind.value} className="p-0">
+                  <div className="flex items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 sm:px-5">
+                    <h3 className="flex items-center gap-2 font-medium">
+                      <Icon size={18} aria-hidden="true" className="text-gray-600" />
+                      {g.kind.label}
+                      <span className="text-sm font-normal text-gray-600">({g.list.length})</span>
+                    </h3>
+                    <p className="font-medium tabular-nums">{formatINR(g.total)}</p>
+                  </div>
+                  {takesType(g.kind.value) ? (
+                    typeGroups(g.list).map((tg) => (
+                      <div key={tg.key}>
+                        <p className="bg-gray-50 px-4 py-2 text-xs font-medium text-gray-600 sm:px-5">{tg.label} ({tg.list.length})</p>
+                        <ul className="divide-y divide-gray-200">{tg.list.map(row)}</ul>
+                      </div>
+                    ))
+                  ) : (
+                    <ul className="divide-y divide-gray-200">{g.list.map(row)}</ul>
+                  )}
+                </Card>
+              );
+            })}
+            <Card className="flex items-center justify-between gap-4 p-4 sm:px-5">
               <p className="font-medium">Total balance</p>
               <p className="text-lg font-medium tabular-nums">{formatINR(grandTotal)}</p>
-            </div>
-          </Card>
+            </Card>
+          </>
         )}
       </section>
     </Page>
+  );
+}
+
+/** A credit card on Accounts: same figures as the Credit cards screen. Editing happens there. */
+function CreditCardRow({ account, owed, txCount }: { account: Account; owed: number; txCount: number }) {
+  const limit = account.credit_limit ? Number(account.credit_limit) : null;
+  return (
+    <li className="flex items-center gap-3 p-4 sm:gap-4 sm:px-5">
+      <AccountLogo account={account} Icon={CreditCard} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium">{account.name}</p>
+        <p className="flex min-w-0 items-center gap-1.5 text-sm text-gray-600">
+          {account.bank ? <span className="truncate">{account.bank}</span> : null}
+          {account.bank && (account.card_network || account.last_digits) ? <span aria-hidden="true">·</span> : null}
+          <NetworkMark network={account.card_network} />
+          {account.last_digits ? <span className="shrink-0 tabular-nums">··{account.last_digits}</span> : null}
+          <span aria-hidden="true">·</span>
+          <span className="shrink-0">{txCount} transaction{txCount === 1 ? '' : 's'}</span>
+        </p>
+        <p className="mt-1 text-sm text-gray-600 md:hidden">Owed {formatINR(owed)}{limit ? ` of ${formatINR(limit)}` : ''}</p>
+      </div>
+      <div className="hidden shrink-0 text-right md:block md:w-48">
+        <p className="font-medium tabular-nums">Owed {formatINR(owed)}</p>
+        <p className="text-xs text-gray-600">{limit ? `Limit ${formatINR(limit)}` : 'Limit not set'}</p>
+      </div>
+      <Link to="/credit-cards" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-900 hover:bg-gray-50" aria-label={`Edit ${account.name} on the Credit cards screen`}>
+        <Pencil size={16} aria-hidden="true" />Edit
+      </Link>
+    </li>
   );
 }
 

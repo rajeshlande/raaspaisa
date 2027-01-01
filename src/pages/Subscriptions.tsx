@@ -1,10 +1,10 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
-import { accountLabel } from '../lib/accounts';
+import { AccountMini, accountOptions } from '../components/AccountMini';
+import { LogoPicker } from '../components/LogoPicker';
 import {
   useAccounts, useCreateMutation, useDeleteMutation, useLinkRenewal, useRecordRenewal, useSubscriptions,
-  useTransactionsSince, useUpdateMutation, type Cycle, type Subscription, type SubscriptionCategory, type SubscriptionStatus,
-} from '../hooks/data';
+  useTransactionsSince, useUpdateMutation, type Cycle, type Subscription, type SubscriptionCategory, type SubscriptionStatus, type Account } from '../hooks/data';
 import { formatINR } from '../lib/format';
 import { todayISO } from '../lib/dates';
 import {
@@ -13,6 +13,7 @@ import {
 import { Button, Card, Empty, ErrorText, Field, Input, ListSkeleton, Page, Select } from '../components/ui';
 
 export interface SubscriptionValues {
+  trial_ends_on: string | null;
   name: string;
   provider: string | null;
   category: SubscriptionCategory;
@@ -58,7 +59,7 @@ export function Subscriptions() {
     cancelled: list.filter((s) => s.status === 'cancelled').length,
   };
   const shown = list.filter((s) => s.status === tab && (category === 'all' || s.category === category));
-  const accountName = (id: string | null) => { const a = (accounts.data ?? []).find((x) => x.id === id); return a ? accountLabel(a) : ''; };
+  const accountName = (id: string | null) => { const a = (accounts.data ?? []).find((x) => x.id === id); return a ? <AccountMini account={a} /> : null; };
 
   function onCreate(v: SubscriptionValues) {
     create.mutate({ ...v, status: 'active' }, { onSuccess: () => setOpen(false) });
@@ -153,8 +154,8 @@ function Stat({ label, value, sub }: { label: string; value: string; sub: string
 
 function SubscriptionRow({ sub, accounts, accountName, transactions, today }: {
   sub: Subscription;
-  accounts: { id: string; name: string }[];
-  accountName: string;
+  accounts: Account[];
+  accountName: ReactNode;
   transactions: Parameters<typeof suggestMatches>[1];
   today: string;
 }) {
@@ -165,8 +166,11 @@ function SubscriptionRow({ sub, accounts, accountName, transactions, today }: {
   const matches = useMemo(() => suggestMatches(sub, transactions), [sub, transactions]);
   const total = totalOf(sub);
   const days = daysUntil(today, sub.next_due);
+  const trialLeft = sub.trial_ends_on ? daysUntil(today, sub.trial_ends_on) : null;
+  const trialEnded = trialLeft !== null && trialLeft < 0;
   const dueText = sub.status !== 'active'
     ? 'Not renewing'
+    : total === 0 && trialEnded ? 'Trial ended. Add the price to renew.'
     : days < 0 ? `Overdue since ${fmtDate(sub.next_due)}`
     : days === 0 ? 'Due today'
     : `Due ${fmtDate(sub.next_due)} (in ${days} day${days === 1 ? '' : 's'})`;
@@ -181,11 +185,12 @@ function SubscriptionRow({ sub, accounts, accountName, transactions, today }: {
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 px-4 py-4 sm:px-5">
         <div className="min-w-0">
           <p className="truncate font-medium">{sub.name}{sub.provider ? <span className="font-normal text-gray-600"> · {sub.provider}</span> : null}</p>
-          <p className="truncate text-sm text-gray-600">{categoryLabel(sub.category)} · {cycleLabel(sub.cycle)}{accountName ? ` · ${accountName}` : ''}</p>
+          <p className="truncate text-sm text-gray-600">{categoryLabel(sub.category)} · {cycleLabel(sub.cycle)}{accountName ? <> · {accountName}</> : null}</p>
           <p className={`text-sm ${dueTone}`}>{dueText}</p>
+          {sub.trial_ends_on ? <p className="text-sm text-gray-600">{trialEnded ? `Trial ended ${fmtDate(sub.trial_ends_on)}` : `Free trial until ${fmtDate(sub.trial_ends_on)}`}</p> : null}
         </div>
         <div className="text-right">
-          <p className="font-medium tabular-nums">{formatINR(total)}</p>
+          <p className="font-medium tabular-nums">{total === 0 && sub.trial_ends_on ? 'Free' : formatINR(total)}</p>
           {Number(sub.gst_amount) > 0 && (
             <p className="text-xs text-gray-600 tabular-nums">{formatINR(Number(sub.base_amount))} + {formatINR(Number(sub.gst_amount))} GST</p>
           )}
@@ -231,7 +236,7 @@ function SubscriptionRow({ sub, accounts, accountName, transactions, today }: {
   );
 }
 
-function RecordPayment({ sub, accounts, onDone }: { sub: Subscription; accounts: { id: string; name: string }[]; onDone: () => void }) {
+function RecordPayment({ sub, accounts, onDone }: { sub: Subscription; accounts: Account[]; onDone: () => void }) {
   const record = useRecordRenewal();
   const [accountId, setAccountId] = useState(sub.account_id ?? '');
   const [amount, setAmount] = useState(String(totalOf(sub)));
@@ -254,10 +259,7 @@ function RecordPayment({ sub, accounts, onDone }: { sub: Subscription; accounts:
     <form onSubmit={onSubmit} className="grid gap-3 rounded-lg bg-gray-50 p-4 sm:grid-cols-2">
       <p className="text-sm text-gray-600 sm:col-span-2">Adds an expense for this payment and moves the due date to {fmtDate(addCycle(sub.next_due, sub.cycle))}.</p>
       <Field label="Paid from">
-        <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-          <option value="">Choose one</option>
-          {accounts.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
-        </Select>
+        <LogoPicker label="Paid from" value={accountId} placeholder="Choose one" onChange={setAccountId} options={[{ id: '', text: 'Choose one', content: <span>Choose one</span> }, ...accountOptions(accounts)]} />
       </Field>
       <Field label="Amount paid (₹, incl. GST)"><Input type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
       <Field label="Date paid"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
@@ -310,7 +312,7 @@ function Matches({ sub, matches, onDone }: { sub: Subscription; matches: Paramet
   );
 }
 
-function EditSubscription({ sub, accounts, onDone }: { sub: Subscription; accounts: { id: string; name: string }[]; onDone: () => void }) {
+function EditSubscription({ sub, accounts, onDone }: { sub: Subscription; accounts: Account[]; onDone: () => void }) {
   const update = useUpdateMutation<Record<string, unknown>>('subscriptions', ['subscriptions']);
   return (
     <div className="rounded-lg bg-gray-50 p-4">
@@ -329,7 +331,7 @@ function EditSubscription({ sub, accounts, onDone }: { sub: Subscription; accoun
 
 function SubscriptionForm({ initial, accounts, onSubmit, busy, error, submitLabel, onCancel }: {
   initial?: Subscription;
-  accounts: { id: string; name: string }[];
+  accounts: Account[];
   onSubmit: (v: SubscriptionValues) => void;
   busy: boolean;
   error: unknown;
@@ -346,6 +348,8 @@ function SubscriptionForm({ initial, accounts, onSubmit, busy, error, submitLabe
   const [accountId, setAccountId] = useState(initial?.account_id ?? '');
   const [cancelBy, setCancelBy] = useState(initial?.cancel_by ?? '');
   const [notes, setNotes] = useState(initial?.notes ?? '');
+  const [trial, setTrial] = useState(!!initial?.trial_ends_on);
+  const [trialEnds, setTrialEnds] = useState(initial?.trial_ends_on ?? '');
   const [localError, setLocalError] = useState<string | null>(null);
   const baseNum = Number(base);
   const gstNum = Number(gst || 0);
@@ -353,17 +357,22 @@ function SubscriptionForm({ initial, accounts, onSubmit, busy, error, submitLabe
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!(baseNum > 0)) return setLocalError('Enter the price before GST.');
+    if (trial) {
+      if (!trialEnds) return setLocalError('Enter the day the free trial ends.');
+    } else if (!(baseNum > 0)) {
+      return setLocalError('Enter the price before GST.');
+    }
     if (!(gstNum >= 0)) return setLocalError('GST cannot be negative.');
     setLocalError(null);
     onSubmit({
+      trial_ends_on: trial ? trialEnds : null,
       name: name.trim(),
       provider: provider.trim() || null,
       category,
       cycle,
       base_amount: round2(baseNum),
       gst_amount: round2(gstNum),
-      next_due: nextDue,
+      next_due: trial ? trialEnds : nextDue,
       account_id: accountId || null,
       cancel_by: cancelBy || null,
       notes: notes.trim() || null,
@@ -384,7 +393,7 @@ function SubscriptionForm({ initial, accounts, onSubmit, busy, error, submitLabe
           {CYCLES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
         </Select>
       </Field>
-      <Field label="Price before GST (₹)"><Input type="number" step="0.01" min="0.01" value={base} onChange={(e) => setBase(e.target.value)} required /></Field>
+      <Field label={trial ? 'Price before GST (₹), optional during trial' : 'Price before GST (₹)'}><Input type="number" step="0.01" min={trial ? '0' : '0.01'} value={base} onChange={(e) => setBase(e.target.value)} required={!trial} /></Field>
       <div className="grid gap-2">
         <Field label="GST (₹)"><Input type="number" step="0.01" min="0" value={gst} onChange={(e) => setGst(e.target.value)} /></Field>
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-600">
@@ -394,12 +403,17 @@ function SubscriptionForm({ initial, accounts, onSubmit, busy, error, submitLabe
           </Button>
         </div>
       </div>
-      <Field label="Next renewal"><Input type="date" value={nextDue} onChange={(e) => setNextDue(e.target.value)} required /></Field>
+      <label className="flex min-h-11 items-center gap-3 text-sm text-gray-900 sm:col-span-2">
+        <input type="checkbox" checked={trial} onChange={(e) => setTrial(e.target.checked)} className="size-5 accent-gray-900" />
+        This is a free trial
+      </label>
+      {trial ? (
+        <Field label="Trial ends on"><Input type="date" value={trialEnds} onChange={(e) => setTrialEnds(e.target.value)} required /></Field>
+      ) : (
+        <Field label="Next renewal"><Input type="date" value={nextDue} onChange={(e) => setNextDue(e.target.value)} required /></Field>
+      )}
       <Field label="Paid from (optional)">
-        <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-          <option value="">Not set</option>
-          {accounts.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
-        </Select>
+        <LogoPicker label="Paid from (optional)" value={accountId} placeholder="Not set" onChange={setAccountId} options={[{ id: '', text: 'Not set', content: <span>Not set</span> }, ...accountOptions(accounts)]} />
       </Field>
       <Field label="Cancel by (optional)"><Input type="date" value={cancelBy} onChange={(e) => setCancelBy(e.target.value)} /></Field>
       <Field label="Notes (optional)"><Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={200} placeholder="Annual plan, shared with family" /></Field>

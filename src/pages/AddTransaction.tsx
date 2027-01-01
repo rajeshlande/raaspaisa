@@ -10,6 +10,10 @@ import { USAGE_FIELDS, sortByUsage } from '../lib/usage';
 import { useRecordUsage, useUsage } from '../hooks/usage';
 import { Button, Chip, ErrorText, Field, Input, Segmented, ListSkeleton, Select } from '../components/ui';
 import { parseMessage } from '../lib/parseMessage';
+import { CategoryCombobox, type CategoryOption } from '../components/CategoryCombobox';
+import { LogoPicker } from '../components/LogoPicker';
+import { AccountMini } from '../components/AccountMini';
+import { PaymentMarks } from '../components/PaymentMarks';
 
 type EntryKind = TxKind | 'transfer';
 
@@ -65,6 +69,17 @@ export function AddTransaction() {
   const sortedAccounts = sortByUsage(accounts.data ?? [], (a) => a.id, accountUsage);
   const sortedToAccounts = sortByUsage(accounts.data ?? [], (a) => a.id, toAccountUsage);
   const sortedCategories = sortByUsage(kindCategories, (c) => c.id, categoryUsage);
+  const categoryOptions = useMemo<CategoryOption[]>(() => [
+    { id: '', label: 'Uncategorised', search: 'uncategorised' },
+    ...sortedCategories.map((c) => {
+      const parent = c.parent_id ? kindCategories.find((k) => k.id === c.parent_id)?.name ?? '' : '';
+      return {
+        id: c.id,
+        label: parent ? `${parent} › ${c.name}` : c.name,
+        search: `${c.name} ${parent}`.toLowerCase(),
+      };
+    }),
+  ], [sortedCategories, kindCategories]);
   const sortedMethods = sortByUsage(paymentMethods.data ?? [], (m) => m.id, methodUsage);
   const noteOptions = useMemo(() => suggestNotes(history.data ?? [], kind, null, 100), [history.data, kind]);
 
@@ -234,12 +249,13 @@ export function AddTransaction() {
             </div>
 
             <Field label={isTransfer ? 'From account' : 'Account'}>
-              <Select value={accountId} onChange={(e) => setAccountId(e.target.value)} required>
-                <option value="" disabled>Choose an account</option>
-                {sortedAccounts.map((a) => (
-                  <option key={a.id} value={a.id}>{accountLabel(a)}</option>
-                ))}
-              </Select>
+              <LogoPicker
+                label={isTransfer ? 'From account' : 'Account'}
+                value={accountId}
+                placeholder="Choose an account"
+                onChange={setAccountId}
+                options={sortedAccounts.map((a) => ({ id: a.id, text: accountLabel(a), content: <AccountMini account={a} /> }))}
+              />
             </Field>
 
             {isTransfer ? (
@@ -247,24 +263,23 @@ export function AddTransaction() {
                 <p className="text-sm text-gray-900">A transfer needs two accounts. Add another on the <Link className="underline" to="/accounts">Accounts</Link> page.</p>
               ) : (
                 <Field label="To account">
-                  <Select value={toAccountId} onChange={(e) => setToAccountId(e.target.value)} required>
-                    <option value="" disabled>Choose an account</option>
-                    {sortedToAccounts.filter((a) => a.id !== accountId).map((a) => (
-                      <option key={a.id} value={a.id}>{accountLabel(a)}</option>
-                    ))}
-                  </Select>
+                  <LogoPicker
+                    label="To account"
+                    value={toAccountId}
+                    placeholder="Choose an account"
+                    onChange={setToAccountId}
+                    options={sortedToAccounts.filter((a) => a.id !== accountId).map((a) => ({ id: a.id, text: accountLabel(a), content: <AccountMini account={a} /> }))}
+                  />
                 </Field>
               )
             ) : (
               <>
-                <Field label="Category">
-                  <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                    <option value="">Uncategorised</option>
-                    {sortedCategories.map((c) => (
-                      <option key={c.id} value={c.id}>{c.parent_id ? `${kindCategories.find((k) => k.id === c.parent_id)?.name ?? ''} › ${c.name}` : c.name}</option>
-                    ))}
-                  </Select>
-                </Field>
+                <CategoryCombobox
+                  label="Category"
+                  value={categoryId}
+                  onChange={setCategoryId}
+                  options={categoryOptions}
+                />
 
                 {kind === 'income' && (
                   <Field label="Reduces the cost of a purchase (optional)">
@@ -284,12 +299,16 @@ export function AddTransaction() {
 
                 {paymentMethods.data && paymentMethods.data.length > 0 && (
                   <Field label="Payment method">
-                    <Select value={paymentMethodId} onChange={(e) => setPaymentMethodId(e.target.value)}>
-                      <option value="">Not set</option>
-                      {sortedMethods.map((m) => (
-                        <option key={m.id} value={m.id}>{m.name}</option>
-                      ))}
-                    </Select>
+                    <LogoPicker
+                      label="Payment method"
+                      value={paymentMethodId}
+                      placeholder="Not set"
+                      onChange={setPaymentMethodId}
+                      options={[
+                        { id: '', text: 'Not set', content: <span>Not set</span> },
+                        ...sortedMethods.map((m) => ({ id: m.id, text: m.name, content: <span className="flex min-w-0 items-center gap-2"><PaymentMarks name={m.name} /><span className="truncate">{m.name}</span></span> })),
+                      ]}
+                    />
                   </Field>
                 )}
               </>

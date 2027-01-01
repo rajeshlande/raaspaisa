@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useAccounts, useAddDraftTransaction, useCategories, useIgnorePendingMessage, useLinkPendingMessage, usePendingMessages, useSavePendingMessage, useTransactions, type MessageDraft, type MessageSource, type PendingMessage } from '../hooks/data';
-import { accountLabel } from '../lib/accounts';
+import { accountOptions } from '../components/AccountMini';
+import { LogoPicker } from '../components/LogoPicker';
 import { formatINR } from '../lib/format';
 import { todayISO } from '../lib/dates';
 import { parseMessage } from '../lib/parseMessage';
@@ -145,7 +146,7 @@ export function Inbox() {
                       <p className="truncate font-medium">{m.draft.merchant ?? (m.draft.kind === 'income' ? 'Income' : 'Expense')}</p>
                       <p className="truncate text-sm text-gray-600">{shortDate(m.draft.date)} · {m.source === 'sms' ? 'SMS' : 'Email'}{m.draft.last4 ? ` · ••${m.draft.last4}` : ''}</p>
                     </div>
-                    <span className={`shrink-0 tabular-nums ${m.draft.kind === 'income' ? 'font-medium text-green-700' : 'font-medium'}`}>
+                    <span className={`shrink-0 tabular-nums font-medium ${m.draft.kind === 'income' ? 'text-green-700' : 'text-red-700'}`}>
                       {m.draft.kind === 'income' ? '+' : '−'}{m.draft.amount === null ? '—' : formatINR(m.draft.amount)}
                     </span>
                   </button>
@@ -239,10 +240,7 @@ function MessageDetail({ message }: { message: PendingMessage }) {
             <Field label="Date"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
             <Field label="Merchant or note"><Input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></Field>
             <Field label="Account">
-              <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-                <option value="">Choose an account</option>
-                {(accounts.data ?? []).map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
-              </Select>
+              <LogoPicker label="Account" value={accountId} placeholder="Choose an account" onChange={setAccountId} options={accountOptions(accounts.data ?? [])} />
             </Field>
             <Field label="Category">
               <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>

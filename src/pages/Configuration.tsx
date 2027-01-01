@@ -1,10 +1,15 @@
-import { useState, type FormEvent } from 'react';
-import { CornerDownRight, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { useMemo, useState, type FormEvent } from 'react';
+import { ChevronDown, ChevronRight, CornerDownRight, Pencil, Plus, Trash2, X } from 'lucide-react';
 import {
   useAddPaymentMethod, useCategories, useCreateMutation, useDeleteMutation, usePaymentMethods, useUpdateMutation,
-  type Category, type PaymentMethod, type TxKind,
+  type Category, type CategoryBucket, type PaymentMethod, type TxKind,
 } from '../hooks/data';
 import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
+import { BUCKETS } from '../lib/buckets';
+import { CategoryCombobox, type CategoryOption } from '../components/CategoryCombobox';
+import { PaymentMarks } from '../components/PaymentMarks';
+
+const BUCKET_CHOICES = [{ value: '' as const, label: 'None' }, ...BUCKETS.map((b) => ({ value: b.value, label: b.short }))];
 
 export function Configuration() {
   return (
@@ -47,24 +52,44 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
   const [open, setOpen] = useState(false);
   const [parentId, setParentId] = useState<string>(''); // '' means a main category
   const [name, setName] = useState('');
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({}); // groups start closed
+  const [bucket, setBucket] = useState<CategoryBucket | ''>('');
 
   const all = (categories.data ?? []).filter((c) => c.kind === kind);
   const mains = all.filter((c) => !c.parent_id);
   const childrenOf = (id: string) => all.filter((c) => c.parent_id === id);
+  const parentOptions = useMemo<CategoryOption[]>(() => [
+    { id: '', label: 'Main category', search: 'main category' },
+    ...mains.map((m) => ({ id: m.id, label: m.name, search: m.name.toLowerCase() })),
+  ], [mains]);
+  const trimmedName = name.trim();
+  // The database allows one name per kind, so check before saving.
+  const duplicate = trimmedName !== '' && all.some((c) => c.name.toLowerCase() === trimmedName.toLowerCase());
+  const parentName = parentId ? mains.find((m) => m.id === parentId)?.name ?? '' : '';
 
   function openFor(parent: string) {
     setParentId(parent);
     setName('');
+    setBucket('');
     setOpen(true);
+    if (parent) setExpanded((e) => ({ ...e, [parent]: true }));
+  }
+
+  function toggleGroup(id: string) {
+    setExpanded((e) => ({ ...e, [id]: !e[id] }));
   }
 
   function onAdd(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmedName || duplicate) return;
     create.mutate(
-      { name: trimmed, kind, parent_id: parentId || null },
-      { onSuccess: () => { setOpen(false); setName(''); setParentId(''); } },
+      { name: trimmedName, kind, parent_id: parentId || null, bucket: kind === 'expense' && !parentId ? bucket || null : null },
+      {
+        onSuccess: () => {
+          if (parentId) setExpanded((e) => ({ ...e, [parentId]: true })); // show the new subcategory
+          setOpen(false); setName(''); setParentId(''); setBucket('');
+        },
+      },
     );
   }
 
@@ -76,50 +101,75 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
     >
       {open && (
         <form onSubmit={onAdd} className="grid gap-4">
-          <ChipGroup
-            label="Goes under"
-            options={[{ value: '', label: 'Main category' }, ...mains.map((m) => ({ value: m.id, label: m.name }))]}
-            value={parentId}
-            onChange={setParentId}
-          />
+          <p className="text-sm text-gray-600">
+            {parentId ? <>Adding a subcategory under <span className="font-medium text-gray-900">{parentName}</span>.</> : 'Adding a main category.'}
+          </p>
+          <CategoryCombobox label="Goes under" options={parentOptions} value={parentId} onChange={setParentId} />
+          {kind === 'expense' && !parentId && (
+            <ChipGroup
+              label="Bucket (main category)"
+              options={BUCKET_CHOICES}
+              value={bucket}
+              onChange={setBucket}
+            />
+          )}
+          {kind === 'expense' && parentId && (
+            <p className="text-sm text-gray-600">Subcategories use their main category's bucket.</p>
+          )}
           <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
             <Field label="Name">
-              <Input name="name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'income' ? 'Freelance' : 'Vegetables'} />
+              <Input name="name" required maxLength={60} autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'income' ? 'Freelance' : 'Vegetables'} aria-invalid={duplicate || undefined} />
             </Field>
-            <Button type="submit" disabled={create.isPending}>Save</Button>
+            <Button type="submit" disabled={create.isPending || !trimmedName || duplicate}>{create.isPending ? 'Saving…' : 'Save'}</Button>
           </div>
+          {duplicate && <p role="alert" className="text-sm text-red-700">A {kind} category named “{trimmedName}” already exists.</p>}
           <ErrorText error={create.error} />
         </form>
       )}
       {categories.isLoading && <ListSkeleton rows={3} label="Loading categories" />}
+      <ErrorText error={categories.error} />
       {!categories.isLoading && mains.length === 0 && <Empty>No {kind} categories yet.</Empty>}
       <ul className="divide-y divide-gray-100">
-        {mains.map((m) => (
-          <li key={m.id}>
-            <CategoryRow category={m} canAddChild onAddChild={() => openFor(m.id)} parents={mains} />
-            {childrenOf(m.id).length > 0 && (
-              <ul className="pb-2 pl-6">
-                {childrenOf(m.id).map((c) => (
-                  <li key={c.id}>
-                    <CategoryRow category={c} canAddChild={false} parents={mains} indent />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
+        {mains.map((m) => {
+          const subs = childrenOf(m.id);
+          const isOpen = !!expanded[m.id] && subs.length > 0;
+          return (
+            <li key={m.id}>
+              <CategoryRow
+                category={m}
+                canAddChild
+                onAddChild={() => openFor(m.id)}
+                parents={mains}
+                subCount={subs.length}
+                expanded={isOpen}
+                onToggle={subs.length > 0 ? () => toggleGroup(m.id) : undefined}
+              />
+              {isOpen && (
+                <ul className="pb-2 pl-6" id={`${kind}-group-${m.id}`}>
+                  {subs.map((c) => (
+                    <li key={c.id}>
+                      <CategoryRow category={c} canAddChild={false} parents={mains} indent />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </SectionShell>
   );
 }
 
-function CategoryRow({ category, canAddChild, onAddChild, parents, indent = false }: {
+function CategoryRow({ category, canAddChild, onAddChild, parents, indent = false, subCount = 0, expanded = false, onToggle }: {
   category: Category; canAddChild: boolean; onAddChild?: () => void; parents: Category[]; indent?: boolean;
+  subCount?: number; expanded?: boolean; onToggle?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [name, setName] = useState(category.name);
   const [parent, setParent] = useState<string>(category.parent_id ?? '');
+  const [bucket, setBucket] = useState<CategoryBucket | ''>(category.bucket ?? '');
   const update = useUpdateMutation<Record<string, unknown>>('categories', ['categories']);
   const del = useDeleteMutation('categories', ['categories', 'transactions', 'budgets']);
   const hasChildren = !category.parent_id && parents.some((p) => p.parent_id === category.id);
@@ -128,7 +178,10 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
-    update.mutate({ id: category.id, values: { name: trimmed, parent_id: parent || null } }, { onSuccess: () => setEditing(false) });
+    update.mutate(
+      { id: category.id, values: { name: trimmed, parent_id: parent || null, bucket: category.kind === 'expense' && !parent ? bucket || null : null } },
+      { onSuccess: () => setEditing(false) },
+    );
   }
 
   if (editing) {
@@ -137,6 +190,9 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
       <div className="py-3">
         <form onSubmit={onRename} className="grid gap-3">
           <Field label="Category name"><Input name="name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} /></Field>
+          {category.kind === 'expense' && !parent && (
+            <ChipGroup label="Bucket (main category)" options={BUCKET_CHOICES} value={bucket} onChange={setBucket} />
+          )}
           {!hasChildren && (
             <ChipGroup
               label="Goes under"
@@ -157,8 +213,27 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
     <div className="space-y-2 py-3">
       <div className="flex items-center justify-between gap-3">
         <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
+          {onToggle ? (
+            <Button
+              variant="ghost"
+              className="-ml-2 min-h-11 min-w-11 px-2"
+              onClick={onToggle}
+              aria-expanded={expanded}
+              aria-controls={`${category.kind}-group-${category.id}`}
+              aria-label={`${expanded ? 'Hide' : 'Show'} subcategories of ${category.name}`}
+            >
+              {expanded ? <ChevronDown size={18} aria-hidden="true" /> : <ChevronRight size={18} aria-hidden="true" />}
+            </Button>
+          ) : (
+            !indent && <span aria-hidden="true" className="-ml-2 block size-11 shrink-0" />
+          )}
           {indent && <CornerDownRight size={16} aria-hidden="true" className="shrink-0 text-gray-500" />}
           <span className="truncate">{category.name}</span>
+          {(() => {
+            const b = category.parent_id ? parents.find((p) => p.id === category.parent_id)?.bucket : category.bucket;
+            return b ? <span className="shrink-0 rounded-full border border-gray-300 px-2 text-xs font-normal text-gray-700">{BUCKETS.find((x) => x.value === b)?.short}</span> : null;
+          })()}
+          {subCount > 0 && <span className="shrink-0 text-xs font-normal text-gray-500">({subCount})</span>}
         </span>
         <div className="flex shrink-0 gap-1">
           {canAddChild && onAddChild && (
@@ -211,7 +286,10 @@ function PaymentMethodSection() {
       <ul className="divide-y divide-gray-100">
         {(methods.data ?? []).map((m: PaymentMethod) => (
           <li key={m.id} className="flex items-center justify-between gap-3 py-3">
-            <span className="min-w-0 truncate text-sm font-medium">{m.name}</span>
+            <span className="flex min-w-0 items-center gap-2">
+              <PaymentMarks name={m.name} />
+              <span className="min-w-0 truncate text-sm font-medium">{m.name}</span>
+            </span>
             <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => del.mutate(m.id)} aria-label={`Delete ${m.name}`} disabled={del.isPending}>
               <Trash2 size={18} aria-hidden="true" />
             </Button>

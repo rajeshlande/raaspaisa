@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { accountLabel } from '../lib/accounts';
-import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
-import { useAccounts, useCategories, useDeleteMutation, useTransactions } from '../hooks/data';
+import { AccountMini } from '../components/AccountMini';
+import { PaymentMarks } from '../components/PaymentMarks';
+import { CARD_NETWORKS } from '../lib/banks';
+import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useAccounts, useCategories, useDeleteMutation, usePaymentMethods, useTransactions, type Transaction } from '../hooks/data';
+import { EditTransaction } from '../components/EditTransaction';
 import { formatINR } from '../lib/format';
 import { Button, Card, Empty, Page, ListSkeleton, Select } from '../components/ui';
 
@@ -30,8 +33,20 @@ export function Transactions() {
   const [filter, setFilter] = useState<Filter>('all');
   const [month, setMonth] = useState<string>('all');
   const [page, setPage] = useState(0);
+  const [editing, setEditing] = useState<Transaction | null>(null);
 
-  const accName = (id: string) => { const a = accounts.data?.find((x) => x.id === id); return a ? accountLabel(a) : ''; };
+  const paymentMethods = usePaymentMethods();
+  const findAccount = (id: string) => accounts.data?.find((x) => x.id === id);
+  // Network labels already shown by the account mark on this row, so the payment logo does not repeat them.
+  const shownNetworks = (t: Transaction) => [t.account_id, t.to_account_id].flatMap((id) => {
+    const a = id ? findAccount(id) : undefined;
+    const label = a?.kind === 'credit_card' && a.card_network ? CARD_NETWORKS.find((n) => n.value === a.card_network)?.label : undefined;
+    return label ? [label] : [];
+  });
+  const payName = (id: string | null) => (id ? paymentMethods.data?.find((x) => x.id === id)?.name ?? '' : '');
+  const accNode = (id: string) => { const a = findAccount(id); return a ? <AccountMini account={a} /> : null; };
+  // Amount colour: income green, expense red, transfer blue.
+  const amountClass = (kind: string) => (kind === 'income' ? 'text-green-700' : kind === 'expense' ? 'text-red-700' : 'text-blue-700');
   const catName = (id: string | null) => categories.data?.find((c) => c.id === id)?.name ?? 'Uncategorised';
 
   const all = useMemo(() => txs.data ?? [], [txs.data]);
@@ -85,6 +100,7 @@ export function Transactions() {
 
       {all.length > 0 && (
         <>
+          {editing && <EditTransaction key={editing.id} tx={editing} onDone={() => setEditing(null)} />}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div role="radiogroup" aria-label="Filter by type" className="flex flex-wrap gap-1 rounded-xl bg-gray-100 p-1">
               {FILTERS.map((f) => (
@@ -133,15 +149,25 @@ export function Transactions() {
                       <td className="px-4 py-3 text-gray-600">{t.kind === 'transfer' ? 'Transfer' : catName(t.category_id)}</td>
                       <td className="px-4 py-3 tabular-nums text-gray-600">{t.occurred_on}</td>
                       <td className="px-4 py-3 text-gray-600">
-                        {t.kind === 'transfer' ? `${accName(t.account_id)} → ${accName(t.to_account_id ?? '')}` : accName(t.account_id)}
+                        {t.kind === 'transfer' ? (
+                          <span className="inline-flex max-w-full flex-wrap items-center gap-1">{accNode(t.account_id)}<span aria-hidden="true">→</span>{accNode(t.to_account_id ?? '')}</span>
+                        ) : accNode(t.account_id)}
+                        {payName(t.payment_method_id) ? (
+                          <span className="mt-1 flex items-center gap-1.5 text-xs text-gray-600"><PaymentMarks name={payName(t.payment_method_id)} skip={shownNetworks(t)} /><span className="truncate">{payName(t.payment_method_id)}</span></span>
+                        ) : null}
                       </td>
-                      <td className={`px-4 py-3 text-right font-medium tabular-nums ${t.kind === 'income' ? 'text-green-700' : ''}`}>
+                      <td className={`px-4 py-3 text-right font-medium tabular-nums ${amountClass(t.kind)}`}>
                         {t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatINR(Number(t.amount))}
                       </td>
                       <td className="px-2 py-3">
-                        <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => del.mutate(t.id)} aria-label={`Delete ${t.note || 'transaction'}`}>
-                          <Trash2 size={18} aria-hidden="true" />
-                        </Button>
+                        <div className="flex gap-1">
+                          <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => setEditing(t)} aria-label={`Edit ${t.note || 'transaction'}`}>
+                            <Pencil size={18} aria-hidden="true" />
+                          </Button>
+                          <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => del.mutate(t.id)} aria-label={`Delete ${t.note || 'transaction'}`}>
+                            <Trash2 size={18} aria-hidden="true" />
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -156,13 +182,20 @@ export function Transactions() {
                   <div className="min-w-0">
                     <p className="truncate font-medium">{t.note || (t.kind === 'transfer' ? 'Transfer' : catName(t.category_id))}</p>
                     <p className="truncate text-gray-600">
-                      {t.occurred_on} · {t.kind === 'transfer' ? `${accName(t.account_id)} → ${accName(t.to_account_id ?? '')}` : `${accName(t.account_id)} · ${catName(t.category_id)}`}
+                      {t.occurred_on} · {t.kind === 'transfer' ? (
+                        <span className="inline-flex max-w-full flex-wrap items-center gap-1 align-middle">{accNode(t.account_id)}<span aria-hidden="true">→</span>{accNode(t.to_account_id ?? '')}</span>
+                      ) : (
+                        <span className="inline-flex max-w-full items-center gap-1 align-middle">{accNode(t.account_id)}<span aria-hidden="true">·</span><span className="truncate">{catName(t.category_id)}</span>{payName(t.payment_method_id) ? <><span aria-hidden="true">·</span><PaymentMarks name={payName(t.payment_method_id)} skip={shownNetworks(t)} /></> : null}</span>
+                      )}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className={`tabular-nums ${t.kind === 'income' ? 'font-medium text-green-700' : 'font-medium'}`}>
+                    <span className={`font-medium tabular-nums ${amountClass(t.kind)}`}>
                       {t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatINR(Number(t.amount))}
                     </span>
+                    <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => setEditing(t)} aria-label={`Edit ${t.note || 'transaction'}`}>
+                      <Pencil size={18} aria-hidden="true" />
+                    </Button>
                     <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => del.mutate(t.id)} aria-label={`Delete ${t.note || 'transaction'}`}>
                       <Trash2 size={18} aria-hidden="true" />
                     </Button>

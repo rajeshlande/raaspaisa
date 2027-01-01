@@ -1,10 +1,11 @@
 import { Link } from 'react-router';
 import { ChevronRight, Settings2 } from 'lucide-react';
-import { accountLabel } from '../../lib/accounts';
+import { accountOptions } from '../../components/AccountMini';
+import { LogoPicker } from '../../components/LogoPicker';
 import { useAccounts, useDatabaseSchemaVersion } from '../../hooks/data';
 import { APP_VERSION, SCHEMA_VERSION, compareVersions } from '../../lib/version';
 import { PREF_KEYS, usePref } from '../../hooks/prefs';
-import { Card, Field, Select } from '../../components/ui';
+import { Card, Field } from '../../components/ui';
 
 export function GeneralSection() {
   const accounts = useAccounts();
@@ -38,10 +39,7 @@ export function GeneralSection() {
         </div>
         <Card className="space-y-4">
           <Field label="Default account for new transactions">
-            <Select value={defaultAccount ?? ''} onChange={(e) => setDefaultAccount(e.target.value || null)}>
-              <option value="">No default</option>
-              {accounts.data?.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
-            </Select>
+            <LogoPicker label="Default account for new transactions" value={defaultAccount ?? ''} placeholder="No default" onChange={(id) => setDefaultAccount(id || null)} options={[{ id: '', text: 'No default', content: <span>No default</span> }, ...accountOptions(accounts.data ?? [])]} />
           </Field>
           <p className="text-sm text-gray-600">Used to pre-fill the account on the Add transaction page.</p>
         </Card>
