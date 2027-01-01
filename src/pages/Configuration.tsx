@@ -74,7 +74,7 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
     const trimmed = name.trim();
     if (!trimmed) return;
     create.mutate(
-      { name: trimmed, kind, parent_id: parentId || null, bucket: kind === 'expense' ? bucket || null : null },
+      { name: trimmed, kind, parent_id: parentId || null, bucket: kind === 'expense' && !parentId ? bucket || null : null },
       {
         onSuccess: () => {
           if (parentId) setExpanded((e) => ({ ...e, [parentId]: true })); // show the new subcategory
@@ -98,13 +98,16 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
             value={parentId}
             onChange={setParentId}
           />
-          {kind === 'expense' && (
+          {kind === 'expense' && !parentId && (
             <ChipGroup
-              label="Bucket"
+              label="Bucket (main category)"
               options={BUCKET_CHOICES}
               value={bucket}
               onChange={setBucket}
             />
+          )}
+          {kind === 'expense' && parentId && (
+            <p className="text-sm text-gray-600">Subcategories use their main category's bucket.</p>
           )}
           <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
             <Field label="Name">
@@ -167,7 +170,7 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
     const trimmed = name.trim();
     if (!trimmed) return;
     update.mutate(
-      { id: category.id, values: { name: trimmed, parent_id: parent || null, bucket: category.kind === 'expense' ? bucket || null : null } },
+      { id: category.id, values: { name: trimmed, parent_id: parent || null, bucket: category.kind === 'expense' && !parent ? bucket || null : null } },
       { onSuccess: () => setEditing(false) },
     );
   }
@@ -178,8 +181,8 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
       <div className="py-3">
         <form onSubmit={onRename} className="grid gap-3">
           <Field label="Category name"><Input name="name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} /></Field>
-          {category.kind === 'expense' && (
-            <ChipGroup label="Bucket" options={BUCKET_CHOICES} value={bucket} onChange={setBucket} />
+          {category.kind === 'expense' && !parent && (
+            <ChipGroup label="Bucket (main category)" options={BUCKET_CHOICES} value={bucket} onChange={setBucket} />
           )}
           {!hasChildren && (
             <ChipGroup
@@ -217,7 +220,10 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
           )}
           {indent && <CornerDownRight size={16} aria-hidden="true" className="shrink-0 text-gray-500" />}
           <span className="truncate">{category.name}</span>
-          {category.bucket && <span className="shrink-0 rounded-full border border-gray-300 px-2 text-xs font-normal text-gray-700">{BUCKETS.find((b) => b.value === category.bucket)?.short}</span>}
+          {(() => {
+            const b = category.parent_id ? parents.find((p) => p.id === category.parent_id)?.bucket : category.bucket;
+            return b ? <span className="shrink-0 rounded-full border border-gray-300 px-2 text-xs font-normal text-gray-700">{BUCKETS.find((x) => x.value === b)?.short}</span> : null;
+          })()}
           {subCount > 0 && <span className="shrink-0 text-xs font-normal text-gray-500">({subCount})</span>}
         </span>
         <div className="flex shrink-0 gap-1">

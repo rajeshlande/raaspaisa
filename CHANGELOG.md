@@ -11,7 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
-- Budgets: a Needs, wants and savings card at the top of the screen. Each expense category can be set to Need, Want or Savings / investment in Configuration (a subcategory uses its parent's bucket unless it has its own). The card shows income for the period, and a share of income for each bucket (default 50 / 30 / 20, editable; the shares should add up to 100%). Each bucket shows what has been spent against its target. The shares are saved on this device. Schema 0.21.0 adds `categories.bucket`; run `db/schema.sql` in Supabase.
+- Budgets: a Needs, wants and savings card at the top of the screen. Each main expense category can be set to Need, Want or Savings / investment in Configuration. Subcategories use their main category's bucket. The card shows income for the period, and a share of income for each bucket (default 50 / 30 / 20, editable; the shares should add up to 100%). Each bucket shows what has been spent against its target. The shares are saved on this device. Schema 0.21.0 adds `categories.bucket`; run `db/schema.sql` in Supabase.
 - Configuration: income and expense categories are shown as nested groups. Each main category with subcategories has an arrow to show or hide them (closed by default) and a count. Adding a subcategory opens its group. The add form stays at the top.
 - Add transaction: the Category field is now a search box. Type to filter categories by name or parent name (for example, "food" finds "Food › Groceries"). Choose from the list with the mouse or arrow keys and Enter, and use × to clear. Works the same on phones and desktops.
 

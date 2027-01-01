@@ -940,8 +940,8 @@ end $$;
 
 insert into public.schema_version (version) values ('0.20.0') on conflict do nothing;
 
--- Needs, wants and savings (0.21.0). An expense category can be a Need, a Want or Savings / investment.
--- Subcategories without their own bucket use their parent's. Null means no bucket.
+-- Needs, wants and savings (0.21.0). A main expense category can be a Need, a Want or Savings / investment.
+-- Subcategories use their main category's bucket. Null means no bucket.
 alter table public.categories add column if not exists bucket text;
 
 do $$

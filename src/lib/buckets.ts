@@ -32,11 +32,10 @@ export function splitTotal(s: Split): number {
   return s.need + s.want + s.savings;
 }
 
-/** A category's own bucket, or its parent's when it has none. */
+/** Buckets are set on main categories. A subcategory always uses its main category's bucket. */
 export function effectiveBucket(c: Category, all: Category[]): Bucket | null {
-  if (c.bucket) return c.bucket;
   if (c.parent_id) return all.find((p) => p.id === c.parent_id)?.bucket ?? null;
-  return null;
+  return c.bucket;
 }
 
 export interface BucketTotals {
