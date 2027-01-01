@@ -1,13 +1,14 @@
 import { useMemo, useState, type ReactElement } from 'react';
 import { Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { useAccountTotals, useAccounts, useCategories, useContacts, useInvestments, useLoanPayments, useLoans, useTransactionsSince, type Account } from '../hooks/data';
-import { accountLabel } from '../lib/accounts';
+import { ACCOUNT_TYPES, accountLabel } from '../lib/accounts';
+import { takesType } from '../components/AccountParts';
 import { AccountMini, accountOptions } from '../components/AccountMini';
 import { LogoPicker } from '../components/LogoPicker';
 import { todayISO } from '../lib/dates';
 import { formatINR } from '../lib/format';
 import {
-  ALL_ACCOUNTS, accountRows, accountsDoc, categoryBreakdown, cashFlowDoc, dailyRows, fetchFrom, flowOf, investmentsDoc, lendingDoc, loanRows,
+  ALL_ACCOUNTS, ACCOUNT_KIND_ORDER, accountRows, accountsDoc, categoryBreakdown, cashFlowDoc, dailyRows, fetchFrom, flowOf, investmentsDoc, lendingDoc, loanRows,
   monthlyDoc, monthlyRows, pickerMonths, spendingDoc, monthLabel, type AccountRowView, type BreakdownRow, type DayRow, type LoanRowView, type MonthRow,
   type ReportDoc, type ReportTable, type Kpi,
 } from '../lib/reports';
@@ -208,7 +209,7 @@ export function Reports() {
           )}
           {built.kind === 'accounts' && (
             <Card className="p-0">
-              <AccountsTable table={built.doc.tables[0]} ids={built.rows.map((r) => r.id)} accounts={accounts.data ?? []} />
+              <AccountsSections rows={built.rows} accounts={accounts.data ?? []} />
             </Card>
           )}
         </>
@@ -219,35 +220,51 @@ export function Reports() {
 
 // ---- Parts -----------------------------------------------------------------------------------
 
-/** Accounts report table with each account's logo in the first column. The rows follow the report rows. */
-function AccountsTable({ table, ids, accounts }: { table: ReportTable; ids: string[]; accounts: Account[] }) {
-  const last = table.totalRow ? table.rows.length - 1 : -1;
-  if (table.rows.length === 0) return <Empty>No accounts yet.</Empty>;
+/** Accounts on screen: one section per kind (in ACCOUNT_KIND_ORDER) with a subtotal. Bank accounts are split again by account type. */
+function AccountsSections({ rows, accounts }: { rows: AccountRowView[]; accounts: Account[] }) {
+  if (rows.length === 0) return <Empty>No accounts yet.</Empty>;
+  const byId = new Map(accounts.map((a) => [a.id, a]));
+  const kindLabels: Record<Account['kind'], string> = { bank: 'Bank', cash: 'Cash', wallet: 'Wallet / UPI', credit_card: 'Credit card', investment: 'Investment', other: 'Other' };
+  const line = (r: AccountRowView) => {
+    const acc = byId.get(r.id);
+    if (!acc) return null;
+    return (
+      <li key={r.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm sm:px-5">
+        <span className="min-w-0"><AccountMini account={acc} /></span>
+        <span className="flex shrink-0 items-center gap-4 tabular-nums">
+          <span className="hidden text-gray-600 sm:inline">{r.digits}</span>
+          <span className="w-28 text-right font-medium">{formatINR(r.balance)}</span>
+        </span>
+      </li>
+    );
+  };
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-gray-200 text-left text-gray-600">
-            {table.headers.map((h, i) => (
-              <th key={h} scope="col" className={`px-5 py-2.5 font-normal ${table.kinds[i] !== 'text' ? 'text-right' : ''}`}>{h}</th>
+    <div className="divide-y divide-gray-200">
+      {ACCOUNT_KIND_ORDER.map((kind) => {
+        const list = rows.filter((r) => r.kind === kind);
+        if (list.length === 0) return null;
+        const total = list.reduce((s, r) => s + r.balance, 0);
+        const groups = takesType(kind)
+          ? [
+              ...ACCOUNT_TYPES.map((t) => ({ key: t.value, label: t.label, list: list.filter((r) => byId.get(r.id)?.account_type === t.value) })),
+              { key: 'none', label: 'No type set', list: list.filter((r) => { const t = byId.get(r.id)?.account_type; return !t || !ACCOUNT_TYPES.some((x) => x.value === t); }) },
+            ].filter((g) => g.list.length > 0)
+          : [{ key: 'all', label: null as string | null, list }];
+        return (
+          <section key={kind} aria-label={kindLabels[kind]}>
+            <div className="flex items-center justify-between gap-3 bg-gray-50 px-4 py-3 sm:px-5">
+              <h3 className="font-medium">{kindLabels[kind]} <span className="text-sm font-normal text-gray-600">({list.length})</span></h3>
+              <p className="font-medium tabular-nums">{formatINR(total)}</p>
+            </div>
+            {groups.map((g) => (
+              <div key={g.key}>
+                {g.label && <p className="px-4 pt-3 text-xs font-medium text-gray-600 sm:px-5">{g.label} ({g.list.length})</p>}
+                <ul className="divide-y divide-gray-200">{g.list.map(line)}</ul>
+              </div>
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {table.rows.map((row, r) => {
-            const account = r !== last ? accounts.find((a) => a.id === ids[r]) : undefined;
-            return (
-              <tr key={r} className={`border-b border-gray-100 last:border-0 ${r === last ? 'font-medium' : ''}`}>
-                {row.map((cell, c) => (
-                  <td key={c} className={`px-5 py-3 tabular-nums ${table.kinds[c] !== 'text' ? 'text-right' : ''}`}>
-                    {c === 0 && account ? <AccountMini account={account} /> : cellDisplay(table.kinds[c], cell)}
-                  </td>
-                ))}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+          </section>
+        );
+      })}
     </div>
   );
 }
