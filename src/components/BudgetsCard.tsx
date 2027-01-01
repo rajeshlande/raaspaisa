@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { useBudgets, useCategories, useTransactionsSince } from '../hooks/data';
 import { formatINR } from '../lib/format';
+import { useCountsInTotals } from '../hooks/totalable';
 import { todayISO } from '../lib/dates';
 import { budgetStatus, fetchFrom, monthWindow, rollUp, spendInWindow } from '../lib/budgets';
 
@@ -12,10 +13,11 @@ export function BudgetsCard() {
   const categories = useCategories();
   const budgets = useBudgets(w);
   const txs = useTransactionsSince(fetchFrom(w, today));
+  const countsInTotals = useCountsInTotals();
 
   const expense = useMemo(() => (categories.data ?? []).filter((c) => c.kind === 'expense'), [categories.data]);
   const items = useMemo(() => {
-    const spent = rollUp(spendInWindow(txs.data ?? [], w), expense);
+    const spent = rollUp(spendInWindow((txs.data ?? []).filter((t) => countsInTotals(t.account_id)), w), expense);
     return (budgets.data ?? [])
       .map((b) => {
         const cat = expense.find((c) => c.id === b.category_id);
@@ -26,7 +28,7 @@ export function BudgetsCard() {
       .filter((i) => i.status === 'over' || i.status === 'near')
       .sort((a, b) => b.ratio - a.ratio);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [budgets.data, txs.data, expense]);
+  }, [budgets.data, txs.data, expense, countsInTotals]);
 
   const count = budgets.data?.length ?? 0;
   const over = items.filter((i) => i.status === 'over').length;

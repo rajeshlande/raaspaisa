@@ -1,3 +1,4 @@
+import { useCountsInTotals } from '../hooks/totalable';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import { AccountMini, accountOptions } from '../components/AccountMini';
@@ -48,9 +49,12 @@ export function Subscriptions() {
   const today = todayISO();
 
   const list = useMemo(() => subs.data ?? [], [subs.data]);
+  const countsInTotals = useCountsInTotals();
   const active = list.filter((s) => s.status === 'active');
-  const monthly = round2(active.reduce((sum, s) => sum + monthlyCost(s), 0));
-  const soon = active
+  // Totals count only subscriptions paid from accounts in the default currency.
+  const countable = active.filter((s) => countsInTotals(s.account_id));
+  const monthly = round2(countable.reduce((sum, s) => sum + monthlyCost(s), 0));
+  const soon = countable
     .filter((s) => { const d = daysUntil(today, s.next_due); return d >= 0 && d <= 30; })
     .sort((a, b) => a.next_due.localeCompare(b.next_due));
   const counts: Record<SubscriptionStatus, number> = {
@@ -130,7 +134,7 @@ export function Subscriptions() {
                 sub={s}
                 accounts={accounts.data ?? []}
                 accountName={accountName(s.account_id)}
-                transactions={txs.data ?? []}
+                transactions={(txs.data ?? []).filter((t) => countsInTotals(t.account_id))}
                 today={today}
               />
             ))}

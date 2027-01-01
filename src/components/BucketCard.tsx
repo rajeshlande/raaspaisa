@@ -1,14 +1,21 @@
 import { budgetStatus, STATUS_LABEL } from '../lib/budgets';
 import { BUCKETS, splitTotal, type BucketTotals, type Split } from '../lib/buckets';
 import { formatINR } from '../lib/format';
-import { Card, Input } from './ui';
+import { Button, Card, ErrorText, Input } from './ui';
 
 /** Needs, wants and savings / investment as shares of income for the selected period. */
-export function BucketCard({ totals, split, onSplitChange, windowLabel }: {
+export function BucketCard({ totals, split, onSplitChange, windowLabel, dirty, canSave, saving, onSave, error }: {
   totals: BucketTotals;
   split: Split;
   onSplitChange: (next: Split) => void;
   windowLabel: string;
+  /** The split has changes that are not saved yet. Shows the Save button. */
+  dirty?: boolean;
+  /** Whether the split can be saved (it must add up to 100%). */
+  canSave?: boolean;
+  saving?: boolean;
+  onSave?: () => void;
+  error?: unknown;
 }) {
   const total = splitTotal(split);
 
@@ -72,6 +79,12 @@ export function BucketCard({ totals, split, onSplitChange, windowLabel }: {
           The three shares add up to {total}%. They should add up to 100%.
         </p>
       )}
+      {onSave && (dirty || saving) && (
+        <div>
+          <Button onClick={onSave} disabled={!canSave || saving}>{saving ? 'Saving…' : 'Save split'}</Button>
+        </div>
+      )}
+      <ErrorText error={error} />
       {totals.unbucketed > 0 && (
         <p className="text-sm text-gray-600">
           {formatINR(totals.unbucketed)} of spending has no bucket (uncategorised, or in a category without one). Set a bucket in Configuration.

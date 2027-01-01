@@ -11,6 +11,18 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Totals: Budgets spending, the Budgets card, Subscriptions monthly and 30-day totals, and Reports only count accounts in the default currency. Subscription payments and Investments use the same rule. Investments have no currency of their own, so they are counted as rupees.
+- Dark mode: transfer amounts on Transactions are light blue, so they are readable on the dark background.
+- Totals: Dashboard, Net worth, the Accounts totals, the Reports accounts view and the Transactions In / Out figures count only accounts in the default currency. Other accounts keep their own balance, and a note says how many are left out. Totals are not converted.
+- Currency: each account has a currency (rupee, US dollar, euro, pound, UAE dirham or Singapore dollar). Account balances and transactions show it. Settings sets the default currency and whether amounts show the symbol or the code. Schema 0.28.0 adds `accounts.currency`; run `db/schema.sql` in Supabase. Totals are not converted between currencies yet.
+- Transactions edit: a payment linked to a subscription sets the subscription price when its amount changes. The GST rate stays the same, and the base price is recalculated. A free trial with no price takes the whole amount.
+- Performance: a smaller Supabase client (auth and table access only). The first load is about 28 KB smaller. Sessions are kept as before.
+- Transactions edit: payment method can be changed on income and expenses. The savings bucket is named "Savings & Investment" everywhere.
+- Mobile: the landing header keeps its brand name, Sign in and Create account on one line, and no longer overflows at 360 px wide (the name is hidden below 400 px).
+- Budgets: the Needs / Wants / Savings & Investment split is saved on your account (new `budget_splits` table, schema 0.27.0, run `db/schema.sql` in Supabase). Edit the three shares, then Save split; the save is only allowed when they add up to 100%. The split was previously kept only on the device, so a split set before this change is not carried over and the 50 / 30 / 20 default applies until you save one.
+- Mobile: Add transaction no longer scrolls sideways when a past note is long. Note suggestions wrap instead of stretching the page.
+- Mobile: Transactions rows show the full note and amount, with the date, account and category wrapping below instead of being cut off. Credit cards no longer scroll sideways on phones.
+- Deploy: each build has a build id (the commit, marked `-dirty` if uncommitted) shown in Settings and written to `version.json`. `npm run deploy` checks that the live site serves that build and fails if it does not. Stale copies are now visible.
 - Updates: a new version shows a prompt ("A new version of Raas Paisa is available") with Update now and Later. The app no longer updates silently. It checks for a new version on load, every hour, and when it comes back to the front. If the database is newer than the app, the Settings message says to update, and the deployed build must be rebuilt from this branch.
 - Subscriptions: a free trial can be added with an end date and no price yet. The row shows "Free" and "Free trial until <date>". When the trial ends without a price, it asks for the price. Outside a trial the price must still be above zero. Schema 0.26.0 adds `subscriptions.trial_ends_on` and changes the price rule; run `db/schema.sql` in Supabase.
 - Amounts: money coming in is green and money going out is red on Dashboard, Inbox, Rewards points, Contacts balances and the Landing preview. Transfers are blue on Dashboard, matching Transactions.

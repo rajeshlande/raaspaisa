@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.26.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.28.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -1011,3 +1011,38 @@ alter table public.subscriptions add constraint subscriptions_base_amount_check
 
 insert into public.schema_version (version) values ('0.26.0') on conflict do nothing;
 
+-- Needs / Wants / Savings & Investment split (0.27.0). One row per user: each value is a percent of income.
+-- The three values must add up to 100. Saved on the account, so every device sees the same split.
+create table if not exists public.budget_splits (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  need numeric(5,2) not null default 50 check (need >= 0 and need <= 100),
+  want numeric(5,2) not null default 30 check (want >= 0 and want <= 100),
+  savings numeric(5,2) not null default 20 check (savings >= 0 and savings <= 100),
+  updated_at timestamptz not null default now(),
+  constraint budget_splits_total_check check (need + want + savings = 100)
+);
+
+alter table public.budget_splits enable row level security;
+
+drop policy if exists "owner budget splits" on public.budget_splits;
+create policy "owner budget splits" on public.budget_splits
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+revoke all on public.budget_splits from anon;
+
+insert into public.schema_version (version) values ('0.27.0') on conflict do nothing;
+
+-- Currency per account (0.28.0). Amounts are stored as numbers; the currency only changes how they are shown.
+-- Totals across different currencies are not converted.
+alter table public.accounts add column if not exists currency text not null default 'INR';
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'accounts_currency_check') then
+    alter table public.accounts add constraint accounts_currency_check check (currency in ('INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD'));
+  end if;
+end $$;
+
+insert into public.schema_version (version) values ('0.28.0') on conflict do nothing;

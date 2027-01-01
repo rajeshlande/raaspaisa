@@ -104,7 +104,7 @@ When you change the schema: bump the header and add an `insert into public.schem
 | `npm run typecheck` | Type checks the project |
 | `npm run build` | Type checks, then builds the app and the service worker into `dist/` |
 | `npm run preview` | Serves the built app on port 4173 |
-| `npm run deploy` | Builds, then deploys to Cloudflare with `wrangler deploy` (needs `wrangler login` or a Cloudflare API token) |
+| `npm run deploy` | Builds, deploys to Cloudflare with `wrangler deploy` (needs `wrangler login` or a Cloudflare API token), then checks that the live site serves the new build (`scripts/deploy.mjs`). Set `SMOKE_URL` if the check cannot find the site address. |
 
 ## Project layout
 

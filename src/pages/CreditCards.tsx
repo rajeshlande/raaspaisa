@@ -195,7 +195,7 @@ export function CreditCards() {
         <Empty>No credit cards yet. Add one with its limit, billing day, and due day.</Empty>
       )}
 
-      <ul className="grid gap-3">
+      <ul className="grid grid-cols-1 gap-3">
         {rows.map((r) => <CardRow key={r.card.id} {...r} />)}
       </ul>
 

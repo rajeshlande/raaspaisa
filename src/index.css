@@ -100,6 +100,7 @@ html {
   --color-green-700: #86efac;
   --color-amber-800: #fcd34d;
   --color-blue-600: #60a5fa;
+  --color-blue-700: #93c5fd;
 }
 
 /* Landing page: skeleton shimmer. Motion is removed for users who ask for reduced motion. */

@@ -6,7 +6,7 @@ export type Bucket = CategoryBucket;
 export const BUCKETS: { value: Bucket; label: string; short: string }[] = [
   { value: 'need', label: 'Needs', short: 'Need' },
   { value: 'want', label: 'Wants', short: 'Want' },
-  { value: 'savings', label: 'Savings / Investments', short: 'Savings / Investments' },
+  { value: 'savings', label: 'Savings & Investment', short: 'Savings & Investment' },
 ];
 
 export type Split = Record<Bucket, number>;

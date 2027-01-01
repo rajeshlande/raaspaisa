@@ -8,7 +8,7 @@ export type Relation = 'family' | 'friend' | 'colleague' | 'other';
 export type TxKind = 'income' | 'expense';
 
 export type CardNetwork = 'visa' | 'mastercard' | 'rupay' | 'amex' | 'other';
-export interface Account { id: string; name: string; kind: AccountKind; opening_balance: number; credit_limit: number | null; billing_day: number | null; due_day: number | null; bank: string | null; card_network: CardNetwork | null; account_type: string | null; last_digits: string | null; statement_amount: number | null; statement_date: string | null; card_colour: CardColour; cobrand_partner: string | null; share_limit: boolean; amc_amount: number | null; amc_gst_percent: number; amc_date: string | null; amc_waiver_spend: number | null }
+export interface Account { id: string; name: string; kind: AccountKind; currency: string; opening_balance: number; credit_limit: number | null; billing_day: number | null; due_day: number | null; bank: string | null; card_network: CardNetwork | null; account_type: string | null; last_digits: string | null; statement_amount: number | null; statement_date: string | null; card_colour: CardColour; cobrand_partner: string | null; share_limit: boolean; amc_amount: number | null; amc_gst_percent: number; amc_date: string | null; amc_waiver_spend: number | null }
 export interface Contact { id: string; name: string; phone: string | null; relation: Relation | null }
 export type CategoryBucket = 'need' | 'want' | 'savings';
 export interface Category { id: string; name: string; kind: TxKind; parent_id: string | null; bucket: CategoryBucket | null }
@@ -35,7 +35,7 @@ export function useAccounts() {
   return useQuery({
     queryKey: ['accounts'],
     queryFn: async () =>
-      unwrap<Account[]>(await supabase.from('accounts').select('id,name,kind,opening_balance,credit_limit,billing_day,due_day,bank,card_network,account_type,last_digits,statement_amount,statement_date,card_colour,cobrand_partner,share_limit,amc_amount,amc_gst_percent,amc_date,amc_waiver_spend').order('name')),
+      unwrap<Account[]>(await supabase.from('accounts').select('id,name,kind,currency,opening_balance,credit_limit,billing_day,due_day,bank,card_network,account_type,last_digits,statement_amount,statement_date,card_colour,cobrand_partner,share_limit,amc_amount,amc_gst_percent,amc_date,amc_waiver_spend').order('name')),
   });
 }
 
@@ -194,6 +194,64 @@ export function useBudgets(w: { period: string; start: string; end: string }) {
           .eq('start_on', w.start)
           .eq('end_on', w.end),
       ),
+  });
+}
+
+/** The Needs / Wants / Savings & Investment split, in percent of income. Null until the user saves one. */
+export interface BudgetSplitRow { need: number; want: number; savings: number }
+
+export function useBudgetSplit() {
+  return useQuery({
+    queryKey: ['budget_splits'],
+    queryFn: async () => {
+      const rows = unwrap<{ need: number | string; want: number | string; savings: number | string }[]>(
+        await supabase.from('budget_splits').select('need,want,savings').limit(1),
+      );
+      const r = rows[0];
+      return r ? { need: Number(r.need), want: Number(r.want), savings: Number(r.savings) } : null;
+    },
+  });
+}
+
+/**
+ * Sets a subscription's price so that a linked payment of `total` matches it. The GST rate is kept:
+ * GST is recalculated from the new total, and the base price is the rest. A subscription with no
+ * price yet (a free trial) takes the whole total as its base price.
+ */
+export function useSetSubscriptionTotal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { subscription_id: string; total: number }) => {
+      const row = unwrap<{ base_amount: number | string; gst_amount: number | string }>(
+        await supabase.from('subscriptions').select('base_amount,gst_amount').eq('id', args.subscription_id).single(),
+      );
+      const base = Number(row.base_amount);
+      const gst = Number(row.gst_amount);
+      const total = Math.round(args.total * 100) / 100;
+      const oldTotal = base + gst;
+      const round2 = (n: number) => Math.round(n * 100) / 100;
+      const newGst = oldTotal > 0 ? round2(total * (gst / oldTotal)) : 0;
+      const newBase = round2(total - newGst);
+      unwrap(await supabase.from('subscriptions').update({ base_amount: newBase, gst_amount: newGst }).eq('id', args.subscription_id));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['subscriptions'] }),
+  });
+}
+
+/** Saves the split for the signed-in user. The three values must add up to 100; the database checks this too. */
+export function useSaveBudgetSplit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (split: BudgetSplitRow) => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Not signed in');
+      unwrap(
+        await supabase
+          .from('budget_splits')
+          .upsert({ user_id: auth.user.id, need: split.need, want: split.want, savings: split.savings, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }),
+      );
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['budget_splits'] }),
   });
 }
 

@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useAccounts, useCategories, useDeleteMutation, usePaymentMethods, useTransactions, type Transaction } from '../hooks/data';
 import { EditTransaction } from '../components/EditTransaction';
 import { formatINR } from '../lib/format';
+import { formatMoney, isInDefaultCurrency, readDefaultCurrency } from '../lib/currency';
 import { Button, Card, Empty, Page, ListSkeleton, Select } from '../components/ui';
 
 type Filter = 'all' | 'income' | 'expense' | 'transfer';
@@ -68,8 +69,10 @@ export function Transactions() {
     () => inMonth.filter((t) => filter === 'all' || t.kind === filter),
     [inMonth, filter],
   );
-  const income = filtered.filter((t) => t.kind === 'income').reduce((s, t) => s + Number(t.amount), 0);
-  const expense = filtered.filter((t) => t.kind === 'expense').reduce((s, t) => s + Number(t.amount), 0);
+  // In and Out count only accounts in the default currency. Unknown accounts still count until loaded.
+  const totalable = (t: Transaction) => { const a = findAccount(t.account_id); return !a || isInDefaultCurrency(a); };
+  const income = filtered.filter((t) => t.kind === 'income' && totalable(t)).reduce((s, t) => s + Number(t.amount), 0);
+  const expense = filtered.filter((t) => t.kind === 'expense' && totalable(t)).reduce((s, t) => s + Number(t.amount), 0);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const current = Math.min(page, pageCount - 1);
@@ -157,7 +160,7 @@ export function Transactions() {
                         ) : null}
                       </td>
                       <td className={`px-4 py-3 text-right font-medium tabular-nums ${amountClass(t.kind)}`}>
-                        {t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatINR(Number(t.amount))}
+                        {t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatMoney(Number(t.amount), findAccount(t.account_id)?.currency ?? readDefaultCurrency())}
                       </td>
                       <td className="px-2 py-3">
                         <div className="flex gap-1">
@@ -178,27 +181,31 @@ export function Transactions() {
             {/* Mobile: list */}
             <ul className="divide-y divide-gray-100 md:hidden">
               {rows.map((t) => (
-                <li key={t.id} className="flex items-center justify-between gap-3 p-4 text-sm">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{t.note || (t.kind === 'transfer' ? 'Transfer' : catName(t.category_id))}</p>
-                    <p className="truncate text-gray-600">
+                <li key={t.id} className="p-3 text-sm">
+                  {/* Note and amount on one line; the note gets the full width and wraps if long. */}
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="min-w-0 break-words font-medium">{t.note || (t.kind === 'transfer' ? 'Transfer' : catName(t.category_id))}</p>
+                    <span className={`shrink-0 whitespace-nowrap font-medium tabular-nums ${amountClass(t.kind)}`}>
+                      {t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatMoney(Number(t.amount), findAccount(t.account_id)?.currency ?? readDefaultCurrency())}
+                    </span>
+                  </div>
+                  {/* Date, account and category wrap onto as many lines as needed; actions keep 44px touch areas with no extra row height. */}
+                  <div className="mt-0.5 flex items-center justify-between gap-2">
+                    <p className="min-w-0 text-xs leading-5 text-gray-600">
                       {t.occurred_on} · {t.kind === 'transfer' ? (
                         <span className="inline-flex max-w-full flex-wrap items-center gap-1 align-middle">{accNode(t.account_id)}<span aria-hidden="true">→</span>{accNode(t.to_account_id ?? '')}</span>
                       ) : (
-                        <span className="inline-flex max-w-full items-center gap-1 align-middle">{accNode(t.account_id)}<span aria-hidden="true">·</span><span className="truncate">{catName(t.category_id)}</span>{payName(t.payment_method_id) ? <><span aria-hidden="true">·</span><PaymentMarks name={payName(t.payment_method_id)} skip={shownNetworks(t)} /></> : null}</span>
+                        <span className="inline-flex max-w-full flex-wrap items-center gap-1 align-middle">{accNode(t.account_id)}<span aria-hidden="true">·</span><span>{catName(t.category_id)}</span>{payName(t.payment_method_id) ? <><span aria-hidden="true">·</span><PaymentMarks name={payName(t.payment_method_id)} skip={shownNetworks(t)} /></> : null}</span>
                       )}
                     </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className={`font-medium tabular-nums ${amountClass(t.kind)}`}>
-                      {t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatINR(Number(t.amount))}
-                    </span>
-                    <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => setEditing(t)} aria-label={`Edit ${t.note || 'transaction'}`}>
-                      <Pencil size={18} aria-hidden="true" />
-                    </Button>
-                    <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => del.mutate(t.id)} aria-label={`Delete ${t.note || 'transaction'}`}>
-                      <Trash2 size={18} aria-hidden="true" />
-                    </Button>
+                    <div className="-my-2 flex shrink-0 items-center">
+                      <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => setEditing(t)} aria-label={`Edit ${t.note || 'transaction'}`}>
+                        <Pencil size={18} aria-hidden="true" />
+                      </Button>
+                      <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => del.mutate(t.id)} aria-label={`Delete ${t.note || 'transaction'}`}>
+                        <Trash2 size={18} aria-hidden="true" />
+                      </Button>
+                    </div>
                   </div>
                 </li>
               ))}

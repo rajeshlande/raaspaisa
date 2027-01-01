@@ -33,3 +33,10 @@ Measured with the production build (`npm run build`). Sizes are gzipped JavaScri
 - Entry is at the budget line (200,613 bytes gzip, about 196 KiB). Further gains need the Supabase client or motion to change.
 - Check the Landing page's size on its own. Visitors reach it first, so only lazy-load it if the LCP cost is acceptable.
 - Runtime metrics (LCP, INP, CLS) were not measured. The sandbox has no browser, so these need a Lighthouse run on a deployed build.
+
+## Supabase client slimmed (approved)
+
+- Change: `src/lib/supabase.ts` builds only `AuthClient` (`@supabase/auth-js`) and `PostgrestClient` (`@supabase/postgrest-js`), both pinned to 2.121.0 as direct dependencies. Realtime, storage and functions are left out, because the app does not use them.
+- Kept the same storage key (`sb-<ref>-auth-token`), so saved sessions still load, and the same token handling for table requests.
+- Entry bundle: 204.8 KB gzip before, 177.0 KB gzip after (raw 686,175 → 585,189 bytes). Build passes.
+- Checked against the mock Supabase: sign-in, session saved, Overview and table data load, no console errors. Not checked: sign-out, password reset, and a real Supabase project. Check these on the deployed build.

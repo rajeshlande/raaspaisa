@@ -4,6 +4,7 @@ import { BudgetsCard } from '../components/BudgetsCard';
 import { AccountMini } from '../components/AccountMini';
 import { CalendarDays, Plus } from 'lucide-react';
 import { useAccounts, useCategories, useSubscriptions, useTransactionsSince } from '../hooks/data';
+import { isInDefaultCurrency, otherCurrencyNote } from '../lib/currency';
 import { daysUntil, totalOf } from '../lib/subscriptions';
 import { formatINR } from '../lib/format';
 import { isOffset } from '../lib/finance';
@@ -73,7 +74,10 @@ export function Dashboard() {
   const categories = useCategories();
   const subs = useSubscriptions();
 
-  const all = useMemo(() => txs.data ?? [], [txs.data]);
+  // Totals count only accounts in the default currency (see lib/currency.ts).
+  const defaultAccounts = useMemo(() => (accounts.data ?? []).filter(isInDefaultCurrency), [accounts.data]);
+  const defaultIds = useMemo(() => new Set(defaultAccounts.map((a) => a.id)), [defaultAccounts]);
+  const all = useMemo(() => (txs.data ?? []).filter((t) => defaultIds.has(t.account_id)), [txs.data, defaultIds]);
   const inPeriod = useMemo(
     () => all.filter((t) => t.occurred_on >= start && t.occurred_on <= end),
     [all, start, end],
@@ -84,7 +88,7 @@ export function Dashboard() {
   const income = inPeriod.filter((t) => t.kind === 'income' && !isOffset(t)).reduce((s, t) => s + Number(t.amount), 0);
   const expense = inPeriod.filter((t) => t.kind === 'expense').reduce((s, t) => s + Number(t.amount), 0) - offsetTotal;
   const net = income - expense;
-  const openingTotal = (accounts.data ?? []).reduce((s, a) => s + Number(a.opening_balance), 0);
+  const openingTotal = defaultAccounts.reduce((s, a) => s + Number(a.opening_balance), 0);
   const balance = openingTotal + all.reduce((s, t) => s + (t.kind === 'transfer' ? 0 : t.kind === 'income' ? t.amount : -t.amount), 0);
 
   // Spending by main category. Subcategory spend rolls up to its main category.
@@ -166,6 +170,7 @@ export function Dashboard() {
             {greeting(now.getHours())} · {now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
             {' · '}Total balance <span className="font-medium tabular-nums text-gray-900">{loaded ? formatINR(balance) : '…'}</span>
           </p>
+          {otherCurrencyNote(accounts.data ?? []) && <p className="text-xs text-gray-600">{otherCurrencyNote(accounts.data ?? [])}</p>}
         </div>
         <div className="flex w-full items-center gap-2 sm:w-auto">
           <label className="relative flex min-h-11 min-w-0 flex-1 items-center sm:flex-none">
