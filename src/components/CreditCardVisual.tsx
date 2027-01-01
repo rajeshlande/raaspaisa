@@ -91,6 +91,8 @@ export function CreditCardVisual({ card, nextDue }: { card: Account; nextDue: st
           <svg viewBox="0 0 24 24" className="h-9 w-9" focusable="false" role="img" aria-label={network.label}>
             <path d={network.icon.path} fill="#ffffff" />
           </svg>
+        ) : card.card_network === 'rupay' ? (
+          <span className="rounded bg-white/95 px-2 py-1"><img src="/banks/RuPay.svg" alt="RuPay" className="h-3.5 w-auto" /></span>
         ) : networkText ? (
           <span className="rounded bg-white/95 px-2 py-0.5 text-xs font-semibold text-gray-900">{networkText}</span>
         ) : null}

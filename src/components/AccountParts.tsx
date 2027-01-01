@@ -76,6 +76,13 @@ export function AccountLogo({ account, Icon }: { account: Account; Icon: LucideI
     );
   }
   if (account.kind === 'credit_card' && account.card_network) {
+    if (account.card_network === 'rupay') {
+      return (
+        <span aria-hidden="true" className="grid h-10 min-w-12 shrink-0 place-items-center rounded-lg border border-gray-200 bg-white px-2">
+          <img src="/banks/RuPay.svg" alt="" className="h-4 w-auto" />
+        </span>
+      );
+    }
     const net = CARD_NETWORKS.find((n) => n.value === account.card_network);
     return (
       <span aria-hidden="true" className="grid h-10 min-w-12 shrink-0 place-items-center rounded-lg border border-gray-200 bg-white px-2 text-xs font-semibold text-gray-900">
