@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactElement } from 'react';
 import { Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { useAccountTotals, useAccounts, useCategories, useContacts, useInvestments, useLoanPayments, useLoans, useTransactionsSince, type Account } from '../hooks/data';
+import { isInDefaultCurrency } from '../lib/currency';
 import { ACCOUNT_TYPES, accountLabel } from '../lib/accounts';
 import { takesType } from '../components/AccountParts';
 import { AccountMini, accountOptions } from '../components/AccountMini';
@@ -95,7 +96,8 @@ export function Reports() {
       }
       case 'accounts': {
         if (!accounts.data || !totals.data) return null;
-        const rows = accountRows(accounts.data, totals.data, accountId);
+        // Totals count only default-currency accounts, unless one account is chosen on purpose.
+        const rows = accountRows(accountId ? accounts.data : accounts.data.filter(isInDefaultCurrency), totals.data, accountId);
         return { kind: 'accounts', doc: accountsDoc(rows, today), rows };
       }
     }

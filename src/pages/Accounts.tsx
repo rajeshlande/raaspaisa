@@ -6,7 +6,7 @@ import {
   type Account, type AccountKind,
 } from '../hooks/data';
 import { formatINR } from '../lib/format';
-import { CURRENCIES, formatMoney, readDefaultCurrency } from '../lib/currency';
+import { CURRENCIES, formatMoney, isInDefaultCurrency, otherCurrencyNote, readDefaultCurrency } from '../lib/currency';
 import { balanceDelta } from '../lib/finance';
 import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton, Select } from '../components/ui';
 import { NetworkMark } from '../components/NetworkMark';
@@ -50,13 +50,14 @@ export function Accounts() {
   // A credit card counts as what it owes (never a credit), the same as the Credit cards screen.
   const owedOf = (a: Account) => Math.max(0, -balanceOf(a));
   const totalOf = (a: Account) => (a.kind === 'credit_card' ? -owedOf(a) : balanceOf(a));
-  const grandTotal = (accounts.data ?? []).reduce((s, a) => s + totalOf(a), 0);
+  // Totals count only accounts in the default currency. Other accounts show their own balance.
+  const grandTotal = (accounts.data ?? []).filter(isInDefaultCurrency).reduce((s, a) => s + totalOf(a), 0);
   const count = accounts.data?.length ?? 0;
 
   // One section per kind, in KINDS order. Empty kinds are left out.
   const groups = KINDS.map((k) => {
     const list = (accounts.data ?? []).filter((a) => a.kind === k.value);
-    return { kind: k, list, total: list.reduce((sum, a) => sum + totalOf(a), 0) };
+    return { kind: k, list, total: list.filter(isInDefaultCurrency).reduce((sum, a) => sum + totalOf(a), 0) };
   }).filter((g) => g.list.length > 0);
   // Bank accounts are split again by account type. Accounts with no known type go last.
   const typeGroups = (list: Account[]) => {
@@ -157,6 +158,7 @@ export function Accounts() {
             <Card className="flex items-center justify-between gap-4 p-4 sm:px-5">
               <p className="font-medium">Total balance</p>
               <p className="text-lg font-medium tabular-nums">{formatINR(grandTotal)}</p>
+              {otherCurrencyNote(accounts.data ?? []) && <p className="text-xs text-gray-600">{otherCurrencyNote(accounts.data ?? [])}</p>}
             </Card>
           </>
         )}

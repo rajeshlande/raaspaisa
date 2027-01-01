@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useAccounts, useCategories, useDeleteMutation, usePaymentMethods, useTransactions, type Transaction } from '../hooks/data';
 import { EditTransaction } from '../components/EditTransaction';
 import { formatINR } from '../lib/format';
-import { formatMoney, readDefaultCurrency } from '../lib/currency';
+import { formatMoney, isInDefaultCurrency, readDefaultCurrency } from '../lib/currency';
 import { Button, Card, Empty, Page, ListSkeleton, Select } from '../components/ui';
 
 type Filter = 'all' | 'income' | 'expense' | 'transfer';
@@ -69,8 +69,10 @@ export function Transactions() {
     () => inMonth.filter((t) => filter === 'all' || t.kind === filter),
     [inMonth, filter],
   );
-  const income = filtered.filter((t) => t.kind === 'income').reduce((s, t) => s + Number(t.amount), 0);
-  const expense = filtered.filter((t) => t.kind === 'expense').reduce((s, t) => s + Number(t.amount), 0);
+  // In and Out count only accounts in the default currency. Unknown accounts still count until loaded.
+  const totalable = (t: Transaction) => { const a = findAccount(t.account_id); return !a || isInDefaultCurrency(a); };
+  const income = filtered.filter((t) => t.kind === 'income' && totalable(t)).reduce((s, t) => s + Number(t.amount), 0);
+  const expense = filtered.filter((t) => t.kind === 'expense' && totalable(t)).reduce((s, t) => s + Number(t.amount), 0);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const current = Math.min(page, pageCount - 1);

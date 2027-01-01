@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { accountLabel } from '../lib/accounts';
 import { AccountMini } from '../components/AccountMini';
 import { useAccountTotals, useAccounts, useContacts, useInvestments, useLoanPayments, useLoans, type Account } from '../hooks/data';
+import { isInDefaultCurrency, otherCurrencyNote } from '../lib/currency';
 import { kindLabel as investmentKindLabel, valueOf } from '../lib/investments';
 import { loanState } from '../lib/lending';
 import { balanceDelta } from '../lib/finance';
@@ -34,6 +35,8 @@ export function Networth() {
     const aLines: Line[] = [];
     const lLines: Line[] = [];
     for (const a of accounts.data ?? []) {
+      // Accounts in another currency are left out of net worth (no conversion yet).
+      if (!isInDefaultCurrency(a)) continue;
       const balance = Number(a.opening_balance) + (balanceByAccount.get(a.id) ?? 0);
       if (a.kind === 'credit_card') {
         // A card balance below zero is money owed on the card.
@@ -85,6 +88,7 @@ export function Networth() {
           <Card>
             <p className="text-sm text-gray-600">Net worth</p>
             <p className={`text-3xl font-medium ${net < 0 ? 'text-red-700' : ''}`}>{formatINR(net)}</p>
+            {otherCurrencyNote(accounts.data ?? []) && <p className="text-xs text-gray-600">{otherCurrencyNote(accounts.data ?? [])}</p>}
             <div className="mt-4 grid grid-cols-3 gap-4 text-sm">
               <div><p className="text-gray-600">Assets</p><p className="font-medium">{formatINR(assets)}</p></div>
               <div><p className="text-gray-600">Investments</p><p className="font-medium">{formatINR(investmentTotal)}</p></div>

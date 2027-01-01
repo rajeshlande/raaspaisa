@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Totals: Dashboard, Net worth, the Accounts totals, the Reports accounts view and the Transactions In / Out figures count only accounts in the default currency. Other accounts keep their own balance, and a note says how many are left out. Totals are not converted.
 - Currency: each account has a currency (rupee, US dollar, euro, pound, UAE dirham or Singapore dollar). Account balances and transactions show it. Settings sets the default currency and whether amounts show the symbol or the code. Schema 0.28.0 adds `accounts.currency`; run `db/schema.sql` in Supabase. Totals are not converted between currencies yet.
 - Transactions edit: a payment linked to a subscription sets the subscription price when its amount changes. The GST rate stays the same, and the base price is recalculated. A free trial with no price takes the whole amount.
 - Performance: a smaller Supabase client (auth and table access only). The first load is about 28 KB smaller. Sessions are kept as before.
