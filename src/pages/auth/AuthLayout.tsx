@@ -40,7 +40,7 @@ export function AuthLayout() {
         transition={{ duration: 0.7, ease: EASE }}
         className="hidden overflow-hidden bg-gray-900 text-white lg:absolute lg:inset-y-0 lg:left-0 lg:flex lg:w-1/2 lg:flex-col lg:justify-between lg:p-12"
       >
-        <img src="/logo.png" alt="" className="h-10 w-auto brightness-0 invert" />
+        <img src="/icon-512.png" alt="" className="size-10 rounded-xl" />
         <BrandIllustration />
         <motion.div
           key={panelRight ? 'register' : 'login'}
