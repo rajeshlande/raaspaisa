@@ -1,4 +1,4 @@
-import { siAmericanexpress, siMastercard, siVisa, type SimpleIcon } from 'simple-icons';
+import { siMastercard, siVisa, type SimpleIcon } from 'simple-icons';
 
 export type PaymentMark = { label: string; src?: string; icon?: SimpleIcon; cash?: boolean };
 
@@ -11,7 +11,7 @@ const RULES: { test: RegExp; mark: PaymentMark }[] = [
   { test: /digital rupee|e-?rupee|\bcbdc\b/i, mark: { label: 'Digital Rupee', src: '/banks/Digital_Rupee.svg' } },
   { test: /\bvisa\b/i, mark: { label: 'Visa', icon: siVisa } },
   { test: /master ?card/i, mark: { label: 'Mastercard', icon: siMastercard } },
-  { test: /\bamex\b|american express/i, mark: { label: 'American Express', icon: siAmericanexpress } },
+  { test: /\bamex\b|american express/i, mark: { label: 'American Express', src: '/banks/american-express.svg' } },
   { test: /\bcash\b/i, mark: { label: 'Cash', cash: true } },
 ];
 

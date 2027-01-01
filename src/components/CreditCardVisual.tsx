@@ -6,7 +6,7 @@
 
 import type { PointerEvent } from 'react';
 import { motion, useMotionTemplate, useMotionValue, useSpring } from 'motion/react';
-import { siAmericanexpress, siMastercard, siVisa, type SimpleIcon } from 'simple-icons';
+import { siMastercard, siVisa, type SimpleIcon } from 'simple-icons';
 import { bankIcon, bankLogo } from '../lib/banks';
 import { cardColour } from '../lib/cardLook';
 import { formatDay } from '../lib/dates';
@@ -15,7 +15,6 @@ import type { Account } from '../hooks/data';
 const NETWORK_MARKS: Partial<Record<string, { icon: SimpleIcon; label: string }>> = {
   visa: { icon: siVisa, label: 'Visa' },
   mastercard: { icon: siMastercard, label: 'Mastercard' },
-  amex: { icon: siAmericanexpress, label: 'American Express' },
 };
 
 const TEXT_NETWORKS: Partial<Record<string, string>> = { rupay: 'RuPay', other: 'CARD' };
@@ -91,6 +90,8 @@ export function CreditCardVisual({ card, nextDue }: { card: Account; nextDue: st
           <svg viewBox="0 0 24 24" className="h-9 w-9" focusable="false" role="img" aria-label={network.label}>
             <path d={network.icon.path} fill="#ffffff" />
           </svg>
+        ) : card.card_network === 'amex' ? (
+          <img src="/banks/american-express.svg" alt="American Express" className="h-9 w-9" />
         ) : card.card_network === 'rupay' ? (
           <span className="rounded bg-white/95 px-2 py-1"><img src="/banks/RuPay.svg" alt="RuPay" className="h-3.5 w-auto" /></span>
         ) : networkText ? (

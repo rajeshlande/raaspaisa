@@ -1,15 +1,15 @@
-import { siAmericanexpress, siMastercard, siVisa, type SimpleIcon } from 'simple-icons';
+import { siMastercard, siVisa, type SimpleIcon } from 'simple-icons';
 import type { CardNetwork } from '../hooks/data';
 
 // Same marks as the card visual, drawn in dark ink for light backgrounds. RuPay uses its logo, other networks are text.
 const MARKS: Partial<Record<string, { icon: SimpleIcon; label: string }>> = {
   visa: { icon: siVisa, label: 'Visa' },
   mastercard: { icon: siMastercard, label: 'Mastercard' },
-  amex: { icon: siAmericanexpress, label: 'American Express' },
 };
 
 // RuPay logo: Wikimedia Commons, National Payments Corporation of India, public domain.
 export const RUPAY_LOGO = '/banks/RuPay.svg';
+const AMEX_LOGO = '/banks/american-express.svg';
 
 const TEXT: Partial<Record<string, string>> = { other: 'CARD' };
 
@@ -26,6 +26,9 @@ export function NetworkMark({ network }: { network: CardNetwork | null }) {
   }
   if (network === 'rupay') {
     return <img src={RUPAY_LOGO} alt="RuPay" className="h-3.5 w-auto shrink-0" />;
+  }
+  if (network === 'amex') {
+    return <img src={AMEX_LOGO} alt="American Express" className="h-4 w-auto shrink-0" />;
   }
   const text = TEXT[network];
   return text ? <span className="shrink-0 rounded border border-gray-300 px-1 text-[11px] font-semibold leading-4 text-gray-900">{text}</span> : null;
