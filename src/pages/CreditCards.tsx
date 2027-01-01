@@ -133,8 +133,8 @@ export function CreditCards() {
             <Field label="Last statement amount (₹)"><Input name="statement_amount" type="number" step="0.01" min="0" /></Field>
             <BankFields kind="credit_card" />
             <Field label="Co-brand partner (optional)"><Input name="cobrand_partner" maxLength={60} placeholder="Amazon Pay, IRCTC" /></Field>
-            <ShareLimitBox defaultChecked />
             <Field label="Card colour"><Select name="card_colour" defaultValue="blue">{CARD_COLOURS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>
+            <ShareLimitBox defaultChecked />
             <Field label="Already owed (₹)"><Input name="owed" type="number" step="0.01" min="0" defaultValue="0" /></Field>
             <div className="flex items-end"><Button type="submit" disabled={create.isPending}>Save card</Button></div>
             <div className="sm:col-span-2"><ErrorText error={create.error} /></div>
@@ -229,8 +229,8 @@ function CardRow({ card, owed, limit, utilisation, status, due, statement, share
             <Field label="Last statement amount (₹)"><Input name="statement_amount" type="number" step="0.01" min="0" defaultValue={card.statement_amount ?? ''} /></Field>
             <BankFields kind="credit_card" bank={card.bank} network={card.card_network} lastDigits={card.last_digits} />
             <Field label="Co-brand partner (optional)"><Input name="cobrand_partner" maxLength={60} defaultValue={card.cobrand_partner ?? ''} placeholder="Amazon Pay, IRCTC" /></Field>
-            <ShareLimitBox defaultChecked={card.share_limit} />
             <Field label="Card colour"><Select name="card_colour" defaultValue={card.card_colour}>{CARD_COLOURS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>
+            <ShareLimitBox defaultChecked={card.share_limit} />
             <div className="flex items-end gap-2"><Button type="submit" disabled={update.isPending}>Save</Button><Button variant="ghost" type="button" onClick={() => setEditing(false)}>Cancel</Button></div>
             <div className="sm:col-span-2"><ErrorText error={update.error} /></div>
           </form>
