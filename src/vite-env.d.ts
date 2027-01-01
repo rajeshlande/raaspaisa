@@ -11,3 +11,4 @@ interface ImportMeta {
 declare const __APP_VERSION__: string;
 /** Schema version this build expects, from the header of db/schema.sql. */
 declare const __SCHEMA_VERSION__: string;
+declare const __BUILD_ID__: string;

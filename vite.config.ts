@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -11,6 +12,21 @@ const schemaHeader = readFileSync('db/schema.sql', 'utf8').split('\n', 1)[0] ?? 
 const schemaMatch = schemaHeader.match(/Schema version (\d+\.\d+\.\d+)\./);
 if (!schemaMatch) throw new Error('db/schema.sql header must state "Schema version X.Y.Z."');
 const schemaVersion = schemaMatch[1];
+
+// Build identity: the commit the build came from, marked -dirty when uncommitted changes were built.
+// Cloudflare Git builds set WORKERS_CI_COMMIT_SHA. Without git, the build time is used instead.
+function buildId(): string {
+  const fromCi = process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7);
+  if (fromCi) return fromCi;
+  try {
+    const sha = execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    const dirty = execSync('git status --porcelain', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    return dirty ? `${sha}-dirty` : sha;
+  } catch {
+    return `t${Date.now().toString(36)}`;
+  }
+}
+const appBuildId = buildId();
 
 export default defineConfig(({ mode, command }) => {
   // A production build without Supabase settings would ship an app that shows nothing, because the
@@ -25,10 +41,23 @@ export default defineConfig(({ mode, command }) => {
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
     __SCHEMA_VERSION__: JSON.stringify(schemaVersion),
+    __BUILD_ID__: JSON.stringify(appBuildId),
   },
   plugins: [
     react(),
     tailwindcss(),
+    // dist/version.json lets the deploy script and anyone else confirm which build is live.
+    {
+      name: 'emit-version-json',
+      apply: 'build',
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'version.json',
+          source: JSON.stringify({ app: appVersion, schema: schemaVersion, build: appBuildId, builtAt: new Date().toISOString() }, null, 2) + '\n',
+        });
+      },
+    },
     VitePWA({
       // Prompt, not autoUpdate: a new version waits until the user chooses to update (see UpdatePrompt).
       registerType: 'prompt',

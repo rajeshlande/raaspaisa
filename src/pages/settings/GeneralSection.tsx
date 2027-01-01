@@ -3,7 +3,7 @@ import { ChevronRight, Settings2 } from 'lucide-react';
 import { accountOptions } from '../../components/AccountMini';
 import { LogoPicker } from '../../components/LogoPicker';
 import { useAccounts, useDatabaseSchemaVersion } from '../../hooks/data';
-import { APP_VERSION, SCHEMA_VERSION, compareVersions } from '../../lib/version';
+import { APP_VERSION, BUILD_ID, SCHEMA_VERSION, compareVersions } from '../../lib/version';
 import { PREF_KEYS, usePref } from '../../hooks/prefs';
 import { Card, Field } from '../../components/ui';
 
@@ -80,6 +80,8 @@ export function GeneralSection() {
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
             <dt className="text-gray-600">App</dt>
             <dd className="tabular-nums text-gray-900">{APP_VERSION}</dd>
+            <dt className="text-gray-600">Build</dt>
+            <dd className="tabular-nums text-gray-900">{BUILD_ID}</dd>
             <dt className="text-gray-600">Schema this app needs</dt>
             <dd className="tabular-nums text-gray-900">{SCHEMA_VERSION}</dd>
             <dt className="text-gray-600">Schema in your database</dt>
