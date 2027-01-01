@@ -72,7 +72,8 @@ export function Budgets() {
 
   const expenseCategories = useMemo(() => (categories.data ?? []).filter((c) => c.kind === 'expense'), [categories.data]);
   const totals = useMemo(() => bucketTotals(txs.data ?? [], w, categories.data ?? []), [txs.data, categories.data, w.start, w.end]); // eslint-disable-line react-hooks/exhaustive-deps
-  const nameOf = (id: string) => expenseCategories.find((c) => c.id === id)?.name ?? '';
+  // Limits are set on main categories only. A main category's spending already includes its subcategories.
+  const mainCategories = useMemo(() => expenseCategories.filter((c) => !c.parent_id), [expenseCategories]);
 
   const spent = useMemo(() => rollUp(spendInWindow(txs.data ?? [], w), expenseCategories), [txs.data, w.start, w.end, expenseCategories]); // eslint-disable-line react-hooks/exhaustive-deps
   const history = useMemo(() => rollUp(spendInWindow(txs.data ?? [], lastThreeFullMonths(today)), expenseCategories), [txs.data, today, expenseCategories]);
@@ -83,7 +84,7 @@ export function Budgets() {
     return map;
   }, [budgets.data]);
 
-  const rows = expenseCategories.map((c) => {
+  const rows = mainCategories.map((c) => {
     const budget = limitByCategory.get(c.id) ?? null;
     const amount = budget ? Number(budget.amount) : null;
     const s = spent.get(c.id) ?? 0;
@@ -111,7 +112,8 @@ export function Budgets() {
   });
 
   // Planning: copy last month's limits (monthly view only), and fill empty categories with suggestions.
-  const copyable = period === 'month' ? (prevBudgets.data ?? []).filter((b) => !limitByCategory.has(b.category_id)) : [];
+  const mainIds = new Set(mainCategories.map((c) => c.id));
+  const copyable = period === 'month' ? (prevBudgets.data ?? []).filter((b) => mainIds.has(b.category_id) && !limitByCategory.has(b.category_id)) : [];
   const suggestable = rows.filter((r) => r.amount === null && r.suggestion !== null);
 
   async function copyLastMonth() {
@@ -199,7 +201,7 @@ export function Budgets() {
       <Card className="space-y-3">
         <div>
           <h2 className="font-medium">Plan this {period === 'month' ? 'month' : period === 'year' ? 'year' : 'range'}</h2>
-          <p className="text-sm text-gray-600">Limits are per category. A suggestion is the average monthly spend over the last 3 full months, scaled to this {period === 'month' ? 'month' : 'period'}.</p>
+          <p className="text-sm text-gray-600">Limits are per main category, and include its subcategories. A suggestion is the average monthly spend over the last 3 full months, scaled to this {period === 'month' ? 'month' : 'period'}.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {period === 'month' && (
@@ -236,8 +238,8 @@ export function Budgets() {
       </div>
 
       {(categories.isLoading || budgets.isLoading) && <ListSkeleton rows={5} label="Loading budgets" />}
-      {!categories.isLoading && expenseCategories.length === 0 && <Empty>No expense categories yet. They are set up when you sign up.</Empty>}
-      {visible.length === 0 && expenseCategories.length > 0 && <Empty>No categories match this filter.</Empty>}
+      {!categories.isLoading && mainCategories.length === 0 && <Empty>No expense categories yet. They are set up when you sign up.</Empty>}
+      {visible.length === 0 && mainCategories.length > 0 && <Empty>No categories match this filter.</Empty>}
 
       {visible.length > 0 && (
         <Card className="p-0">
@@ -247,7 +249,7 @@ export function Budgets() {
                 key={`${r.c.id}-${w.period}-${w.start}-${w.end}`}
                 w={w}
                 categoryId={r.c.id}
-                name={r.c.parent_id ? `${nameOf(r.c.parent_id)} › ${r.c.name}` : r.c.name}
+                name={r.c.name}
                 budget={r.budget}
                 amount={r.amount}
                 spent={r.spent}
@@ -278,23 +280,34 @@ function BudgetRow({ w, categoryId, name, budget, amount, spent, status, suggest
   w: BudgetWindow; categoryId: string; name: string; budget: Budget | null; amount: number | null; spent: number;
   status: BudgetStatus; suggestion: number | null;
 }) {
-  const [value, setValue] = useState<string>(amount === null ? '' : String(amount));
+  const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [value, setValue] = useState<string>('');
   const save = useSaveBudgets();
   const remove = useDeleteBudget();
   const share = amount ? Math.min(100, (spent / amount) * 100) : 0;
 
-  function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!value) {
-      if (budget) remove.mutate(budget.id);
-      return;
-    }
-    const n = Number(value);
-    if (!Number.isFinite(n) || n <= 0) return;
-    save.mutate({ w, rows: [{ category_id: categoryId, amount: Math.round(n * 100) / 100 }] });
+  function startEdit() {
+    setValue(amount === null ? (suggestion !== null ? String(suggestion) : '') : String(amount));
+    setConfirming(false);
+    setEditing(true);
   }
 
-  const dirty = value !== (amount === null ? '' : String(amount));
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const n = Number(value);
+    if (!value || !Number.isFinite(n) || n <= 0) return;
+    save.mutate(
+      { w, rows: [{ category_id: categoryId, amount: Math.round(n * 100) / 100 }] },
+      { onSuccess: () => setEditing(false) },
+    );
+  }
+
+  function clear() {
+    if (!budget) return;
+    remove.mutate(budget.id, { onSuccess: () => setConfirming(false) });
+  }
+
   const detail =
     status === 'none'
       ? `Spent ${formatINR(spent)} · no limit set`
@@ -326,15 +339,42 @@ function BudgetRow({ w, categoryId, name, budget, amount, spent, status, suggest
         <span className="text-sm text-gray-600">No limit</span>
       )}
 
-      <form onSubmit={onSubmit} className="flex items-end gap-2">
-        <label className="grid gap-1 text-sm font-medium text-gray-900">
-          <span className="sr-only">Limit for {name} (₹)</span>
-          <Input type="number" inputMode="decimal" step="0.01" min="0" placeholder={suggestion !== null ? String(suggestion) : 'Not set'} value={value} onChange={(e) => setValue(e.target.value)} />
-        </label>
-        <Button type="submit" variant={dirty ? 'primary' : 'ghost'} disabled={!dirty || save.isPending || remove.isPending}>
-          {value ? 'Save' : 'Clear'}
-        </Button>
-      </form>
+      <div className="flex flex-wrap gap-2 md:justify-end">
+        {amount === null ? (
+          <Button variant="ghost" className="min-h-11 px-3 text-sm" onClick={startEdit} aria-label={`Set limit for ${name}`} disabled={save.isPending}>
+            Set limit
+          </Button>
+        ) : (
+          <>
+            <Button variant="ghost" className="min-h-11 px-3 text-sm" onClick={startEdit} aria-label={`Edit limit for ${name}`} disabled={save.isPending}>
+              Edit
+            </Button>
+            <Button variant="danger" className="min-h-11 px-3 text-sm" onClick={() => { setEditing(false); setConfirming((c) => !c); }} aria-label={`Clear limit for ${name}`} disabled={remove.isPending}>
+              Clear
+            </Button>
+          </>
+        )}
+      </div>
+
+      {editing && (
+        <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-2 md:col-span-3">
+          <label className="grid gap-1 text-sm font-medium text-gray-900">
+            <span>Limit for {name} (₹)</span>
+            <Input type="number" inputMode="decimal" step="0.01" min="0" placeholder={suggestion !== null ? String(suggestion) : 'Amount'} value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
+          </label>
+          <Button type="submit" disabled={!value || save.isPending}>{save.isPending ? 'Saving…' : 'Save limit'}</Button>
+          <Button variant="ghost" type="button" onClick={() => setEditing(false)}>Cancel</Button>
+        </form>
+      )}
+
+      {confirming && budget && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg bg-red-50 p-3 text-sm text-red-800 md:col-span-3">
+          <p className="flex-1">Remove the limit for “{name}”? Spending is still tracked.</p>
+          <Button variant="danger" className="bg-red-700 text-white hover:bg-red-800" onClick={clear} disabled={remove.isPending}>Remove limit</Button>
+          <Button variant="ghost" onClick={() => setConfirming(false)}>Cancel</Button>
+        </div>
+      )}
+
       <div className="md:col-span-3"><ErrorText error={save.error ?? remove.error} /></div>
     </li>
   );
