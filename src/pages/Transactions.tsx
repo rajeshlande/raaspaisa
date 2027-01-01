@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { accountLabel } from '../lib/accounts';
-import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
-import { useAccounts, useCategories, useDeleteMutation, useTransactions } from '../hooks/data';
+import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useAccounts, useCategories, useDeleteMutation, useTransactions, type Transaction } from '../hooks/data';
+import { EditTransaction } from '../components/EditTransaction';
 import { formatINR } from '../lib/format';
 import { Button, Card, Empty, Page, ListSkeleton, Select } from '../components/ui';
 
@@ -30,6 +31,7 @@ export function Transactions() {
   const [filter, setFilter] = useState<Filter>('all');
   const [month, setMonth] = useState<string>('all');
   const [page, setPage] = useState(0);
+  const [editing, setEditing] = useState<Transaction | null>(null);
 
   const accName = (id: string) => { const a = accounts.data?.find((x) => x.id === id); return a ? accountLabel(a) : ''; };
   const catName = (id: string | null) => categories.data?.find((c) => c.id === id)?.name ?? 'Uncategorised';
@@ -85,6 +87,7 @@ export function Transactions() {
 
       {all.length > 0 && (
         <>
+          {editing && <EditTransaction key={editing.id} tx={editing} onDone={() => setEditing(null)} />}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div role="radiogroup" aria-label="Filter by type" className="flex flex-wrap gap-1 rounded-xl bg-gray-100 p-1">
               {FILTERS.map((f) => (
@@ -139,9 +142,14 @@ export function Transactions() {
                         {t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatINR(Number(t.amount))}
                       </td>
                       <td className="px-2 py-3">
-                        <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => del.mutate(t.id)} aria-label={`Delete ${t.note || 'transaction'}`}>
-                          <Trash2 size={18} aria-hidden="true" />
-                        </Button>
+                        <div className="flex gap-1">
+                          <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => setEditing(t)} aria-label={`Edit ${t.note || 'transaction'}`}>
+                            <Pencil size={18} aria-hidden="true" />
+                          </Button>
+                          <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => del.mutate(t.id)} aria-label={`Delete ${t.note || 'transaction'}`}>
+                            <Trash2 size={18} aria-hidden="true" />
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -163,6 +171,9 @@ export function Transactions() {
                     <span className={`tabular-nums ${t.kind === 'income' ? 'font-medium text-green-700' : 'font-medium'}`}>
                       {t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatINR(Number(t.amount))}
                     </span>
+                    <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => setEditing(t)} aria-label={`Edit ${t.note || 'transaction'}`}>
+                      <Pencil size={18} aria-hidden="true" />
+                    </Button>
                     <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => del.mutate(t.id)} aria-label={`Delete ${t.note || 'transaction'}`}>
                       <Trash2 size={18} aria-hidden="true" />
                     </Button>
