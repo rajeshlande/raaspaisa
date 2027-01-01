@@ -119,6 +119,7 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
         </form>
       )}
       {categories.isLoading && <ListSkeleton rows={3} label="Loading categories" />}
+      <ErrorText error={categories.error} />
       {!categories.isLoading && mains.length === 0 && <Empty>No {kind} categories yet.</Empty>}
       <ul className="divide-y divide-gray-100">
         {mains.map((m) => {
