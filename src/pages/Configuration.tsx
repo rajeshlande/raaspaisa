@@ -4,7 +4,7 @@ import {
   useAddPaymentMethod, useCategories, useCreateMutation, useDeleteMutation, usePaymentMethods, useUpdateMutation,
   type Category, type CategoryBucket, type PaymentMethod, type TxKind,
 } from '../hooks/data';
-import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
+import { Badge, Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton } from '../components/ui';
 import { BUCKETS } from '../lib/buckets';
 import { CategoryCombobox, type CategoryOption } from '../components/CategoryCombobox';
 import { PaymentMarks } from '../components/PaymentMarks';
@@ -79,6 +79,18 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
     setExpanded((e) => ({ ...e, [id]: !e[id] }));
   }
 
+  // Main categories that have subcategories can be opened together.
+  const groupIds = mains.filter((m) => childrenOf(m.id).length > 0).map((m) => m.id);
+  const openCount = groupIds.filter((id) => expanded[id]).length;
+  const allOpen = groupIds.length > 0 && openCount === groupIds.length;
+  function setAllGroups(open: boolean) {
+    setExpanded((e) => {
+      const next = { ...e };
+      for (const id of groupIds) next[id] = open;
+      return next;
+    });
+  }
+
   function onAdd(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!trimmedName || duplicate) return;
@@ -130,6 +142,13 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
       <ErrorText error={categories.error} />
       {!categories.isLoading && mains.length === 0 && <Empty>No {kind} categories yet.</Empty>}
       {mains.length > 0 && (
+        <div className="space-y-2">
+          {groupIds.length > 0 && (
+            <div className="flex items-center justify-between gap-3 text-sm text-gray-600">
+              <span>{openCount} of {groupIds.length} open</span>
+              <Button variant="ghost" className="min-h-11 px-3 text-sm" onClick={() => setAllGroups(!allOpen)}>{allOpen ? 'Collapse all' : 'Expand all'}</Button>
+            </div>
+          )}
         <div className="overflow-x-auto">
           <table className="w-full table-auto text-left">
             <caption className="sr-only">{title}</caption>
@@ -161,6 +180,7 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
               );
             })}
           </table>
+        </div>
         </div>
       )}
     </SectionShell>
@@ -218,7 +238,7 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
   }
 
   const bucket_ = category.parent_id ? parents.find((p) => p.id === category.parent_id)?.bucket : category.bucket;
-  const bucketTag = bucket_ ? <span className="shrink-0 rounded-full border border-gray-300 px-2 text-xs font-normal text-gray-700">{BUCKETS.find((x) => x.value === bucket_)?.short}</span> : null;
+  const bucketTag = bucket_ ? <Badge>{BUCKETS.find((x) => x.value === bucket_)?.short}</Badge> : null;
 
   return (
     <>
@@ -241,7 +261,7 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
             )}
             {indent && <CornerDownRight size={16} aria-hidden="true" className="shrink-0 text-gray-500" />}
             <span className="min-w-0 break-words">{category.name}</span>
-            {subCount > 0 && <span className="shrink-0 text-xs font-normal text-gray-500">({subCount})</span>}
+            {subCount > 0 && <Badge className="text-gray-600">{subCount} sub</Badge>}
             {/* Phones have no Bucket column, so the tag sits under the name. */}
             <span className="sm:hidden">{bucketTag}</span>
           </div>
