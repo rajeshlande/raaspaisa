@@ -166,7 +166,7 @@ function AuthShell({ title, footer, children }: { title: string; footer: React.R
     >
       <Link to="/" className="inline-flex min-h-11 items-center gap-1 text-sm text-gray-600 hover:text-gray-900">← Back to home</Link>
       <div className="text-center">
-        <img src="/logo.png" alt="Raas Paisa" className="mx-auto h-12 w-auto lg:hidden" />
+        <img src="/icon-512.png" alt="Raas Paisa" className="mx-auto size-12 rounded-xl lg:hidden" />
         <h1 className="mt-2 text-2xl font-medium">{title}</h1>
       </div>
       <Card>{children}</Card>

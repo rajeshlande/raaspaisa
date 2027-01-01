@@ -1,15 +1,19 @@
 import type { Cell, ColKind, ReportDoc, ReportTable } from './reports';
 import { embedPdfFonts, PDF_FONT } from './pdfFonts';
 import { workbook, type SheetData } from './xlsx';
+import { readDefaultCurrency } from './currency';
 
 // Exports the view on screen. The PDF library is loaded only when it is needed.
 
 const money2 = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** Text for a cell in the PDF. Money uses the rupee sign, which the embedded Hind font provides. */
-export function pdfText(kind: ColKind, value: Cell): string {
+/**
+ * Text for a cell in the PDF. Money is written with the currency code (for example "INR 1,500.00"), not a symbol,
+ * because the embedded font only has the rupee sign. Exports always use the Settings default currency.
+ */
+export function pdfText(kind: ColKind, value: Cell, currency: string = readDefaultCurrency()): string {
   if (typeof value === 'string') return value;
-  if (kind === 'money') return `${value < 0 ? '-' : ''}₹${money2.format(Math.abs(value))}`;
+  if (kind === 'money') return `${value < 0 ? '-' : ''}${currency} ${money2.format(Math.abs(value))}`;
   if (kind === 'pct') return `${(value * 100).toFixed(1)}%`;
   return String(value);
 }

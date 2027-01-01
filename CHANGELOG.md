@@ -11,6 +11,20 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Add transaction: on phones Save is a full-width button above Cancel and Save & Next, and the button labels no longer wrap.
+- Sign-in and create-account screens use the new app icon instead of the old wordmark.
+- Database: `db/categories.sql`, the default category set for new users (category set version 1.0.0: 43 main categories and 481 subcategories). On a fresh project, run it after `db/schema.sql`. Existing users are not changed.
+- Reports: Spending has a toggle for Main categories (the default, subcategories added into their main category) or Subcategories. Exports follow the toggle. Income is unchanged.
+- Configuration mobile: subcategory rows keep Edit and Delete on the name line. The bucket tag sits under a long name.
+- Configuration mobile: the category table fits phones at 360 and 390 pixels. On phones "+ Sub" is an icon, and names wrap beside the chevron.
+- Configuration: on phones, a main category shows its subcategory count and bucket on a line under its name.
+- Configuration: the expandable table is rebuilt from open-source shadcn/ui pieces. Each main category has a chevron that opens a detail row with its subcategories (Edit and Delete per item). Closed detail rows are hidden and inert. Expand all / Collapse all and an open count sit above the table. No paid block code is used.
+- Configuration: categories use shadcn/ui Table, Badge and Button (components in src/components/shadcn, MIT). Colours map onto the app palette in src/index.css. Adds class-variance-authority, clsx, tailwind-merge and @radix-ui/react-slot; the entry bundle grows about 2 kB gzip.
+- Configuration: categories with subcategories have Expand all / Collapse all and an open count above the table. Bucket and subcategory counts are shown as badges.
+- Configuration: income and expense categories show as a table (Category, Bucket, Actions). On phones the bucket tag sits under the name. Edit and delete open as a full-width row under the category.
+- Configuration: on phones, category names wrap in full instead of being cut off, and the row buttons sit below the name.
+- Landing: the header uses the new app icon instead of the old wordmark.
+- Reports: the Accounts view leaves out other-currency accounts under "All accounts" (it had let them through). Exports (PDF, XLSX, CSV) write amounts with the Settings default currency code instead of a fixed rupee sign, and state the currency and the investment and excluded-account notes in their header. Report tabs support arrow keys, Home and End.
 - Totals: Budgets spending, the Budgets card, Subscriptions monthly and 30-day totals, and Reports only count accounts in the default currency. Subscription payments and Investments use the same rule. Investments have no currency of their own, so they are counted as rupees.
 - Dark mode: transfer amounts on Transactions are light blue, so they are readable on the dark background.
 - Totals: Dashboard, Net worth, the Accounts totals, the Reports accounts view and the Transactions In / Out figures count only accounts in the default currency. Other accounts keep their own balance, and a note says how many are left out. Totals are not converted.

@@ -57,6 +57,8 @@ The app refuses to start without them. Never use the service-role key in this ap
 
 `db/schema.sql` is the single source of truth for the database. Run the whole file in the Supabase SQL editor. It is safe to run again.
 
+`db/categories.sql` is the default category set for new users (main categories and subcategories). On a fresh project, run it after `db/schema.sql`. It is safe to run again. Running `db/schema.sql` again resets the defaults to the short list, so run `db/categories.sql` after it.
+
 After running it, check the version:
 
 ```sql
@@ -92,6 +94,7 @@ The current version is **0.20.0**. Versions are recorded as the schema grew:
 
 - **App version:** `version` in `package.json`. The Settings screen shows it.
 - **Schema version:** the `Schema version X.Y.Z.` line in the header of `db/schema.sql`. The build reads it, so the schema file is the only place to change it. The Settings screen compares it with the database and shows a warning when they differ, for example after you change the schema and have not run it yet.
+- **Category set version:** the `Category set version X.Y.Z.` line in the header of `db/categories.sql`. It is also stored as the comment on the `seed_default_categories` function in the database.
 - **Changes:** see [CHANGELOG.md](CHANGELOG.md). Each release notes the schema version it needs.
 
 When you change the schema: bump the header and add an `insert into public.schema_version` row at the end of `db/schema.sql`, then add a row to the table above and an entry to the changelog.
@@ -111,6 +114,7 @@ When you change the schema: bump the header and add an `insert into public.schem
 ```
 CHANGELOG.md        Release notes for app and schema versions
 db/schema.sql        Database schema (single source of truth)
+db/categories.sql    Default category set for new users (run after schema.sql)
 wrangler.jsonc       Cloudflare Workers static assets config
 src/
   components/        App shell, route guard, shared UI pieces

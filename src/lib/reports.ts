@@ -108,31 +108,42 @@ function inMonth(t: Transaction, key: string): boolean {
 
 export interface BreakdownRow { name: string; amount: number; share: number }
 
+/**
+ * Totals by category. `by: 'main'` adds each subcategory into its main category; `by: 'sub'` keeps each
+ * category as it is stored, with subcategories on their own rows.
+ */
 export function categoryBreakdown(
   txs: Transaction[],
   kind: 'expense' | 'income',
   month: string,
   accountId: string,
   categories: Category[],
+  by: 'main' | 'sub' = 'sub',
 ): { rows: BreakdownRow[]; total: number; count: number } {
   const byId = new Map(txs.map((t) => [t.id, t]));
   const sums = new Map<string, number>();
   let count = 0;
+  const keyOf = (categoryId: string | null | undefined): string => {
+    if (!categoryId) return 'none';
+    if (by === 'sub') return categoryId;
+    const c = categories.find((x) => x.id === categoryId);
+    return c?.parent_id ?? categoryId;
+  };
   const add = (key: string, amount: number) => sums.set(key, (sums.get(key) ?? 0) + amount);
 
   for (const t of txs) {
     if (!inMonth(t, month) || !matchesAccount(t, accountId)) continue;
     if (kind === 'expense') {
       if (t.kind === 'expense') {
-        add(t.category_id ?? 'none', Number(t.amount));
+        add(keyOf(t.category_id), Number(t.amount));
         count++;
       } else if (isOffset(t)) {
         // A refund lowers spending in the category of the purchase it refunds.
         const original = byId.get(t.refund_of_id as string);
-        add(original?.category_id ?? 'none', -Number(t.amount));
+        add(keyOf(original?.category_id), -Number(t.amount));
       }
     } else if (t.kind === 'income' && !isOffset(t)) {
-      add(t.category_id ?? 'none', Number(t.amount));
+      add(keyOf(t.category_id), Number(t.amount));
       count++;
     }
   }
