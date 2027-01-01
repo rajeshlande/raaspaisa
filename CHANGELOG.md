@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Mobile: Add transaction no longer scrolls sideways when a past note is long. Note suggestions wrap instead of stretching the page.
 - Mobile: Transactions rows show the full note and amount, with the date, account and category wrapping below instead of being cut off. Credit cards no longer scroll sideways on phones.
 - Deploy: each build has a build id (the commit, marked `-dirty` if uncommitted) shown in Settings and written to `version.json`. `npm run deploy` checks that the live site serves that build and fails if it does not. Stale copies are now visible.
 - Updates: a new version shows a prompt ("A new version of Raas Paisa is available") with Update now and Later. The app no longer updates silently. It checks for a new version on load, every hour, and when it comes back to the front. If the database is newer than the app, the Settings message says to update, and the deployed build must be rebuilt from this branch.
