@@ -11,7 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
-- Credit cards: choose Free card or Has AMC. The AMC fields show only for a card with an AMC, placed after the card colour on the add and edit forms.
+- Credit cards: on the add and edit forms, a Has AMC toggle (off means a free card). The AMC fields show only when it is on, placed after the card colour.
 - Credit cards: the AMC is entered before GST, with GST at 18% by default (editable). The card shows the total incl. GST. The waiver is all or nothing at the spend target, and the form lists the targets for Amex Membership Rewards, Tata Neu Infinity HDFC, HDFC Millennia and Flipkart Axis. Schema 0.25.0 adds `accounts.amc_gst_percent`; existing AMC amounts keep 0% because they already include GST. Run `db/schema.sql` in Supabase.
 - Credit cards: annual maintenance charge (AMC). Enter the AMC (incl. GST), its renewal date, and optionally the spend that waives it. Each card shows the next AMC date, the spend so far in the current cycle against the waiver target, and whether the AMC is waived. Tracked on the card only, not recorded as an expense. Schema 0.24.0 adds `accounts.amc_amount`, `amc_date` and `amc_waiver_spend`; run `db/schema.sql` in Supabase.
 - Credit cards: a statistics row shows the number of cards, banks, co-branded cards and shared-limit groups.

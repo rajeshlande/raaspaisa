@@ -214,15 +214,17 @@ function AmcFields({ initial }: { initial: Account | null }) {
   return (
     <fieldset className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
       <legend className="mb-1 text-sm font-medium text-gray-900">Annual fee</legend>
-      <div className="flex flex-wrap gap-4">
-        <label className="flex min-h-11 items-center gap-2 text-sm text-gray-900">
-          <input type="radio" name="amc_type" value="free" checked={!hasAmc} onChange={() => setHasAmc(false)} className="size-4 accent-gray-900" />
-          Free card
-        </label>
-        <label className="flex min-h-11 items-center gap-2 text-sm text-gray-900">
-          <input type="radio" name="amc_type" value="amc" checked={hasAmc} onChange={() => setHasAmc(true)} className="size-4 accent-gray-900" />
-          Has AMC
-        </label>
+      <div className="flex min-h-11 items-center gap-3">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={hasAmc}
+          onClick={() => setHasAmc((v) => !v)}
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${hasAmc ? 'bg-gray-900' : 'bg-gray-300'}`}
+        >
+          <span className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${hasAmc ? 'translate-x-5' : 'translate-x-0.5'}`} />
+        </button>
+        <span className="text-sm text-gray-900">{hasAmc ? 'Has AMC' : 'Free card'}</span>
       </div>
       {hasAmc ? (
         <>
