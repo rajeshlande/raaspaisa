@@ -1,3 +1,4 @@
+import { useCountsInTotals } from '../hooks/totalable';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import { AccountMini, accountOptions } from '../components/AccountMini';
@@ -42,6 +43,7 @@ export function Investments() {
   const accounts = useAccounts();
   const totals = useAccountTotals();
   const txs = useTransactionsSince('1970-01-01');
+  const countsInTotals = useCountsInTotals();
   const create = useCreateMutation<Record<string, unknown>>('investments', ['investments']);
   const [open, setOpen] = useState(false);
   const [group, setGroup] = useState<'all' | InvestmentGroup>('all');
@@ -72,7 +74,7 @@ export function Investments() {
       <EmergencyFundCard
         accounts={accounts.data ?? []}
         totals={totals.data ?? []}
-        txs={txs.data ?? []}
+        txs={(txs.data ?? []).filter((t) => countsInTotals(t.account_id))}
         today={today}
         loading={accounts.isLoading || totals.isLoading || txs.isLoading}
       />

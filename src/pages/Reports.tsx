@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactElement } from 'react';
 import { Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { useAccountTotals, useAccounts, useCategories, useContacts, useInvestments, useLoanPayments, useLoans, useTransactionsSince, type Account } from '../hooks/data';
 import { isInDefaultCurrency } from '../lib/currency';
+import { useCountsInTotals } from '../hooks/totalable';
 import { ACCOUNT_TYPES, accountLabel } from '../lib/accounts';
 import { takesType } from '../components/AccountParts';
 import { AccountMini, accountOptions } from '../components/AccountMini';
@@ -60,7 +61,9 @@ export function Reports() {
   const payments = useLoanPayments();
   const contacts = useContacts();
 
-  const txs = useMemo(() => txQuery.data ?? [], [txQuery.data]);
+  // Reports count only accounts in the default currency, unless one account is chosen on purpose.
+  const countsInTotals = useCountsInTotals();
+  const txs = useMemo(() => (txQuery.data ?? []).filter((t) => accountId !== ALL_ACCOUNTS || countsInTotals(t.account_id)), [txQuery.data, accountId, countsInTotals]);
   const meta = VIEWS.find((v) => v.value === view) ?? VIEWS[0];
   const accountName = accountId === ALL_ACCOUNTS
     ? 'All accounts'

@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useBudgetSplit, useBudgets, useCategories, useDeleteBudget, useSaveBudgets, useSaveBudgetSplit, useTransactionsSince, type Budget } from '../hooks/data';
 import { bucketTotals, DEFAULT_SPLIT, splitTotal, type Split } from '../lib/buckets';
+import { useCountsInTotals } from '../hooks/totalable';
 import { BucketCard } from '../components/BucketCard';
 import { formatINR } from '../lib/format';
 import { todayISO } from '../lib/dates';
@@ -73,15 +74,18 @@ export function Budgets() {
   const prev = previousMonth(month);
   const prevBudgets = useBudgets(monthWindow(prev));
   const txs = useTransactionsSince(fetchFrom(w, today));
+  const countsInTotals = useCountsInTotals();
+  // Spending counts only accounts in the default currency.
+  const totalTxs = useMemo(() => (txs.data ?? []).filter((t) => countsInTotals(t.account_id)), [txs.data, countsInTotals]);
   const save = useSaveBudgets();
 
   const expenseCategories = useMemo(() => (categories.data ?? []).filter((c) => c.kind === 'expense'), [categories.data]);
-  const totals = useMemo(() => bucketTotals(txs.data ?? [], w, categories.data ?? []), [txs.data, categories.data, w.start, w.end]); // eslint-disable-line react-hooks/exhaustive-deps
+  const totals = useMemo(() => bucketTotals(totalTxs, w, categories.data ?? []), [totalTxs, categories.data, w.start, w.end]); // eslint-disable-line react-hooks/exhaustive-deps
   // Limits are set on main categories only. A main category's spending already includes its subcategories.
   const mainCategories = useMemo(() => expenseCategories.filter((c) => !c.parent_id), [expenseCategories]);
 
-  const spent = useMemo(() => rollUp(spendInWindow(txs.data ?? [], w), expenseCategories), [txs.data, w.start, w.end, expenseCategories]); // eslint-disable-line react-hooks/exhaustive-deps
-  const history = useMemo(() => rollUp(spendInWindow(txs.data ?? [], lastThreeFullMonths(today)), expenseCategories), [txs.data, today, expenseCategories]);
+  const spent = useMemo(() => rollUp(spendInWindow(totalTxs, w), expenseCategories), [totalTxs, w.start, w.end, expenseCategories]); // eslint-disable-line react-hooks/exhaustive-deps
+  const history = useMemo(() => rollUp(spendInWindow(totalTxs, lastThreeFullMonths(today)), expenseCategories), [totalTxs, today, expenseCategories]);
 
   const limitByCategory = useMemo(() => {
     const map = new Map<string, Budget>();
