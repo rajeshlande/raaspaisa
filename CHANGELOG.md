@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Credit cards: the card row shows Owed (current), Unbilled (spend since the last statement), Limit and Billed. Billed is the amount owed on the last statement date, calculated from transactions, so it is correct on statement day without entering it. The entered statement amount is used only when the card has no billing day.
 - Credit cards: the first figure on each card row is now Unbilled: expenses since the last statement date. It shows "—" when no billing day is set. Owed stays in the summary at the top of the screen.
 - Credit cards: on the add and edit forms, a Has AMC toggle (off means a free card). The AMC fields show only when it is on, placed after the card colour.
 - Credit cards: the AMC is entered before GST, with GST at 18% by default (editable). The card shows the total incl. GST. The waiver is all or nothing at the spend target, and the form lists the targets for Amex Membership Rewards, Tata Neu Infinity HDFC, HDFC Millennia and Flipkart Axis. Schema 0.25.0 adds `accounts.amc_gst_percent`; existing AMC amounts keep 0% because they already include GST. Run `db/schema.sql` in Supabase.

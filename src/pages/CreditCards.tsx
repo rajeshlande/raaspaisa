@@ -34,13 +34,14 @@ export function CreditCards() {
 
   // Per card: amount owed, payments received (income into the card), and the dated payment list.
   const perCard = useMemo(() => {
-    const map = new Map<string, { balance: number; payments: string[] }>();
+    const map = new Map<string, { balance: number; payments: string[]; dated: { date: string; delta: number }[] }>();
     for (const r of totals.data ?? []) {
       for (const id of [r.account_id, r.to_account_id]) {
         if (!id) continue;
-        const cur = map.get(id) ?? { balance: 0, payments: [] };
+        const cur = map.get(id) ?? { balance: 0, payments: [], dated: [] };
         const delta = balanceDelta(r, id);
         cur.balance += delta;
+        cur.dated.push({ date: r.occurred_on, delta });
         // Money coming into a card (income or a transfer in) is a payment towards it.
         if (delta > 0) cur.payments.push(r.occurred_on);
         map.set(id, cur);
@@ -62,6 +63,13 @@ export function CreditCards() {
   }, [totals.data]);
 
   const owedOf = (card: Account) => Math.max(0, -(Number(card.opening_balance) + (perCard.get(card.id)?.balance ?? 0)));
+
+  // Amount owed as of a date (inclusive): what a statement on that date would bill.
+  const owedOn = (card: Account, date: string) => {
+    const dated = perCard.get(card.id)?.dated ?? [];
+    const balance = dated.reduce((s, t) => (t.date <= date ? s + t.delta : s), 0);
+    return Math.max(0, -(Number(card.opening_balance) + balance));
+  };
 
   // Cards from the same bank share one limit: the largest limit entered, and the owed amounts added together.
   const groups = useMemo(() => {
@@ -94,7 +102,9 @@ export function CreditCards() {
     const unbilled = statement.lastDue
       ? (expensesByCard.get(card.id) ?? []).reduce((s, e) => (e.occurred_on > statement.lastDue! ? s + e.amount : s), 0)
       : null;
-    return { card, owed, unbilled, limit, utilisation, due, status, statement, shared, amc };
+    // Billed: the owed amount on the last statement date, worked out from transactions. Falls back to the entered amount when there is no billing day.
+    const billed = card.billing_day && statement.lastDue ? owedOn(card, statement.lastDue) : null;
+    return { card, owed, unbilled, billed, limit, utilisation, due, status, statement, shared, amc };
   });
 
   const totalOwed = rows.reduce((s, r) => s + r.owed, 0);
@@ -167,7 +177,7 @@ export function CreditCards() {
             <Field label="Credit limit (₹)"><Input name="credit_limit" type="number" step="1" min="1" required /></Field>
             <Field label="Billing day (1–31)"><Input name="billing_day" type="number" min="1" max="31" required /></Field>
             <Field label="Due day (1–31)"><Input name="due_day" type="number" min="1" max="31" required /></Field>
-            <Field label="Last statement amount (₹)"><Input name="statement_amount" type="number" step="0.01" min="0" /></Field>
+            <Field label="Statement amount, if no billing day (₹)"><Input name="statement_amount" type="number" step="0.01" min="0" /></Field>
             <BankFields kind="credit_card" />
             <Field label="Co-brand partner (optional)"><Input name="cobrand_partner" maxLength={60} placeholder="Amazon Pay, IRCTC" /></Field>
             <Field label="Card colour"><Select name="card_colour" defaultValue="blue">{CARD_COLOURS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>
@@ -252,8 +262,8 @@ function ShareLimitBox({ defaultChecked }: { defaultChecked: boolean }) {
   );
 }
 
-function CardRow({ card, unbilled, limit, utilisation, status, due, statement, shared, amc }: {
-  card: Account; unbilled: number | null; limit: number | null; utilisation: number | null;
+function CardRow({ card, owed, unbilled, billed, limit, utilisation, status, due, statement, shared, amc }: {
+  card: Account; owed: number; unbilled: number | null; billed: number | null; limit: number | null; utilisation: number | null;
   due: { lastDue: string | null; nextDue: string | null }; status: CardStatus;
   statement: { lastDue: string | null; nextDue: string | null };
   shared: { others: string[]; owed: number } | null;
@@ -299,7 +309,7 @@ function CardRow({ card, unbilled, limit, utilisation, status, due, statement, s
             <Field label="Credit limit (₹)"><Input name="credit_limit" type="number" step="1" min="1" required defaultValue={card.credit_limit ?? ''} /></Field>
             <Field label="Billing day (1–31)"><Input name="billing_day" type="number" min="1" max="31" required defaultValue={card.billing_day ?? ''} /></Field>
             <Field label="Due day (1–31)"><Input name="due_day" type="number" min="1" max="31" required defaultValue={card.due_day ?? ''} /></Field>
-            <Field label="Last statement amount (₹)"><Input name="statement_amount" type="number" step="0.01" min="0" defaultValue={card.statement_amount ?? ''} /></Field>
+            <Field label="Statement amount, if no billing day (₹)"><Input name="statement_amount" type="number" step="0.01" min="0" defaultValue={card.statement_amount ?? ''} /></Field>
             <BankFields kind="credit_card" bank={card.bank} network={card.card_network} lastDigits={card.last_digits} />
             <Field label="Co-brand partner (optional)"><Input name="cobrand_partner" maxLength={60} defaultValue={card.cobrand_partner ?? ''} placeholder="Amazon Pay, IRCTC" /></Field>
             <Field label="Card colour"><Select name="card_colour" defaultValue={card.card_colour}>{CARD_COLOURS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>
@@ -329,12 +339,13 @@ function CardRow({ card, unbilled, limit, utilisation, status, due, statement, s
 
         <CreditCardVisual card={card} nextDue={due.nextDue} />
 
-        <div className="grid grid-cols-3 gap-3 text-sm">
-          <div><p className="text-gray-600">Unbilled</p><p className="text-base font-semibold tabular-nums">{unbilled === null ? '—' : formatINR(unbilled)}</p></div>
+        <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+          <div><p className="text-gray-600">Owed</p><p className="font-medium tabular-nums">{formatINR(owed)}</p></div>
+          <div><p className="text-gray-600">Unbilled</p><p className="font-semibold tabular-nums">{unbilled === null ? '—' : formatINR(unbilled)}</p></div>
           <div><p className="text-gray-600">Limit</p><p className="font-medium">{limit ? formatINR(limit) : 'Not set'}</p></div>
           <div>
-            <p className="text-gray-600">Bill</p>
-            <p className="font-medium">{bill}</p>
+            <p className="text-gray-600">Billed</p>
+            <p className="font-medium tabular-nums">{billed !== null ? formatINR(billed) : bill}</p>
             {statement.lastDue ? <p className="text-xs text-gray-600">Statement {formatDay(statement.lastDue)}</p> : null}
             {statement.nextDue ? <p className="text-xs text-gray-600">Next statement {formatDay(statement.nextDue)}</p> : null}
           </div>
