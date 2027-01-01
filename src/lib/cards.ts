@@ -68,15 +68,21 @@ function rupees(n: number): string {
   return `₹${Math.round(n).toLocaleString('en-IN')}`;
 }
 
-/** AMC status for a card, from its AMC amount and renewal date, and the expenses on the card. */
+/** The AMC the card is charged, including GST. */
+export function amcTotal(card: { amc_amount: number | null; amc_gst_percent: number }): number {
+  return Math.round(Number(card.amc_amount ?? 0) * (1 + Number(card.amc_gst_percent ?? 0) / 100) * 100) / 100;
+}
+
+/** AMC status for a card, from its AMC amount and renewal date, and the expenses on the card. Waiver is all or nothing at the spend target. */
 export function amcStatus(
-  card: { amc_amount: number | null; amc_date: string | null; amc_waiver_spend: number | null },
+  card: { amc_amount: number | null; amc_gst_percent: number; amc_date: string | null; amc_waiver_spend: number | null },
   expenses: { occurred_on: string; amount: number }[],
   today: string,
 ): AmcStatus {
   if (!card.amc_amount || !card.amc_date) {
     return { label: 'No AMC set', tone: 'none', next: null, spend: 0, target: null };
   }
+  const total = amcTotal(card);
   const cycle = amcCycle(card.amc_date, today);
   const spend = expenses.reduce((s, e) => (e.occurred_on >= cycle.start && e.occurred_on < cycle.next ? s + e.amount : s), 0);
   const target = card.amc_waiver_spend ?? null;
@@ -86,7 +92,7 @@ export function amcStatus(
   }
   if (target !== null) {
     return {
-      label: `${rupees(target - spend)} more spend by ${cycle.next} waives the ${rupees(card.amc_amount)} AMC`,
+      label: `${rupees(target - spend)} more spend by ${cycle.next} waives the ${rupees(total)} AMC`,
       tone: days <= 30 ? 'soon' : 'ok',
       next: cycle.next,
       spend,
@@ -94,7 +100,7 @@ export function amcStatus(
     };
   }
   return {
-    label: `${rupees(card.amc_amount)} AMC due ${cycle.next}`,
+    label: `${rupees(total)} AMC due ${cycle.next}`,
     tone: days <= 30 ? 'soon' : 'ok',
     next: cycle.next,
     spend,

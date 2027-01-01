@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.24.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.25.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -995,4 +995,10 @@ begin
 end $$;
 
 insert into public.schema_version (version) values ('0.24.0') on conflict do nothing;
+
+-- AMC before GST plus GST percent (0.25.0). amc_amount is now the fee before GST; the total is amc_amount * (1 + amc_gst_percent / 100).
+-- Existing rows default to 0 because their amc_amount already includes GST.
+alter table public.accounts add column if not exists amc_gst_percent numeric(5,2) not null default 0;
+
+insert into public.schema_version (version) values ('0.25.0') on conflict do nothing;
 

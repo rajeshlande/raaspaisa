@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Pencil, Plus, X } from 'lucide-react';
 import { useAccountTotals, useAccounts, useCreateMutation, useUpdateMutation, type Account } from '../hooks/data';
-import { amcStatus, daysBetween, dueDates, sharedLimitKey, type AmcStatus } from '../lib/cards';
+import { amcStatus, amcTotal, daysBetween, dueDates, sharedLimitKey, type AmcStatus } from '../lib/cards';
 import { formatINR } from '../lib/format';
 import { balanceDelta } from '../lib/finance';
 import { formatDay, todayISO } from '../lib/dates';
@@ -121,6 +121,7 @@ export function CreditCards() {
         cobrand_partner: cleanOptional(f.get('cobrand_partner')),
         share_limit: f.get('share_limit') === 'on',
         amc_amount: optionalNumber(f.get('amc_amount')),
+        amc_gst_percent: optionalNumber(f.get('amc_gst_percent')) ?? 0,
         amc_date: optionalDate(f.get('amc_date')),
         amc_waiver_spend: optionalNumber(f.get('amc_waiver_spend')),
       },
@@ -163,9 +164,11 @@ export function CreditCards() {
             <Field label="Billing day (1–31)"><Input name="billing_day" type="number" min="1" max="31" required /></Field>
             <Field label="Due day (1–31)"><Input name="due_day" type="number" min="1" max="31" required /></Field>
             <Field label="Last statement amount (₹)"><Input name="statement_amount" type="number" step="0.01" min="0" /></Field>
-            <Field label="AMC incl. GST (₹, optional)"><Input name="amc_amount" type="number" step="0.01" min="0" /></Field>
+            <Field label="AMC before GST (₹, optional)"><Input name="amc_amount" type="number" step="0.01" min="0" /></Field>
+            <Field label="GST on AMC (%)"><Input name="amc_gst_percent" type="number" step="0.01" min="0" defaultValue="18" /></Field>
             <Field label="AMC renewal date (optional)"><Input name="amc_date" type="date" /></Field>
             <Field label="Waive AMC if spend reaches (₹, optional)"><Input name="amc_waiver_spend" type="number" step="1" min="0" /></Field>
+            <p className="text-xs text-gray-600 sm:col-span-2">Examples: Amex Membership Rewards ₹1,50,000. Tata Neu Infinity HDFC ₹3,00,000. HDFC Millennia ₹1,00,000 in 12 months. Flipkart Axis ₹3,50,000. Check your card's fees page, as these change.</p>
             <BankFields kind="credit_card" />
             <Field label="Co-brand partner (optional)"><Input name="cobrand_partner" maxLength={60} placeholder="Amazon Pay, IRCTC" /></Field>
             <Field label="Card colour"><Select name="card_colour" defaultValue="blue">{CARD_COLOURS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>
@@ -248,6 +251,7 @@ function CardRow({ card, owed, limit, utilisation, status, due, statement, share
           cobrand_partner: cleanOptional(f.get('cobrand_partner')),
           share_limit: f.get('share_limit') === 'on',
           amc_amount: optionalNumber(f.get('amc_amount')),
+          amc_gst_percent: optionalNumber(f.get('amc_gst_percent')) ?? 0,
           amc_date: optionalDate(f.get('amc_date')),
           amc_waiver_spend: optionalNumber(f.get('amc_waiver_spend')),
         },
@@ -266,7 +270,8 @@ function CardRow({ card, owed, limit, utilisation, status, due, statement, share
             <Field label="Billing day (1–31)"><Input name="billing_day" type="number" min="1" max="31" required defaultValue={card.billing_day ?? ''} /></Field>
             <Field label="Due day (1–31)"><Input name="due_day" type="number" min="1" max="31" required defaultValue={card.due_day ?? ''} /></Field>
             <Field label="Last statement amount (₹)"><Input name="statement_amount" type="number" step="0.01" min="0" defaultValue={card.statement_amount ?? ''} /></Field>
-            <Field label="AMC incl. GST (₹, optional)"><Input name="amc_amount" type="number" step="0.01" min="0" defaultValue={card.amc_amount ?? ''} /></Field>
+            <Field label="AMC before GST (₹, optional)"><Input name="amc_amount" type="number" step="0.01" min="0" defaultValue={card.amc_amount ?? ''} /></Field>
+            <Field label="GST on AMC (%)"><Input name="amc_gst_percent" type="number" step="0.01" min="0" defaultValue={card.amc_gst_percent ?? 0} /></Field>
             <Field label="AMC renewal date (optional)"><Input name="amc_date" type="date" defaultValue={card.amc_date ?? ''} /></Field>
             <Field label="Waive AMC if spend reaches (₹, optional)"><Input name="amc_waiver_spend" type="number" step="1" min="0" defaultValue={card.amc_waiver_spend ?? ''} /></Field>
             <BankFields kind="credit_card" bank={card.bank} network={card.card_network} lastDigits={card.last_digits} />
@@ -323,7 +328,7 @@ function CardRow({ card, owed, limit, utilisation, status, due, statement, share
 
         {card.amc_amount ? (
           <div className="space-y-1 rounded-lg bg-gray-50 p-3 text-sm">
-            <p className="font-medium">AMC {formatINR(Number(card.amc_amount))}{amc.next ? ` · next ${formatDay(amc.next)}` : ''}</p>
+            <p className="font-medium">AMC {formatINR(amcTotal(card))} incl. GST{amc.next ? ` · next ${formatDay(amc.next)}` : ''}</p>
             <p className={`text-xs ${toneClass[amc.tone]}`}>{amc.label}</p>
             {amc.target !== null ? (
               <div className="h-2 w-full rounded bg-gray-200" role="meter" aria-label={`${card.name} spend towards AMC waiver`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(100, (amc.spend / amc.target) * 100))}>
