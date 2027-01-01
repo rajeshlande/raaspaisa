@@ -164,14 +164,10 @@ export function CreditCards() {
             <Field label="Billing day (1–31)"><Input name="billing_day" type="number" min="1" max="31" required /></Field>
             <Field label="Due day (1–31)"><Input name="due_day" type="number" min="1" max="31" required /></Field>
             <Field label="Last statement amount (₹)"><Input name="statement_amount" type="number" step="0.01" min="0" /></Field>
-            <Field label="AMC before GST (₹, optional)"><Input name="amc_amount" type="number" step="0.01" min="0" /></Field>
-            <Field label="GST on AMC (%)"><Input name="amc_gst_percent" type="number" step="0.01" min="0" defaultValue="18" /></Field>
-            <Field label="AMC renewal date (optional)"><Input name="amc_date" type="date" /></Field>
-            <Field label="Waive AMC if spend reaches (₹, optional)"><Input name="amc_waiver_spend" type="number" step="1" min="0" /></Field>
-            <p className="text-xs text-gray-600 sm:col-span-2">Examples: Amex Membership Rewards ₹1,50,000. Tata Neu Infinity HDFC ₹3,00,000. HDFC Millennia ₹1,00,000 in 12 months. Flipkart Axis ₹3,50,000. Check your card's fees page, as these change.</p>
             <BankFields kind="credit_card" />
             <Field label="Co-brand partner (optional)"><Input name="cobrand_partner" maxLength={60} placeholder="Amazon Pay, IRCTC" /></Field>
             <Field label="Card colour"><Select name="card_colour" defaultValue="blue">{CARD_COLOURS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>
+            <AmcFields initial={null} />
             <ShareLimitBox defaultChecked />
             <Field label="Already owed (₹)"><Input name="owed" type="number" step="0.01" min="0" defaultValue="0" /></Field>
             <div className="flex items-end"><Button type="submit" disabled={create.isPending}>Save card</Button></div>
@@ -212,6 +208,34 @@ const toneClass: Record<CardStatus['tone'], string> = {
   overdue: 'font-medium text-red-700',
   none: 'text-gray-600',
 };
+
+function AmcFields({ initial }: { initial: Account | null }) {
+  const [hasAmc, setHasAmc] = useState(initial?.amc_amount != null);
+  return (
+    <fieldset className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
+      <legend className="mb-1 text-sm font-medium text-gray-900">Annual fee</legend>
+      <div className="flex flex-wrap gap-4">
+        <label className="flex min-h-11 items-center gap-2 text-sm text-gray-900">
+          <input type="radio" name="amc_type" value="free" checked={!hasAmc} onChange={() => setHasAmc(false)} className="size-4 accent-gray-900" />
+          Free card
+        </label>
+        <label className="flex min-h-11 items-center gap-2 text-sm text-gray-900">
+          <input type="radio" name="amc_type" value="amc" checked={hasAmc} onChange={() => setHasAmc(true)} className="size-4 accent-gray-900" />
+          Has AMC
+        </label>
+      </div>
+      {hasAmc ? (
+        <>
+          <Field label="AMC before GST (₹)"><Input name="amc_amount" type="number" step="0.01" min="0" required defaultValue={initial?.amc_amount ?? ''} /></Field>
+          <Field label="GST on AMC (%)"><Input name="amc_gst_percent" type="number" step="0.01" min="0" defaultValue={initial?.amc_gst_percent ?? 18} /></Field>
+          <Field label="AMC renewal date (optional)"><Input name="amc_date" type="date" defaultValue={initial?.amc_date ?? ''} /></Field>
+          <Field label="Waive AMC if spend reaches (₹, optional)"><Input name="amc_waiver_spend" type="number" step="1" min="0" defaultValue={initial?.amc_waiver_spend ?? ''} /></Field>
+          <p className="text-xs text-gray-600 sm:col-span-2">Examples: Amex Membership Rewards ₹1,50,000. Tata Neu Infinity HDFC ₹3,00,000. HDFC Millennia ₹1,00,000 in 12 months. Flipkart Axis ₹3,50,000. Check your card's fees page, as these change.</p>
+        </>
+      ) : null}
+    </fieldset>
+  );
+}
 
 function ShareLimitBox({ defaultChecked }: { defaultChecked: boolean }) {
   return (
@@ -270,13 +294,10 @@ function CardRow({ card, owed, limit, utilisation, status, due, statement, share
             <Field label="Billing day (1–31)"><Input name="billing_day" type="number" min="1" max="31" required defaultValue={card.billing_day ?? ''} /></Field>
             <Field label="Due day (1–31)"><Input name="due_day" type="number" min="1" max="31" required defaultValue={card.due_day ?? ''} /></Field>
             <Field label="Last statement amount (₹)"><Input name="statement_amount" type="number" step="0.01" min="0" defaultValue={card.statement_amount ?? ''} /></Field>
-            <Field label="AMC before GST (₹, optional)"><Input name="amc_amount" type="number" step="0.01" min="0" defaultValue={card.amc_amount ?? ''} /></Field>
-            <Field label="GST on AMC (%)"><Input name="amc_gst_percent" type="number" step="0.01" min="0" defaultValue={card.amc_gst_percent ?? 0} /></Field>
-            <Field label="AMC renewal date (optional)"><Input name="amc_date" type="date" defaultValue={card.amc_date ?? ''} /></Field>
-            <Field label="Waive AMC if spend reaches (₹, optional)"><Input name="amc_waiver_spend" type="number" step="1" min="0" defaultValue={card.amc_waiver_spend ?? ''} /></Field>
             <BankFields kind="credit_card" bank={card.bank} network={card.card_network} lastDigits={card.last_digits} />
             <Field label="Co-brand partner (optional)"><Input name="cobrand_partner" maxLength={60} defaultValue={card.cobrand_partner ?? ''} placeholder="Amazon Pay, IRCTC" /></Field>
             <Field label="Card colour"><Select name="card_colour" defaultValue={card.card_colour}>{CARD_COLOURS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>
+            <AmcFields initial={card} />
             <ShareLimitBox defaultChecked={card.share_limit} />
             <div className="flex items-end gap-2"><Button type="submit" disabled={update.isPending}>Save</Button><Button variant="ghost" type="button" onClick={() => setEditing(false)}>Cancel</Button></div>
             <div className="sm:col-span-2"><ErrorText error={update.error} /></div>
