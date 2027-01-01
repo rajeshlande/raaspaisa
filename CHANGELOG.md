@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Transactions: the Account column shows each account's bank logo, name, last digits and, for credit cards, the network mark. Transfers show both accounts. Amounts are coloured by type: income green, expense red, transfer blue.
 - Credit cards: RuPay cards show the RuPay logo (public/banks/RuPay.svg, Wikimedia Commons, NPCI, public domain) on the card visual, in Accounts and in the card network mark. Other networks are unchanged.
 - Accounts: credit cards show their bank logo on the left (network badge only when the bank has no logo). The card network mark (Visa, Mastercard, American Express, or a text badge for RuPay and others) appears just before the last digits.
 - Credit cards: the card row shows Owed (current), Unbilled (spend since the last statement), Limit and Billed. Billed is the amount owed on the last statement date, calculated from transactions, so it is correct on statement day without entering it. The entered statement amount is used only when the card has no billing day.

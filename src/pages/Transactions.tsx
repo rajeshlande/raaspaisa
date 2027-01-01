@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { accountLabel } from '../lib/accounts';
+import { AccountMini } from '../components/AccountMini';
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useAccounts, useCategories, useDeleteMutation, useTransactions, type Transaction } from '../hooks/data';
 import { EditTransaction } from '../components/EditTransaction';
@@ -33,7 +33,10 @@ export function Transactions() {
   const [page, setPage] = useState(0);
   const [editing, setEditing] = useState<Transaction | null>(null);
 
-  const accName = (id: string) => { const a = accounts.data?.find((x) => x.id === id); return a ? accountLabel(a) : ''; };
+  const findAccount = (id: string) => accounts.data?.find((x) => x.id === id);
+  const accNode = (id: string) => { const a = findAccount(id); return a ? <AccountMini account={a} /> : null; };
+  // Amount colour: income green, expense red, transfer blue.
+  const amountClass = (kind: string) => (kind === 'income' ? 'text-green-700' : kind === 'expense' ? 'text-red-700' : 'text-blue-700');
   const catName = (id: string | null) => categories.data?.find((c) => c.id === id)?.name ?? 'Uncategorised';
 
   const all = useMemo(() => txs.data ?? [], [txs.data]);
@@ -136,9 +139,11 @@ export function Transactions() {
                       <td className="px-4 py-3 text-gray-600">{t.kind === 'transfer' ? 'Transfer' : catName(t.category_id)}</td>
                       <td className="px-4 py-3 tabular-nums text-gray-600">{t.occurred_on}</td>
                       <td className="px-4 py-3 text-gray-600">
-                        {t.kind === 'transfer' ? `${accName(t.account_id)} → ${accName(t.to_account_id ?? '')}` : accName(t.account_id)}
+                        {t.kind === 'transfer' ? (
+                          <span className="inline-flex max-w-full flex-wrap items-center gap-1">{accNode(t.account_id)}<span aria-hidden="true">→</span>{accNode(t.to_account_id ?? '')}</span>
+                        ) : accNode(t.account_id)}
                       </td>
-                      <td className={`px-4 py-3 text-right font-medium tabular-nums ${t.kind === 'income' ? 'text-green-700' : ''}`}>
+                      <td className={`px-4 py-3 text-right font-medium tabular-nums ${amountClass(t.kind)}`}>
                         {t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatINR(Number(t.amount))}
                       </td>
                       <td className="px-2 py-3">
@@ -164,11 +169,15 @@ export function Transactions() {
                   <div className="min-w-0">
                     <p className="truncate font-medium">{t.note || (t.kind === 'transfer' ? 'Transfer' : catName(t.category_id))}</p>
                     <p className="truncate text-gray-600">
-                      {t.occurred_on} · {t.kind === 'transfer' ? `${accName(t.account_id)} → ${accName(t.to_account_id ?? '')}` : `${accName(t.account_id)} · ${catName(t.category_id)}`}
+                      {t.occurred_on} · {t.kind === 'transfer' ? (
+                        <span className="inline-flex max-w-full flex-wrap items-center gap-1 align-middle">{accNode(t.account_id)}<span aria-hidden="true">→</span>{accNode(t.to_account_id ?? '')}</span>
+                      ) : (
+                        <span className="inline-flex max-w-full items-center gap-1 align-middle">{accNode(t.account_id)}<span aria-hidden="true">·</span><span className="truncate">{catName(t.category_id)}</span></span>
+                      )}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className={`tabular-nums ${t.kind === 'income' ? 'font-medium text-green-700' : 'font-medium'}`}>
+                    <span className={`font-medium tabular-nums ${amountClass(t.kind)}`}>
                       {t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatINR(Number(t.amount))}
                     </span>
                     <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => setEditing(t)} aria-label={`Edit ${t.note || 'transaction'}`}>
