@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Configuration mobile: subcategory rows keep Edit and Delete on the name line. The bucket tag sits under a long name.
 - Configuration mobile: the category table fits phones at 360 and 390 pixels. On phones "+ Sub" is an icon, and names wrap beside the chevron.
 - Configuration: on phones, a main category shows its subcategory count and bucket on a line under its name.
 - Configuration: the expandable table is rebuilt from open-source shadcn/ui pieces. Each main category has a chevron that opens a detail row with its subcategories (Edit and Delete per item). Closed detail rows are hidden and inert. Expand all / Collapse all and an open count sit above the table. No paid block code is used.

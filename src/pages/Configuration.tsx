@@ -357,13 +357,16 @@ function SubItem({ category, parents }: { category: Category; parents: Category[
 
   return (
     <li className="py-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-          <CornerDownRight size={16} aria-hidden="true" className="shrink-0 text-gray-500" />
-          <span className="min-w-0 break-words">{category.name}</span>
-          <BucketBadge category={category} parents={parents} />
-        </span>
-        <div className="flex shrink-0 gap-1">
+      {/* The buttons stay on the first line. The name wraps, and the bucket tag sits under it. */}
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-start gap-2 pt-2 text-sm">
+          <CornerDownRight size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-gray-500" />
+          <div className="min-w-0">
+            <span className="break-words">{category.name}</span>
+            <div className="mt-1"><BucketBadge category={category} parents={parents} /></div>
+          </div>
+        </div>
+        <div className="flex shrink-0 gap-0 sm:gap-1">
           <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => a.setEditing(true)} aria-label={`Edit ${category.name}`}><Pencil size={18} aria-hidden="true" /></Button>
           <Button variant="destructive" className="min-h-11 min-w-11 px-2" onClick={() => a.setConfirming((c) => !c)} aria-label={`Delete ${category.name}`}><Trash2 size={18} aria-hidden="true" /></Button>
         </div>
