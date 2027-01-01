@@ -129,34 +129,40 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
       {categories.isLoading && <ListSkeleton rows={3} label="Loading categories" />}
       <ErrorText error={categories.error} />
       {!categories.isLoading && mains.length === 0 && <Empty>No {kind} categories yet.</Empty>}
-      <ul className="divide-y divide-gray-100">
-        {mains.map((m) => {
-          const subs = childrenOf(m.id);
-          const isOpen = !!expanded[m.id] && subs.length > 0;
-          return (
-            <li key={m.id}>
-              <CategoryRow
-                category={m}
-                canAddChild
-                onAddChild={() => openFor(m.id)}
-                parents={mains}
-                subCount={subs.length}
-                expanded={isOpen}
-                onToggle={subs.length > 0 ? () => toggleGroup(m.id) : undefined}
-              />
-              {isOpen && (
-                <ul className="pb-2 pl-6" id={`${kind}-group-${m.id}`}>
-                  {subs.map((c) => (
-                    <li key={c.id}>
-                      <CategoryRow category={c} canAddChild={false} parents={mains} indent />
-                    </li>
+      {mains.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full table-auto text-left">
+            <caption className="sr-only">{title}</caption>
+            <thead className="text-xs text-gray-600">
+              <tr>
+                <th scope="col" className="py-2 pr-2 font-medium">Category</th>
+                <th scope="col" className="hidden py-2 pr-2 font-medium sm:table-cell">Bucket</th>
+                <th scope="col" className="py-2 text-right font-medium"><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            {mains.map((m) => {
+              const subs = childrenOf(m.id);
+              const isOpen = !!expanded[m.id] && subs.length > 0;
+              return (
+                <tbody key={m.id} id={`${kind}-group-${m.id}`} className="border-t border-gray-100">
+                  <CategoryRow
+                    category={m}
+                    canAddChild
+                    onAddChild={() => openFor(m.id)}
+                    parents={mains}
+                    subCount={subs.length}
+                    expanded={isOpen}
+                    onToggle={subs.length > 0 ? () => toggleGroup(m.id) : undefined}
+                  />
+                  {isOpen && subs.map((c) => (
+                    <CategoryRow key={c.id} category={c} canAddChild={false} parents={mains} indent />
                   ))}
-                </ul>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+                </tbody>
+              );
+            })}
+          </table>
+        </div>
+      )}
     </SectionShell>
   );
 }
@@ -187,7 +193,8 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
   if (editing) {
     const choices = parents.filter((p) => p.id !== category.id);
     return (
-      <div className="py-3">
+      <tr>
+        <td colSpan={3} className="py-3">
         <form onSubmit={onRename} className="grid gap-3">
           <Field label="Category name"><Input name="name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} /></Field>
           {category.kind === 'expense' && !parent && (
@@ -205,58 +212,68 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
           <div className="flex gap-2"><Button type="submit" disabled={update.isPending}>Save</Button><Button variant="ghost" type="button" onClick={() => setEditing(false)}>Cancel</Button></div>
           <ErrorText error={update.error} />
         </form>
-      </div>
+        </td>
+      </tr>
     );
   }
 
+  const bucket_ = category.parent_id ? parents.find((p) => p.id === category.parent_id)?.bucket : category.bucket;
+  const bucketTag = bucket_ ? <span className="shrink-0 rounded-full border border-gray-300 px-2 text-xs font-normal text-gray-700">{BUCKETS.find((x) => x.value === bucket_)?.short}</span> : null;
+
   return (
-    <div className="space-y-2 py-3">
-      {/* Phones: the name wraps on its own line and the buttons sit below it. Wider screens: one row. */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
-          {onToggle ? (
-            <Button
-              variant="ghost"
-              className="-ml-2 min-h-11 min-w-11 px-2"
-              onClick={onToggle}
-              aria-expanded={expanded}
-              aria-controls={`${category.kind}-group-${category.id}`}
-              aria-label={`${expanded ? 'Hide' : 'Show'} subcategories of ${category.name}`}
-            >
-              {expanded ? <ChevronDown size={18} aria-hidden="true" /> : <ChevronRight size={18} aria-hidden="true" />}
-            </Button>
-          ) : (
-            !indent && <span aria-hidden="true" className="-ml-2 block size-11 shrink-0" />
-          )}
-          {indent && <CornerDownRight size={16} aria-hidden="true" className="shrink-0 text-gray-500" />}
-          <span className="min-w-0 break-words">{category.name}</span>
-          {(() => {
-            const b = category.parent_id ? parents.find((p) => p.id === category.parent_id)?.bucket : category.bucket;
-            return b ? <span className="shrink-0 rounded-full border border-gray-300 px-2 text-xs font-normal text-gray-700">{BUCKETS.find((x) => x.value === b)?.short}</span> : null;
-          })()}
-          {subCount > 0 && <span className="shrink-0 text-xs font-normal text-gray-500">({subCount})</span>}
-        </span>
-        <div className="flex shrink-0 justify-end gap-1 sm:justify-start">
-          {canAddChild && onAddChild && (
-            <Button variant="ghost" className="min-h-11 px-2 text-sm" onClick={onAddChild} aria-label={`Add subcategory under ${category.name}`}>+ Sub</Button>
-          )}
-          <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => setEditing(true)} aria-label={`Edit ${category.name}`}><Pencil size={18} aria-hidden="true" /></Button>
-          <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => setConfirming((c) => !c)} aria-label={`Delete ${category.name}`}><Trash2 size={18} aria-hidden="true" /></Button>
-        </div>
-      </div>
-      {confirming && (
-        <div role="alert" className="space-y-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">
-          <p>
-            Delete “{category.name}”?{hasChildren ? ' Its subcategories are deleted too.' : ''} Its transactions become Uncategorised, and any budget on it is removed.
-          </p>
-          <div className="flex gap-2">
-            <Button variant="danger" className="bg-red-700 text-white hover:bg-red-800" onClick={() => del.mutate(category.id)} disabled={del.isPending}>Delete</Button>
-            <Button variant="ghost" onClick={() => setConfirming(false)}>Keep</Button>
+    <>
+      <tr>
+        <td className={`py-3 pr-2 align-top ${indent ? 'pl-6' : ''}`}>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
+            {onToggle ? (
+              <Button
+                variant="ghost"
+                className="-ml-2 min-h-11 min-w-11 px-2"
+                onClick={onToggle}
+                aria-expanded={expanded}
+                aria-controls={`${category.kind}-group-${category.parent_id ?? category.id}`}
+                aria-label={`${expanded ? 'Hide' : 'Show'} subcategories of ${category.name}`}
+              >
+                {expanded ? <ChevronDown size={18} aria-hidden="true" /> : <ChevronRight size={18} aria-hidden="true" />}
+              </Button>
+            ) : (
+              !indent && <span aria-hidden="true" className="-ml-2 block size-11 shrink-0" />
+            )}
+            {indent && <CornerDownRight size={16} aria-hidden="true" className="shrink-0 text-gray-500" />}
+            <span className="min-w-0 break-words">{category.name}</span>
+            {subCount > 0 && <span className="shrink-0 text-xs font-normal text-gray-500">({subCount})</span>}
+            {/* Phones have no Bucket column, so the tag sits under the name. */}
+            <span className="sm:hidden">{bucketTag}</span>
           </div>
-          <ErrorText error={del.error} />
-        </div>
+        </td>
+        <td className="hidden py-3 pr-2 align-top sm:table-cell">{bucketTag}</td>
+        <td className="py-3 align-top">
+          <div className="flex shrink-0 justify-end gap-1">
+            {canAddChild && onAddChild && (
+              <Button variant="ghost" className="min-h-11 px-2 text-sm" onClick={onAddChild} aria-label={`Add subcategory under ${category.name}`}>+ Sub</Button>
+            )}
+            <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => setEditing(true)} aria-label={`Edit ${category.name}`}><Pencil size={18} aria-hidden="true" /></Button>
+            <Button variant="danger" className="min-h-11 min-w-11 px-2" onClick={() => setConfirming((c) => !c)} aria-label={`Delete ${category.name}`}><Trash2 size={18} aria-hidden="true" /></Button>
+          </div>
+        </td>
+      </tr>
+      {confirming && (
+        <tr>
+          <td colSpan={3} className="pb-3">
+            <div role="alert" className="space-y-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+              <p>
+                Delete “{category.name}”?{hasChildren ? ' Its subcategories are deleted too.' : ''} Its transactions become Uncategorised, and any budget on it is removed.
+              </p>
+              <div className="flex gap-2">
+                <Button variant="danger" className="bg-red-700 text-white hover:bg-red-800" onClick={() => del.mutate(category.id)} disabled={del.isPending}>Delete</Button>
+                <Button variant="ghost" onClick={() => setConfirming(false)}>Keep</Button>
+              </div>
+              <ErrorText error={del.error} />
+            </div>
+          </td>
+        </tr>
       )}
-    </div>
+    </>
   );
 }
 
