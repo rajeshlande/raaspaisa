@@ -99,6 +99,7 @@ export function CreditCards() {
         statement_amount: optionalNumber(f.get('statement_amount')),
         card_colour: String(f.get('card_colour') || 'blue'),
         cobrand_partner: cleanOptional(f.get('cobrand_partner')),
+        share_limit: f.get('share_limit') === 'on',
       },
       { onSuccess: () => { setOpen(false); e.currentTarget.reset(); } },
     );
@@ -132,6 +133,7 @@ export function CreditCards() {
             <Field label="Last statement amount (₹)"><Input name="statement_amount" type="number" step="0.01" min="0" /></Field>
             <BankFields kind="credit_card" />
             <Field label="Co-brand partner (optional)"><Input name="cobrand_partner" maxLength={60} placeholder="Amazon Pay, IRCTC" /></Field>
+            <ShareLimitBox defaultChecked />
             <Field label="Card colour"><Select name="card_colour" defaultValue="blue">{CARD_COLOURS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>
             <Field label="Already owed (₹)"><Input name="owed" type="number" step="0.01" min="0" defaultValue="0" /></Field>
             <div className="flex items-end"><Button type="submit" disabled={create.isPending}>Save card</Button></div>
@@ -173,6 +175,15 @@ const toneClass: Record<CardStatus['tone'], string> = {
   none: 'text-gray-600',
 };
 
+function ShareLimitBox({ defaultChecked }: { defaultChecked: boolean }) {
+  return (
+    <label className="flex min-h-11 items-center gap-3 text-sm text-gray-900 sm:col-span-2">
+      <input type="checkbox" name="share_limit" defaultChecked={defaultChecked} className="size-5 accent-gray-900" />
+      <span>Share this bank's limit with other cards from the same bank (on by default)</span>
+    </label>
+  );
+}
+
 function CardRow({ card, owed, limit, utilisation, status, due, statement, shared }: {
   card: Account; owed: number; limit: number | null; utilisation: number | null;
   due: { lastDue: string | null; nextDue: string | null }; status: CardStatus;
@@ -199,6 +210,7 @@ function CardRow({ card, owed, limit, utilisation, status, due, statement, share
           statement_amount: optionalNumber(f.get('statement_amount')),
           card_colour: String(f.get('card_colour') || 'blue'),
           cobrand_partner: cleanOptional(f.get('cobrand_partner')),
+          share_limit: f.get('share_limit') === 'on',
         },
       },
       { onSuccess: () => setEditing(false) },
@@ -217,6 +229,7 @@ function CardRow({ card, owed, limit, utilisation, status, due, statement, share
             <Field label="Last statement amount (₹)"><Input name="statement_amount" type="number" step="0.01" min="0" defaultValue={card.statement_amount ?? ''} /></Field>
             <BankFields kind="credit_card" bank={card.bank} network={card.card_network} lastDigits={card.last_digits} />
             <Field label="Co-brand partner (optional)"><Input name="cobrand_partner" maxLength={60} defaultValue={card.cobrand_partner ?? ''} placeholder="Amazon Pay, IRCTC" /></Field>
+            <ShareLimitBox defaultChecked={card.share_limit} />
             <Field label="Card colour"><Select name="card_colour" defaultValue={card.card_colour}>{CARD_COLOURS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>
             <div className="flex items-end gap-2"><Button type="submit" disabled={update.isPending}>Save</Button><Button variant="ghost" type="button" onClick={() => setEditing(false)}>Cancel</Button></div>
             <div className="sm:col-span-2"><ErrorText error={update.error} /></div>

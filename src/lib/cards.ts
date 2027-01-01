@@ -33,8 +33,9 @@ export function daysBetween(fromISO: string, toISO: string): number {
   return Math.round((Date.UTC(b1, b2 - 1, b3) - Date.UTC(a1, a2 - 1, a3)) / 86400000);
 }
 
-/** Cards from the same bank share one limit. A card with no bank has its own. */
-export function sharedLimitKey(card: { id: string; bank: string | null }): string {
+/** Cards from the same bank share one limit, unless the card has sharing turned off. A card with no bank has its own. */
+export function sharedLimitKey(card: { id: string; bank: string | null; share_limit?: boolean }): string {
   const bank = (card.bank ?? '').trim().toLowerCase();
-  return bank ? `bank:${bank}` : `card:${card.id}`;
+  if (!bank || card.share_limit === false) return `card:${card.id}`;
+  return `bank:${bank}`;
 }

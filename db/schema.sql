@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.22.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.23.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -971,4 +971,9 @@ alter table public.accounts add constraint accounts_card_colour_check
   check (card_colour in ('blue', 'navy', 'teal', 'green', 'olive', 'yellow', 'orange', 'red', 'rose', 'pink', 'violet', 'purple', 'brown', 'graphite', 'silver'));
 
 insert into public.schema_version (version) values ('0.22.0') on conflict do nothing;
+
+-- Share a bank's credit limit (0.23.0). On by default. A card with this off keeps its own limit.
+alter table public.accounts add column if not exists share_limit boolean not null default true;
+
+insert into public.schema_version (version) values ('0.23.0') on conflict do nothing;
 
