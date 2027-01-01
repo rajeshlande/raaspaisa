@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { Banknote, CreditCard, Landmark, Plus, Smartphone, TrendingUp, Trash2, Wallet, X, Pencil, type LucideIcon } from 'lucide-react';
 import {
   useAccountTotals, useAccounts, useCreateMutation, useDeleteMutation, useUpdateMutation,
@@ -43,17 +44,17 @@ export function Accounts() {
     return map;
   }, [totals.data]);
 
-  const grandTotal = (accounts.data ?? []).reduce(
-    (s, a) => s + Number(a.opening_balance) + (balances.get(a.id)?.balance ?? 0),
-    0,
-  );
+  const balanceOf = (a: Account) => Number(a.opening_balance) + (balances.get(a.id)?.balance ?? 0);
+  // A credit card counts as what it owes (never a credit), the same as the Credit cards screen.
+  const owedOf = (a: Account) => Math.max(0, -balanceOf(a));
+  const totalOf = (a: Account) => (a.kind === 'credit_card' ? -owedOf(a) : balanceOf(a));
+  const grandTotal = (accounts.data ?? []).reduce((s, a) => s + totalOf(a), 0);
   const count = accounts.data?.length ?? 0;
 
-  const balanceOf = (a: Account) => Number(a.opening_balance) + (balances.get(a.id)?.balance ?? 0);
   // One section per kind, in KINDS order. Empty kinds are left out.
   const groups = KINDS.map((k) => {
     const list = (accounts.data ?? []).filter((a) => a.kind === k.value);
-    return { kind: k, list, total: list.reduce((sum, a) => sum + balanceOf(a), 0) };
+    return { kind: k, list, total: list.reduce((sum, a) => sum + totalOf(a), 0) };
   }).filter((g) => g.list.length > 0);
   // Bank accounts are split again by account type. Accounts with no known type go last.
   const typeGroups = (list: Account[]) => {
@@ -123,9 +124,9 @@ export function Accounts() {
           <>
             {groups.map((g) => {
               const Icon = g.kind.icon;
-              const row = (a: Account) => (
-                <AccountRow key={a.id} account={a} balance={balanceOf(a)} txCount={balances.get(a.id)?.count ?? 0} />
-              );
+              const row = (a: Account) => (a.kind === 'credit_card'
+                ? <CreditCardRow key={a.id} account={a} owed={owedOf(a)} txCount={balances.get(a.id)?.count ?? 0} />
+                : <AccountRow key={a.id} account={a} balance={balanceOf(a)} txCount={balances.get(a.id)?.count ?? 0} />);
               return (
                 <Card key={g.kind.value} className="p-0">
                   <div className="flex items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 sm:px-5">
@@ -157,6 +158,30 @@ export function Accounts() {
         )}
       </section>
     </Page>
+  );
+}
+
+/** A credit card on Accounts: same figures as the Credit cards screen. Editing happens there. */
+function CreditCardRow({ account, owed, txCount }: { account: Account; owed: number; txCount: number }) {
+  const limit = account.credit_limit ? Number(account.credit_limit) : null;
+  return (
+    <li className="flex items-center gap-3 p-4 sm:gap-4 sm:px-5">
+      <AccountLogo account={account} Icon={CreditCard} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium">{account.name}</p>
+        <p className="truncate text-sm text-gray-600">
+          {[account.bank, account.last_digits ? `··${account.last_digits}` : null].filter(Boolean).join(' · ')} · {txCount} transaction{txCount === 1 ? '' : 's'}
+        </p>
+        <p className="mt-1 text-sm text-gray-600 md:hidden">Owed {formatINR(owed)}{limit ? ` of ${formatINR(limit)}` : ''}</p>
+      </div>
+      <div className="hidden shrink-0 text-right md:block md:w-48">
+        <p className="font-medium tabular-nums">Owed {formatINR(owed)}</p>
+        <p className="text-xs text-gray-600">{limit ? `Limit ${formatINR(limit)}` : 'Limit not set'}</p>
+      </div>
+      <Link to="/credit-cards" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-900 hover:bg-gray-50" aria-label={`Edit ${account.name} on the Credit cards screen`}>
+        <Pencil size={16} aria-hidden="true" />Edit
+      </Link>
+    </li>
   );
 }
 
