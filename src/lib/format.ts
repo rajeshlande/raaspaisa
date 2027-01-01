@@ -1,5 +1,6 @@
-const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+import { formatMoney, readDefaultCurrency } from './currency';
 
+/** Formats an amount in the Settings default currency (rupee unless changed). Accounts use their own currency. */
 export function formatINR(amount: number): string {
-  return inr.format(amount).replace(/^(-?)₹/, '$1₹');
+  return formatMoney(amount, readDefaultCurrency());
 }

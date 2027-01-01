@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.27.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.28.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -1033,3 +1033,16 @@ create policy "owner budget splits" on public.budget_splits
 revoke all on public.budget_splits from anon;
 
 insert into public.schema_version (version) values ('0.27.0') on conflict do nothing;
+
+-- Currency per account (0.28.0). Amounts are stored as numbers; the currency only changes how they are shown.
+-- Totals across different currencies are not converted.
+alter table public.accounts add column if not exists currency text not null default 'INR';
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'accounts_currency_check') then
+    alter table public.accounts add constraint accounts_currency_check check (currency in ('INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD'));
+  end if;
+end $$;
+
+insert into public.schema_version (version) values ('0.28.0') on conflict do nothing;

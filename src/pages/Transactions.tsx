@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useAccounts, useCategories, useDeleteMutation, usePaymentMethods, useTransactions, type Transaction } from '../hooks/data';
 import { EditTransaction } from '../components/EditTransaction';
 import { formatINR } from '../lib/format';
+import { formatMoney, readDefaultCurrency } from '../lib/currency';
 import { Button, Card, Empty, Page, ListSkeleton, Select } from '../components/ui';
 
 type Filter = 'all' | 'income' | 'expense' | 'transfer';
@@ -157,7 +158,7 @@ export function Transactions() {
                         ) : null}
                       </td>
                       <td className={`px-4 py-3 text-right font-medium tabular-nums ${amountClass(t.kind)}`}>
-                        {t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatINR(Number(t.amount))}
+                        {t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatMoney(Number(t.amount), findAccount(t.account_id)?.currency ?? readDefaultCurrency())}
                       </td>
                       <td className="px-2 py-3">
                         <div className="flex gap-1">
@@ -183,7 +184,7 @@ export function Transactions() {
                   <div className="flex items-start justify-between gap-3">
                     <p className="min-w-0 break-words font-medium">{t.note || (t.kind === 'transfer' ? 'Transfer' : catName(t.category_id))}</p>
                     <span className={`shrink-0 whitespace-nowrap font-medium tabular-nums ${amountClass(t.kind)}`}>
-                      {t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatINR(Number(t.amount))}
+                      {t.kind === 'transfer' ? '⇄ ' : t.kind === 'income' ? '+' : '−'}{formatMoney(Number(t.amount), findAccount(t.account_id)?.currency ?? readDefaultCurrency())}
                     </span>
                   </div>
                   {/* Date, account and category wrap onto as many lines as needed; actions keep 44px touch areas with no extra row height. */}

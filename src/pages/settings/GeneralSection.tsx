@@ -5,7 +5,8 @@ import { LogoPicker } from '../../components/LogoPicker';
 import { useAccounts, useDatabaseSchemaVersion } from '../../hooks/data';
 import { APP_VERSION, BUILD_ID, SCHEMA_VERSION, compareVersions } from '../../lib/version';
 import { PREF_KEYS, usePref } from '../../hooks/prefs';
-import { Card, Field } from '../../components/ui';
+import { Card, Field, Select } from '../../components/ui';
+import { CURRENCIES, isCurrencyCode, readDefaultCurrency } from '../../lib/currency';
 
 export function GeneralSection() {
   const accounts = useAccounts();
@@ -24,6 +25,8 @@ export function GeneralSection() {
             : { tone: 'text-green-700', text: 'Database and app schema match.' };
   const [defaultAccount, setDefaultAccount] = usePref(PREF_KEYS.defaultAccount);
   const [sidebar, setSidebar] = usePref(PREF_KEYS.sidebar);
+  const [currency, setCurrency] = usePref(PREF_KEYS.defaultCurrency);
+  const [currencyDisplay, setCurrencyDisplay] = usePref(PREF_KEYS.currencyDisplay);
 
   return (
     <>
@@ -42,6 +45,26 @@ export function GeneralSection() {
             <LogoPicker label="Default account for new transactions" value={defaultAccount ?? ''} placeholder="No default" onChange={(id) => setDefaultAccount(id || null)} options={[{ id: '', text: 'No default', content: <span>No default</span> }, ...accountOptions(accounts.data ?? [])]} />
           </Field>
           <p className="text-sm text-gray-600">Used to pre-fill the account on the Add transaction page.</p>
+        </Card>
+      </section>
+
+      <section aria-labelledby="currency-heading" className="space-y-3">
+        <div>
+          <h2 id="currency-heading" className="font-medium">Currency</h2>
+          <p className="text-sm text-gray-600">Each account has its own currency. This is the default for new accounts, and for amounts without an account. Stored on this device only.</p>
+        </div>
+        <Card className="space-y-4">
+          <Field label="Default currency">
+            <Select value={isCurrencyCode(currency) ? currency : readDefaultCurrency()} onChange={(e) => setCurrency(e.target.value)}>
+              {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}
+            </Select>
+          </Field>
+          <Field label="Show amounts as">
+            <Select value={currencyDisplay === 'code' ? 'code' : 'symbol'} onChange={(e) => setCurrencyDisplay(e.target.value)}>
+              <option value="symbol">Symbol, for example ₹1,500</option>
+              <option value="code">Code, for example INR 1,500</option>
+            </Select>
+          </Field>
         </Card>
       </section>
 
