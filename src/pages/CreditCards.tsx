@@ -90,7 +90,11 @@ export function CreditCards() {
     const others = group.members.filter((c) => c.id !== card.id);
     const shared = others.length > 0 ? { others: others.map((c) => c.name), owed: group.owed } : null;
     const amc = amcStatus(card, expensesByCard.get(card.id) ?? [], today);
-    return { card, owed, limit, utilisation, due, status, statement, shared, amc };
+    // Unbilled: expenses dated after the last statement (billing) date. Unknown when no billing day is set.
+    const unbilled = statement.lastDue
+      ? (expensesByCard.get(card.id) ?? []).reduce((s, e) => (e.occurred_on > statement.lastDue! ? s + e.amount : s), 0)
+      : null;
+    return { card, owed, unbilled, limit, utilisation, due, status, statement, shared, amc };
   });
 
   const totalOwed = rows.reduce((s, r) => s + r.owed, 0);
@@ -248,8 +252,8 @@ function ShareLimitBox({ defaultChecked }: { defaultChecked: boolean }) {
   );
 }
 
-function CardRow({ card, owed, limit, utilisation, status, due, statement, shared, amc }: {
-  card: Account; owed: number; limit: number | null; utilisation: number | null;
+function CardRow({ card, unbilled, limit, utilisation, status, due, statement, shared, amc }: {
+  card: Account; unbilled: number | null; limit: number | null; utilisation: number | null;
   due: { lastDue: string | null; nextDue: string | null }; status: CardStatus;
   statement: { lastDue: string | null; nextDue: string | null };
   shared: { others: string[]; owed: number } | null;
@@ -326,7 +330,7 @@ function CardRow({ card, owed, limit, utilisation, status, due, statement, share
         <CreditCardVisual card={card} nextDue={due.nextDue} />
 
         <div className="grid grid-cols-3 gap-3 text-sm">
-          <div><p className="text-gray-600">Owed</p><p className="text-base font-semibold tabular-nums">{formatINR(owed)}</p></div>
+          <div><p className="text-gray-600">Unbilled</p><p className="text-base font-semibold tabular-nums">{unbilled === null ? '—' : formatINR(unbilled)}</p></div>
           <div><p className="text-gray-600">Limit</p><p className="font-medium">{limit ? formatINR(limit) : 'Not set'}</p></div>
           <div>
             <p className="text-gray-600">Bill</p>
