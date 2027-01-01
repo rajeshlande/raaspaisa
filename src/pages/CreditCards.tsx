@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Pencil, Plus, X } from 'lucide-react';
 import { useAccountTotals, useAccounts, useCreateMutation, useUpdateMutation, type Account } from '../hooks/data';
-import { daysBetween, dueDates, sharedLimitKey } from '../lib/cards';
+import { amcStatus, daysBetween, dueDates, sharedLimitKey, type AmcStatus } from '../lib/cards';
 import { formatINR } from '../lib/format';
 import { balanceDelta } from '../lib/finance';
 import { formatDay, todayISO } from '../lib/dates';
@@ -17,6 +17,10 @@ interface CardStatus { label: string; tone: 'ok' | 'soon' | 'overdue' | 'none' }
 function optionalNumber(v: FormDataEntryValue | null): number | null {
   const s = String(v ?? '').trim();
   return s ? Number(s) : null;
+}
+function optionalDate(v: FormDataEntryValue | null): string | null {
+  const s = String(v ?? '').trim();
+  return s || null;
 }
 
 export function CreditCards() {
@@ -41,6 +45,18 @@ export function CreditCards() {
         if (delta > 0) cur.payments.push(r.occurred_on);
         map.set(id, cur);
       }
+    }
+    return map;
+  }, [totals.data]);
+
+  // Expenses per card, for the AMC waiver spend.
+  const expensesByCard = useMemo(() => {
+    const map = new Map<string, { occurred_on: string; amount: number }[]>();
+    for (const r of totals.data ?? []) {
+      if (r.kind !== 'expense' || !r.account_id) continue;
+      const list = map.get(r.account_id) ?? [];
+      list.push({ occurred_on: r.occurred_on, amount: Number(r.amount) });
+      map.set(r.account_id, list);
     }
     return map;
   }, [totals.data]);
@@ -73,7 +89,8 @@ export function CreditCards() {
     const status = cardStatus(owed, due, paidSinceLastDue, today, card.due_day);
     const others = group.members.filter((c) => c.id !== card.id);
     const shared = others.length > 0 ? { others: others.map((c) => c.name), owed: group.owed } : null;
-    return { card, owed, limit, utilisation, due, status, statement, shared };
+    const amc = amcStatus(card, expensesByCard.get(card.id) ?? [], today);
+    return { card, owed, limit, utilisation, due, status, statement, shared, amc };
   });
 
   const totalOwed = rows.reduce((s, r) => s + r.owed, 0);
@@ -103,6 +120,9 @@ export function CreditCards() {
         card_colour: String(f.get('card_colour') || 'blue'),
         cobrand_partner: cleanOptional(f.get('cobrand_partner')),
         share_limit: f.get('share_limit') === 'on',
+        amc_amount: optionalNumber(f.get('amc_amount')),
+        amc_date: optionalDate(f.get('amc_date')),
+        amc_waiver_spend: optionalNumber(f.get('amc_waiver_spend')),
       },
       { onSuccess: () => { setOpen(false); e.currentTarget.reset(); } },
     );
@@ -143,6 +163,9 @@ export function CreditCards() {
             <Field label="Billing day (1–31)"><Input name="billing_day" type="number" min="1" max="31" required /></Field>
             <Field label="Due day (1–31)"><Input name="due_day" type="number" min="1" max="31" required /></Field>
             <Field label="Last statement amount (₹)"><Input name="statement_amount" type="number" step="0.01" min="0" /></Field>
+            <Field label="AMC incl. GST (₹, optional)"><Input name="amc_amount" type="number" step="0.01" min="0" /></Field>
+            <Field label="AMC renewal date (optional)"><Input name="amc_date" type="date" /></Field>
+            <Field label="Waive AMC if spend reaches (₹, optional)"><Input name="amc_waiver_spend" type="number" step="1" min="0" /></Field>
             <BankFields kind="credit_card" />
             <Field label="Co-brand partner (optional)"><Input name="cobrand_partner" maxLength={60} placeholder="Amazon Pay, IRCTC" /></Field>
             <Field label="Card colour"><Select name="card_colour" defaultValue="blue">{CARD_COLOURS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>
@@ -196,11 +219,12 @@ function ShareLimitBox({ defaultChecked }: { defaultChecked: boolean }) {
   );
 }
 
-function CardRow({ card, owed, limit, utilisation, status, due, statement, shared }: {
+function CardRow({ card, owed, limit, utilisation, status, due, statement, shared, amc }: {
   card: Account; owed: number; limit: number | null; utilisation: number | null;
   due: { lastDue: string | null; nextDue: string | null }; status: CardStatus;
   statement: { lastDue: string | null; nextDue: string | null };
   shared: { others: string[]; owed: number } | null;
+  amc: AmcStatus;
 }) {
   const [editing, setEditing] = useState(false);
   const update = useUpdateMutation<Record<string, unknown>>('accounts', ['accounts']);
@@ -223,6 +247,9 @@ function CardRow({ card, owed, limit, utilisation, status, due, statement, share
           card_colour: String(f.get('card_colour') || 'blue'),
           cobrand_partner: cleanOptional(f.get('cobrand_partner')),
           share_limit: f.get('share_limit') === 'on',
+          amc_amount: optionalNumber(f.get('amc_amount')),
+          amc_date: optionalDate(f.get('amc_date')),
+          amc_waiver_spend: optionalNumber(f.get('amc_waiver_spend')),
         },
       },
       { onSuccess: () => setEditing(false) },
@@ -239,6 +266,9 @@ function CardRow({ card, owed, limit, utilisation, status, due, statement, share
             <Field label="Billing day (1–31)"><Input name="billing_day" type="number" min="1" max="31" required defaultValue={card.billing_day ?? ''} /></Field>
             <Field label="Due day (1–31)"><Input name="due_day" type="number" min="1" max="31" required defaultValue={card.due_day ?? ''} /></Field>
             <Field label="Last statement amount (₹)"><Input name="statement_amount" type="number" step="0.01" min="0" defaultValue={card.statement_amount ?? ''} /></Field>
+            <Field label="AMC incl. GST (₹, optional)"><Input name="amc_amount" type="number" step="0.01" min="0" defaultValue={card.amc_amount ?? ''} /></Field>
+            <Field label="AMC renewal date (optional)"><Input name="amc_date" type="date" defaultValue={card.amc_date ?? ''} /></Field>
+            <Field label="Waive AMC if spend reaches (₹, optional)"><Input name="amc_waiver_spend" type="number" step="1" min="0" defaultValue={card.amc_waiver_spend ?? ''} /></Field>
             <BankFields kind="credit_card" bank={card.bank} network={card.card_network} lastDigits={card.last_digits} />
             <Field label="Co-brand partner (optional)"><Input name="cobrand_partner" maxLength={60} defaultValue={card.cobrand_partner ?? ''} placeholder="Amazon Pay, IRCTC" /></Field>
             <Field label="Card colour"><Select name="card_colour" defaultValue={card.card_colour}>{CARD_COLOURS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>
@@ -291,6 +321,18 @@ function CardRow({ card, owed, limit, utilisation, status, due, statement, share
           </div>
         ) : null}
 
+        {card.amc_amount ? (
+          <div className="space-y-1 rounded-lg bg-gray-50 p-3 text-sm">
+            <p className="font-medium">AMC {formatINR(Number(card.amc_amount))}{amc.next ? ` · next ${formatDay(amc.next)}` : ''}</p>
+            <p className={`text-xs ${toneClass[amc.tone]}`}>{amc.label}</p>
+            {amc.target !== null ? (
+              <div className="h-2 w-full rounded bg-gray-200" role="meter" aria-label={`${card.name} spend towards AMC waiver`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(100, (amc.spend / amc.target) * 100))}>
+                <div className={`h-2 rounded ${amc.spend >= amc.target ? 'bg-green-700' : 'bg-gray-900'}`} style={{ width: `${Math.min(100, (amc.spend / amc.target) * 100)}%` }} />
+              </div>
+            ) : null}
+            {amc.target !== null ? <p className="text-xs text-gray-600">Spend this cycle {formatINR(amc.spend)} of {formatINR(amc.target)}</p> : null}
+          </div>
+        ) : null}
         <p className="text-xs text-gray-600">Billing day {card.billing_day ?? '—'} · Due day {card.due_day ?? '—'}</p>
       </Card>
     </li>

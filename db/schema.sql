@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.23.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.24.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -976,4 +976,23 @@ insert into public.schema_version (version) values ('0.22.0') on conflict do not
 alter table public.accounts add column if not exists share_limit boolean not null default true;
 
 insert into public.schema_version (version) values ('0.23.0') on conflict do nothing;
+
+-- Annual maintenance charge (AMC) for credit cards (0.24.0).
+-- amc_amount is the yearly charge as entered (including GST). amc_date is the renewal date; the year is ignored.
+-- amc_waiver_spend is the spend in a cycle that waives the AMC. Null means no spend waiver.
+alter table public.accounts add column if not exists amc_amount numeric(14,2);
+alter table public.accounts add column if not exists amc_date date;
+alter table public.accounts add column if not exists amc_waiver_spend numeric(14,2);
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'accounts_amc_amount_check') then
+    alter table public.accounts add constraint accounts_amc_amount_check check (amc_amount is null or amc_amount >= 0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'accounts_amc_waiver_spend_check') then
+    alter table public.accounts add constraint accounts_amc_waiver_spend_check check (amc_waiver_spend is null or amc_waiver_spend >= 0);
+  end if;
+end $$;
+
+insert into public.schema_version (version) values ('0.24.0') on conflict do nothing;
 

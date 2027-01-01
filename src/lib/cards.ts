@@ -39,3 +39,65 @@ export function sharedLimitKey(card: { id: string; bank: string | null; share_li
   if (!bank || card.share_limit === false) return `card:${card.id}`;
   return `bank:${bank}`;
 }
+
+function lastDayOf(year: number, month1: number): number {
+  return new Date(year, month1, 0).getDate();
+}
+
+export interface AmcCycle { start: string; next: string } // start = last anniversary, next = next charge date
+
+/** The AMC cycle around today: from the last renewal date to the next one. */
+export function amcCycle(amcDate: string, today: string): AmcCycle {
+  const [, m, d] = amcDate.split('-').map(Number);
+  const ty = Number(today.slice(0, 4));
+  const on = (y: number) => isoOf(y, m, Math.min(d, lastDayOf(y, m)));
+  const thisYear = on(ty);
+  if (thisYear >= today) return { start: on(ty - 1), next: thisYear };
+  return { start: thisYear, next: on(ty + 1) };
+}
+
+export interface AmcStatus {
+  label: string;
+  tone: 'ok' | 'soon' | 'none';
+  next: string | null;
+  spend: number;
+  target: number | null;
+}
+
+function rupees(n: number): string {
+  return `₹${Math.round(n).toLocaleString('en-IN')}`;
+}
+
+/** AMC status for a card, from its AMC amount and renewal date, and the expenses on the card. */
+export function amcStatus(
+  card: { amc_amount: number | null; amc_date: string | null; amc_waiver_spend: number | null },
+  expenses: { occurred_on: string; amount: number }[],
+  today: string,
+): AmcStatus {
+  if (!card.amc_amount || !card.amc_date) {
+    return { label: 'No AMC set', tone: 'none', next: null, spend: 0, target: null };
+  }
+  const cycle = amcCycle(card.amc_date, today);
+  const spend = expenses.reduce((s, e) => (e.occurred_on >= cycle.start && e.occurred_on < cycle.next ? s + e.amount : s), 0);
+  const target = card.amc_waiver_spend ?? null;
+  const days = daysBetween(today, cycle.next);
+  if (target !== null && spend >= target) {
+    return { label: `Waived: spend reached ${rupees(target)}`, tone: 'ok', next: cycle.next, spend, target };
+  }
+  if (target !== null) {
+    return {
+      label: `${rupees(target - spend)} more spend by ${cycle.next} waives the ${rupees(card.amc_amount)} AMC`,
+      tone: days <= 30 ? 'soon' : 'ok',
+      next: cycle.next,
+      spend,
+      target,
+    };
+  }
+  return {
+    label: `${rupees(card.amc_amount)} AMC due ${cycle.next}`,
+    tone: days <= 30 ? 'soon' : 'ok',
+    next: cycle.next,
+    spend,
+    target,
+  };
+}
