@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Add transaction: on phones Save is a full-width button above Cancel and Save & Next, and the button labels no longer wrap.
 - Sign-in and create-account screens use the new app icon instead of the old wordmark.
 - Database: `db/categories.sql`, the default category set for new users (category set version 1.0.0: 43 main categories and 481 subcategories). On a fresh project, run it after `db/schema.sql`. Existing users are not changed.
 - Reports: Spending has a toggle for Main categories (the default, subcategories added into their main category) or Subcategories. Exports follow the toggle. Income is unchanged.

@@ -352,10 +352,11 @@ export function AddTransaction() {
             <ErrorText error={formError ? new Error(formError) : create.error} />
             {saved && !formError && <p role="status" className="text-sm text-green-700">{saved}</p>}
 
-            <div className="flex gap-2">
-              <Button type="button" variant="ghost" className="flex-1 px-3" disabled={create.isPending} onClick={() => navigate('/transactions')}>Cancel</Button>
-              <Button type="button" variant="ghost" className="flex-1 px-3" disabled={create.isPending || needTwoAccounts} onClick={() => submit(true)}>Save &amp; Next</Button>
-              <Button type="submit" className="flex-1 px-3" disabled={create.isPending || needTwoAccounts}>{create.isPending ? 'Saving…' : 'Save'}</Button>
+            {/* Phones: the main action gets a full-width row at the thumb, the two secondary actions share the row below. Wider screens: one row. */}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <Button type="submit" className="col-span-2 order-first whitespace-nowrap px-3 sm:order-none sm:col-span-1" disabled={create.isPending || needTwoAccounts}>{create.isPending ? 'Saving…' : 'Save'}</Button>
+              <Button type="button" variant="ghost" className="whitespace-nowrap px-3" disabled={create.isPending} onClick={() => navigate('/transactions')}>Cancel</Button>
+              <Button type="button" variant="ghost" className="whitespace-nowrap px-3" disabled={create.isPending || needTwoAccounts} onClick={() => submit(true)}>Save &amp; Next</Button>
             </div>
           </form>
         )}
