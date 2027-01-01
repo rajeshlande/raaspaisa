@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { CornerDownRight, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, CornerDownRight, Pencil, Plus, Trash2, X } from 'lucide-react';
 import {
   useAddPaymentMethod, useCategories, useCreateMutation, useDeleteMutation, usePaymentMethods, useUpdateMutation,
   type Category, type PaymentMethod, type TxKind,
@@ -47,6 +47,7 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
   const [open, setOpen] = useState(false);
   const [parentId, setParentId] = useState<string>(''); // '' means a main category
   const [name, setName] = useState('');
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({}); // groups start closed
 
   const all = (categories.data ?? []).filter((c) => c.kind === kind);
   const mains = all.filter((c) => !c.parent_id);
@@ -56,6 +57,11 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
     setParentId(parent);
     setName('');
     setOpen(true);
+    if (parent) setExpanded((e) => ({ ...e, [parent]: true }));
+  }
+
+  function toggleGroup(id: string) {
+    setExpanded((e) => ({ ...e, [id]: !e[id] }));
   }
 
   function onAdd(e: FormEvent<HTMLFormElement>) {
@@ -64,7 +70,12 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
     if (!trimmed) return;
     create.mutate(
       { name: trimmed, kind, parent_id: parentId || null },
-      { onSuccess: () => { setOpen(false); setName(''); setParentId(''); } },
+      {
+        onSuccess: () => {
+          if (parentId) setExpanded((e) => ({ ...e, [parentId]: true })); // show the new subcategory
+          setOpen(false); setName(''); setParentId('');
+        },
+      },
     );
   }
 
@@ -94,27 +105,40 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
       {categories.isLoading && <ListSkeleton rows={3} label="Loading categories" />}
       {!categories.isLoading && mains.length === 0 && <Empty>No {kind} categories yet.</Empty>}
       <ul className="divide-y divide-gray-100">
-        {mains.map((m) => (
-          <li key={m.id}>
-            <CategoryRow category={m} canAddChild onAddChild={() => openFor(m.id)} parents={mains} />
-            {childrenOf(m.id).length > 0 && (
-              <ul className="pb-2 pl-6">
-                {childrenOf(m.id).map((c) => (
-                  <li key={c.id}>
-                    <CategoryRow category={c} canAddChild={false} parents={mains} indent />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
+        {mains.map((m) => {
+          const subs = childrenOf(m.id);
+          const isOpen = !!expanded[m.id] && subs.length > 0;
+          return (
+            <li key={m.id}>
+              <CategoryRow
+                category={m}
+                canAddChild
+                onAddChild={() => openFor(m.id)}
+                parents={mains}
+                subCount={subs.length}
+                expanded={isOpen}
+                onToggle={subs.length > 0 ? () => toggleGroup(m.id) : undefined}
+              />
+              {isOpen && (
+                <ul className="pb-2 pl-6" id={`${kind}-group-${m.id}`}>
+                  {subs.map((c) => (
+                    <li key={c.id}>
+                      <CategoryRow category={c} canAddChild={false} parents={mains} indent />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </SectionShell>
   );
 }
 
-function CategoryRow({ category, canAddChild, onAddChild, parents, indent = false }: {
+function CategoryRow({ category, canAddChild, onAddChild, parents, indent = false, subCount = 0, expanded = false, onToggle }: {
   category: Category; canAddChild: boolean; onAddChild?: () => void; parents: Category[]; indent?: boolean;
+  subCount?: number; expanded?: boolean; onToggle?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -157,8 +181,23 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
     <div className="space-y-2 py-3">
       <div className="flex items-center justify-between gap-3">
         <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
+          {onToggle ? (
+            <Button
+              variant="ghost"
+              className="-ml-2 min-h-11 min-w-11 px-2"
+              onClick={onToggle}
+              aria-expanded={expanded}
+              aria-controls={`${category.kind}-group-${category.id}`}
+              aria-label={`${expanded ? 'Hide' : 'Show'} subcategories of ${category.name}`}
+            >
+              {expanded ? <ChevronDown size={18} aria-hidden="true" /> : <ChevronRight size={18} aria-hidden="true" />}
+            </Button>
+          ) : (
+            !indent && <span aria-hidden="true" className="-ml-2 block size-11 shrink-0" />
+          )}
           {indent && <CornerDownRight size={16} aria-hidden="true" className="shrink-0 text-gray-500" />}
           <span className="truncate">{category.name}</span>
+          {subCount > 0 && <span className="shrink-0 text-xs font-normal text-gray-500">({subCount})</span>}
         </span>
         <div className="flex shrink-0 gap-1">
           {canAddChild && onAddChild && (

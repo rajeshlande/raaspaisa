@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Configuration: income and expense categories are shown as nested groups. Each main category with subcategories has an arrow to show or hide them (closed by default) and a count. Adding a subcategory opens its group. The add form stays at the top.
 - Add transaction: the Category field is now a search box. Type to filter categories by name or parent name (for example, "food" finds "Food › Groceries"). Choose from the list with the mouse or arrow keys and Enter, and use × to clear. Works the same on phones and desktops.
 
 ### Changed
