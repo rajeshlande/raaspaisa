@@ -325,7 +325,8 @@ function CardRow({ card, owed, limit, utilisation, status, due, statement, share
 
         <CreditCardVisual card={card} nextDue={due.nextDue} />
 
-        <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+        <div className="grid grid-cols-3 gap-3 text-sm">
+          <div><p className="text-gray-600">Owed</p><p className="text-base font-semibold tabular-nums">{formatINR(owed)}</p></div>
           <div><p className="text-gray-600">Limit</p><p className="font-medium">{limit ? formatINR(limit) : 'Not set'}</p></div>
           <div>
             <p className="text-gray-600">Bill</p>
@@ -333,7 +334,6 @@ function CardRow({ card, owed, limit, utilisation, status, due, statement, share
             {statement.lastDue ? <p className="text-xs text-gray-600">Statement {formatDay(statement.lastDue)}</p> : null}
             {statement.nextDue ? <p className="text-xs text-gray-600">Next statement {formatDay(statement.nextDue)}</p> : null}
           </div>
-          <div><p className="text-gray-600">Owed now</p><p className="font-medium">{formatINR(owed)}</p></div>
         </div>
 
         {shared ? (
