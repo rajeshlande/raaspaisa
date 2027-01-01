@@ -211,8 +211,9 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
 
   return (
     <div className="space-y-2 py-3">
-      <div className="flex items-center justify-between gap-3">
-        <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
+      {/* Phones: the name wraps on its own line and the buttons sit below it. Wider screens: one row. */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
           {onToggle ? (
             <Button
               variant="ghost"
@@ -228,14 +229,14 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
             !indent && <span aria-hidden="true" className="-ml-2 block size-11 shrink-0" />
           )}
           {indent && <CornerDownRight size={16} aria-hidden="true" className="shrink-0 text-gray-500" />}
-          <span className="truncate">{category.name}</span>
+          <span className="min-w-0 break-words">{category.name}</span>
           {(() => {
             const b = category.parent_id ? parents.find((p) => p.id === category.parent_id)?.bucket : category.bucket;
             return b ? <span className="shrink-0 rounded-full border border-gray-300 px-2 text-xs font-normal text-gray-700">{BUCKETS.find((x) => x.value === b)?.short}</span> : null;
           })()}
           {subCount > 0 && <span className="shrink-0 text-xs font-normal text-gray-500">({subCount})</span>}
         </span>
-        <div className="flex shrink-0 gap-1">
+        <div className="flex shrink-0 justify-end gap-1 sm:justify-start">
           {canAddChild && onAddChild && (
             <Button variant="ghost" className="min-h-11 px-2 text-sm" onClick={onAddChild} aria-label={`Add subcategory under ${category.name}`}>+ Sub</Button>
           )}

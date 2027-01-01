@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Configuration: on phones, category names wrap in full instead of being cut off, and the row buttons sit below the name.
 - Landing: the header uses the new app icon instead of the old wordmark.
 - Reports: the Accounts view leaves out other-currency accounts under "All accounts" (it had let them through). Exports (PDF, XLSX, CSV) write amounts with the Settings default currency code instead of a fixed rupee sign, and state the currency and the investment and excluded-account notes in their header. Report tabs support arrow keys, Home and End.
 - Totals: Budgets spending, the Budgets card, Subscriptions monthly and 30-day totals, and Reports only count accounts in the default currency. Subscription payments and Investments use the same rule. Investments have no currency of their own, so they are counted as rupees.
