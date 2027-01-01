@@ -152,7 +152,7 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
               <Button variant="ghost" className="min-h-11 px-3 text-sm" onClick={() => setAllGroups(!allOpen)}>{allOpen ? 'Collapse all' : 'Expand all'}</Button>
             </div>
           )}
-                  <Table>
+          <Table>
             <caption className="sr-only">{title}</caption>
             <TableHeader className="text-xs text-gray-600">
               <TableRow>
@@ -164,20 +164,28 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
             {mains.map((m) => {
               const subs = childrenOf(m.id);
               const isOpen = !!expanded[m.id] && subs.length > 0;
+              const detailId = `${kind}-detail-${m.id}`;
               return (
-                <TableBody key={m.id} id={`${kind}-group-${m.id}`} className="border-t border-gray-100">
+                <TableBody key={m.id} className="border-t border-gray-100">
                   <CategoryRow
                     category={m}
-                    canAddChild
-                    onAddChild={() => openFor(m.id)}
                     parents={mains}
+                    onAddChild={() => openFor(m.id)}
                     subCount={subs.length}
                     expanded={isOpen}
+                    detailId={subs.length > 0 ? detailId : undefined}
                     onToggle={subs.length > 0 ? () => toggleGroup(m.id) : undefined}
                   />
-                  {isOpen && subs.map((c) => (
-                    <CategoryRow key={c.id} category={c} canAddChild={false} parents={mains} indent />
-                  ))}
+                  {subs.length > 0 && (
+                    // Closed detail rows stay in the page but are hidden and inert, so keyboard and screen readers skip them.
+                    <TableRow id={detailId} hidden={!isOpen} inert={!isOpen} className="hover:bg-transparent">
+                      <TableCell colSpan={3} className="whitespace-normal bg-muted/40 px-4 py-1">
+                        <ul className="divide-y divide-gray-200">
+                          {subs.map((c) => <SubItem key={c.id} category={c} parents={mains} />)}
+                        </ul>
+                      </TableCell>
+                    </TableRow>
+                  )}
                 </TableBody>
               );
             })}
@@ -188,10 +196,8 @@ function CategorySection({ kind, title, hint }: { kind: TxKind; title: string; h
   );
 }
 
-function CategoryRow({ category, canAddChild, onAddChild, parents, indent = false, subCount = 0, expanded = false, onToggle }: {
-  category: Category; canAddChild: boolean; onAddChild?: () => void; parents: Category[]; indent?: boolean;
-  subCount?: number; expanded?: boolean; onToggle?: () => void;
-}) {
+/** Shared state and actions for one category: rename, move, delete. Used by main rows and subcategory items. */
+function useCategoryActions(category: Category, parents: Category[]) {
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [name, setName] = useState(category.name);
@@ -211,40 +217,83 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
     );
   }
 
-  if (editing) {
-    const choices = parents.filter((p) => p.id !== category.id);
+  return { editing, setEditing, confirming, setConfirming, name, setName, parent, setParent, bucket, setBucket, update, del, hasChildren, onRename };
+}
+
+type CategoryActions = ReturnType<typeof useCategoryActions>;
+
+/** The bucket a category belongs to: a subcategory uses its main category's bucket. */
+function bucketOf(category: Category, parents: Category[]): CategoryBucket | null {
+  return (category.parent_id ? parents.find((p) => p.id === category.parent_id)?.bucket : category.bucket) ?? null;
+}
+
+function BucketBadge({ category, parents }: { category: Category; parents: Category[] }) {
+  const b = bucketOf(category, parents);
+  return b ? <Badge variant="outline">{BUCKETS.find((x) => x.value === b)?.short}</Badge> : null;
+}
+
+function CategoryEditForm({ category, parents, a }: { category: Category; parents: Category[]; a: CategoryActions }) {
+  const choices = parents.filter((p) => p.id !== category.id);
+  return (
+    <form onSubmit={a.onRename} className="grid gap-3">
+      <Field label="Category name"><Input name="name" required maxLength={60} value={a.name} onChange={(e) => a.setName(e.target.value)} /></Field>
+      {category.kind === 'expense' && !a.parent && (
+        <ChipGroup label="Bucket (main category)" options={BUCKET_CHOICES} value={a.bucket} onChange={a.setBucket} />
+      )}
+      {!a.hasChildren && (
+        <ChipGroup
+          label="Goes under"
+          options={[{ value: '', label: 'Main category' }, ...choices.map((m) => ({ value: m.id, label: m.name }))]}
+          value={a.parent}
+          onChange={a.setParent}
+        />
+      )}
+      {a.hasChildren && <p className="text-sm text-gray-600">This category has subcategories, so it stays a main category.</p>}
+      <div className="flex gap-2">
+        <Button type="submit" className="min-h-11 bg-gray-900 text-white hover:bg-gray-800" disabled={a.update.isPending}>Save</Button>
+        <Button variant="ghost" className="min-h-11" type="button" onClick={() => a.setEditing(false)}>Cancel</Button>
+      </div>
+      <ErrorText error={a.update.error} />
+    </form>
+  );
+}
+
+function DeleteConfirm({ category, a }: { category: Category; a: CategoryActions }) {
+  return (
+    <div role="alert" className="space-y-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+      <p>
+        Delete “{category.name}”?{a.hasChildren ? ' Its subcategories are deleted too.' : ''} Its transactions become Uncategorised, and any budget on it is removed.
+      </p>
+      <div className="flex gap-2">
+        <Button variant="destructive" className="min-h-11" onClick={() => a.del.mutate(category.id)} disabled={a.del.isPending}>Delete</Button>
+        <Button variant="ghost" className="min-h-11" onClick={() => a.setConfirming(false)}>Keep</Button>
+      </div>
+      <ErrorText error={a.del.error} />
+    </div>
+  );
+}
+
+/** A main category row in the table. Its subcategories open in the detail row beneath it. */
+function CategoryRow({ category, parents, subCount, expanded, detailId, onToggle, onAddChild }: {
+  category: Category; parents: Category[]; subCount: number; expanded: boolean; detailId?: string;
+  onToggle?: () => void; onAddChild: () => void;
+}) {
+  const a = useCategoryActions(category, parents);
+
+  if (a.editing) {
     return (
       <TableRow>
-        <TableCell colSpan={3} className="py-3">
-        <form onSubmit={onRename} className="grid gap-3">
-          <Field label="Category name"><Input name="name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} /></Field>
-          {category.kind === 'expense' && !parent && (
-            <ChipGroup label="Bucket (main category)" options={BUCKET_CHOICES} value={bucket} onChange={setBucket} />
-          )}
-          {!hasChildren && (
-            <ChipGroup
-              label="Goes under"
-              options={[{ value: '', label: 'Main category' }, ...choices.map((m) => ({ value: m.id, label: m.name }))]}
-              value={parent}
-              onChange={setParent}
-            />
-          )}
-          {hasChildren && <p className="text-sm text-gray-600">This category has subcategories, so it stays a main category.</p>}
-          <div className="flex gap-2"><Button type="submit" className="min-h-11 bg-gray-900 text-white hover:bg-gray-800" disabled={update.isPending}>Save</Button><Button variant="ghost" className="min-h-11" type="button" onClick={() => setEditing(false)}>Cancel</Button></div>
-          <ErrorText error={update.error} />
-        </form>
+        <TableCell colSpan={3} className="whitespace-normal py-3">
+          <CategoryEditForm category={category} parents={parents} a={a} />
         </TableCell>
       </TableRow>
     );
   }
 
-  const bucket_ = category.parent_id ? parents.find((p) => p.id === category.parent_id)?.bucket : category.bucket;
-  const bucketTag = bucket_ ? <Badge variant="outline">{BUCKETS.find((x) => x.value === bucket_)?.short}</Badge> : null;
-
   return (
     <>
       <TableRow>
-        <TableCell className={`whitespace-normal py-3 pr-2 align-top ${indent ? 'pl-6' : ''}`}>
+        <TableCell className="whitespace-normal py-3 pr-2 align-top">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
             {onToggle ? (
               <Button
@@ -252,49 +301,67 @@ function CategoryRow({ category, canAddChild, onAddChild, parents, indent = fals
                 className="-ml-2 min-h-11 min-w-11 px-2"
                 onClick={onToggle}
                 aria-expanded={expanded}
-                aria-controls={`${category.kind}-group-${category.parent_id ?? category.id}`}
+                aria-controls={detailId}
                 aria-label={`${expanded ? 'Hide' : 'Show'} subcategories of ${category.name}`}
               >
                 {expanded ? <ChevronDown size={18} aria-hidden="true" /> : <ChevronRight size={18} aria-hidden="true" />}
               </Button>
             ) : (
-              !indent && <span aria-hidden="true" className="-ml-2 block size-11 shrink-0" />
+              <span aria-hidden="true" className="-ml-2 block size-11 shrink-0" />
             )}
-            {indent && <CornerDownRight size={16} aria-hidden="true" className="shrink-0 text-gray-500" />}
             <span className="min-w-0 break-words">{category.name}</span>
             {subCount > 0 && <Badge variant="secondary">{subCount} sub</Badge>}
             {/* Phones have no Bucket column, so the tag sits under the name. */}
-            <span className="sm:hidden">{bucketTag}</span>
+            <span className="sm:hidden"><BucketBadge category={category} parents={parents} /></span>
           </div>
         </TableCell>
-        <TableCell className="hidden py-3 pr-2 align-top sm:table-cell">{bucketTag}</TableCell>
+        <TableCell className="hidden py-3 pr-2 align-top sm:table-cell"><BucketBadge category={category} parents={parents} /></TableCell>
         <TableCell className="py-3 align-top">
           <div className="flex shrink-0 justify-end gap-1">
-            {canAddChild && onAddChild && (
-              <Button variant="ghost" className="min-h-11 px-2 text-sm" onClick={onAddChild} aria-label={`Add subcategory under ${category.name}`}>+ Sub</Button>
-            )}
-            <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => setEditing(true)} aria-label={`Edit ${category.name}`}><Pencil size={18} aria-hidden="true" /></Button>
-            <Button variant="destructive" className="min-h-11 min-w-11 px-2" onClick={() => setConfirming((c) => !c)} aria-label={`Delete ${category.name}`}><Trash2 size={18} aria-hidden="true" /></Button>
+            <Button variant="ghost" className="min-h-11 px-2 text-sm" onClick={onAddChild} aria-label={`Add subcategory under ${category.name}`}>+ Sub</Button>
+            <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => a.setEditing(true)} aria-label={`Edit ${category.name}`}><Pencil size={18} aria-hidden="true" /></Button>
+            <Button variant="destructive" className="min-h-11 min-w-11 px-2" onClick={() => a.setConfirming((c) => !c)} aria-label={`Delete ${category.name}`}><Trash2 size={18} aria-hidden="true" /></Button>
           </div>
         </TableCell>
       </TableRow>
-      {confirming && (
+      {a.confirming && (
         <TableRow>
-          <TableCell colSpan={3} className="pb-3">
-            <div role="alert" className="space-y-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">
-              <p>
-                Delete “{category.name}”?{hasChildren ? ' Its subcategories are deleted too.' : ''} Its transactions become Uncategorised, and any budget on it is removed.
-              </p>
-              <div className="flex gap-2">
-                <Button variant="destructive" className="min-h-11" onClick={() => del.mutate(category.id)} disabled={del.isPending}>Delete</Button>
-                <Button variant="ghost" className="min-h-11" onClick={() => setConfirming(false)}>Keep</Button>
-              </div>
-              <ErrorText error={del.error} />
-            </div>
+          <TableCell colSpan={3} className="whitespace-normal pb-3">
+            <DeleteConfirm category={category} a={a} />
           </TableCell>
         </TableRow>
       )}
     </>
+  );
+}
+
+/** One subcategory inside a main category's detail row. */
+function SubItem({ category, parents }: { category: Category; parents: Category[] }) {
+  const a = useCategoryActions(category, parents);
+
+  if (a.editing) {
+    return (
+      <li className="py-3">
+        <CategoryEditForm category={category} parents={parents} a={a} />
+      </li>
+    );
+  }
+
+  return (
+    <li className="py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+          <CornerDownRight size={16} aria-hidden="true" className="shrink-0 text-gray-500" />
+          <span className="min-w-0 break-words">{category.name}</span>
+          <BucketBadge category={category} parents={parents} />
+        </span>
+        <div className="flex shrink-0 gap-1">
+          <Button variant="ghost" className="min-h-11 min-w-11 px-2" onClick={() => a.setEditing(true)} aria-label={`Edit ${category.name}`}><Pencil size={18} aria-hidden="true" /></Button>
+          <Button variant="destructive" className="min-h-11 min-w-11 px-2" onClick={() => a.setConfirming((c) => !c)} aria-label={`Delete ${category.name}`}><Trash2 size={18} aria-hidden="true" /></Button>
+        </div>
+      </div>
+      {a.confirming && <div className="pt-2"><DeleteConfirm category={category} a={a} /></div>}
+    </li>
   );
 }
 
