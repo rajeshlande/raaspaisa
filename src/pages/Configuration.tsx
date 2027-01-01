@@ -294,7 +294,7 @@ function CategoryRow({ category, parents, subCount, expanded, detailId, onToggle
     <>
       <TableRow>
         <TableCell className="whitespace-normal py-3 pr-2 align-top">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
+          <div className="flex min-w-0 items-center gap-x-2 text-sm font-medium">
             {onToggle ? (
               <Button
                 variant="ghost"
@@ -310,10 +310,15 @@ function CategoryRow({ category, parents, subCount, expanded, detailId, onToggle
               <span aria-hidden="true" className="-ml-2 block size-11 shrink-0" />
             )}
             <span className="min-w-0 break-words">{category.name}</span>
-            {subCount > 0 && <Badge variant="secondary">{subCount} sub</Badge>}
-            {/* Phones have no Bucket column, so the tag sits under the name. */}
-            <span className="sm:hidden"><BucketBadge category={category} parents={parents} /></span>
+            {subCount > 0 && <Badge variant="secondary" className="hidden sm:inline-flex">{subCount} sub</Badge>}
           </div>
+          {/* Phones have no Bucket column, so the subcategory count and bucket sit on a line under the name. */}
+          {(subCount > 0 || bucketOf(category, parents)) && (
+            <div className="mt-1 flex flex-wrap items-center gap-2 pl-9 sm:hidden">
+              {subCount > 0 && <Badge variant="secondary">{subCount} sub</Badge>}
+              <BucketBadge category={category} parents={parents} />
+            </div>
+          )}
         </TableCell>
         <TableCell className="hidden py-3 pr-2 align-top sm:table-cell"><BucketBadge category={category} parents={parents} /></TableCell>
         <TableCell className="py-3 align-top">

@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Configuration: on phones, a main category shows its subcategory count and bucket on a line under its name.
 - Configuration: the expandable table is rebuilt from open-source shadcn/ui pieces. Each main category has a chevron that opens a detail row with its subcategories (Edit and Delete per item). Closed detail rows are hidden and inert. Expand all / Collapse all and an open count sit above the table. No paid block code is used.
 - Configuration: categories use shadcn/ui Table, Badge and Button (components in src/components/shadcn, MIT). Colours map onto the app palette in src/index.css. Adds class-variance-authority, clsx, tailwind-merge and @radix-ui/react-slot; the entry bundle grows about 2 kB gzip.
 - Configuration: categories with subcategories have Expand all / Collapse all and an open count above the table. Bucket and subcategory counts are shown as badges.
