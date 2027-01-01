@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Reports: the Accounts view shows each account's bank logo, name and last digits in the first column. Exported reports keep plain text.
 - Bank logos everywhere an account is shown: Dashboard recent transactions, Networth, Investments (held in), Subscriptions, Rewards, Reports, Inbox, the Settings default account and the transaction and edit pickers. Account dropdowns are logo pickers, so each option shows the bank logo, last digits and card network. Exported reports keep plain text.
 - Banks: HDFC Bank uses the supplied logo (public/banks/hdfc-bank.svg, from the small set) instead of the simple-icons mark.
 - Banks: American Express added to the bank list, with its logo (public/banks/american-express.svg, from the supplied large set). American Express cards use the logo on the card, in Accounts and in the network mark. The network badge text is now AMXE.

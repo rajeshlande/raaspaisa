@@ -1,8 +1,8 @@
 import { useMemo, useState, type ReactElement } from 'react';
 import { Download, FileSpreadsheet, FileText } from 'lucide-react';
-import { useAccountTotals, useAccounts, useCategories, useContacts, useInvestments, useLoanPayments, useLoans, useTransactionsSince } from '../hooks/data';
+import { useAccountTotals, useAccounts, useCategories, useContacts, useInvestments, useLoanPayments, useLoans, useTransactionsSince, type Account } from '../hooks/data';
 import { accountLabel } from '../lib/accounts';
-import { accountOptions } from '../components/AccountMini';
+import { AccountMini, accountOptions } from '../components/AccountMini';
 import { LogoPicker } from '../components/LogoPicker';
 import { todayISO } from '../lib/dates';
 import { formatINR } from '../lib/format';
@@ -208,7 +208,7 @@ export function Reports() {
           )}
           {built.kind === 'accounts' && (
             <Card className="p-0">
-              {built.rows.length === 0 ? <Empty>No accounts yet.</Empty> : <ReportTableView table={built.doc.tables[0]} />}
+              <AccountsTable table={built.doc.tables[0]} ids={built.rows.map((r) => r.id)} accounts={accounts.data ?? []} />
             </Card>
           )}
         </>
@@ -218,6 +218,39 @@ export function Reports() {
 }
 
 // ---- Parts -----------------------------------------------------------------------------------
+
+/** Accounts report table with each account's logo in the first column. The rows follow the report rows. */
+function AccountsTable({ table, ids, accounts }: { table: ReportTable; ids: string[]; accounts: Account[] }) {
+  const last = table.totalRow ? table.rows.length - 1 : -1;
+  if (table.rows.length === 0) return <Empty>No accounts yet.</Empty>;
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-gray-200 text-left text-gray-600">
+            {table.headers.map((h, i) => (
+              <th key={h} scope="col" className={`px-5 py-2.5 font-normal ${table.kinds[i] !== 'text' ? 'text-right' : ''}`}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((row, r) => {
+            const account = r !== last ? accounts.find((a) => a.id === ids[r]) : undefined;
+            return (
+              <tr key={r} className={`border-b border-gray-100 last:border-0 ${r === last ? 'font-medium' : ''}`}>
+                {row.map((cell, c) => (
+                  <td key={c} className={`px-5 py-3 tabular-nums ${table.kinds[c] !== 'text' ? 'text-right' : ''}`}>
+                    {c === 0 && account ? <AccountMini account={account} /> : cellDisplay(table.kinds[c], cell)}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 function kpiDisplay(k: Kpi): string {
   if (k.kind === 'money') return formatINR(k.value);
