@@ -330,7 +330,7 @@ export function Dashboard() {
                     <p className="truncate font-medium">{t.note || label}</p>
                     <p className="truncate text-gray-600">{shortDate(t.occurred_on)} · {accountName(t.account_id)} · {label}</p>
                   </div>
-                  <span className={`shrink-0 tabular-nums font-medium ${t.kind === 'income' ? 'text-green-700' : ''}`}>{sign}{formatINR(Number(t.amount))}</span>
+                  <span className={`shrink-0 tabular-nums font-medium ${t.kind === 'income' ? 'text-green-700' : t.kind === 'expense' ? 'text-red-700' : 'text-blue-700'}`}>{sign}{formatINR(Number(t.amount))}</span>
                 </li>
               );
             })}

@@ -146,7 +146,7 @@ export function Inbox() {
                       <p className="truncate font-medium">{m.draft.merchant ?? (m.draft.kind === 'income' ? 'Income' : 'Expense')}</p>
                       <p className="truncate text-sm text-gray-600">{shortDate(m.draft.date)} · {m.source === 'sms' ? 'SMS' : 'Email'}{m.draft.last4 ? ` · ••${m.draft.last4}` : ''}</p>
                     </div>
-                    <span className={`shrink-0 tabular-nums ${m.draft.kind === 'income' ? 'font-medium text-green-700' : 'font-medium'}`}>
+                    <span className={`shrink-0 tabular-nums font-medium ${m.draft.kind === 'income' ? 'text-green-700' : 'text-red-700'}`}>
                       {m.draft.kind === 'income' ? '+' : '−'}{m.draft.amount === null ? '—' : formatINR(m.draft.amount)}
                     </span>
                   </button>

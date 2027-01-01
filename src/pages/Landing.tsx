@@ -253,7 +253,7 @@ function DashboardPreview() {
                 <p className="truncate font-medium">{t.merchant}</p>
                 <p className="truncate text-xs text-gray-600">{t.date} · {t.category}</p>
               </div>
-              <span className={`shrink-0 tabular-nums ${t.amount > 0 ? 'text-green-700' : ''}`}>{t.amount > 0 ? '+' : '−'}{formatINR(Math.abs(t.amount))}</span>
+              <span className={`shrink-0 tabular-nums ${t.amount > 0 ? 'text-green-700' : 'text-red-700'}`}>{t.amount > 0 ? '+' : '−'}{formatINR(Math.abs(t.amount))}</span>
             </li>
           ))}
         </ul>

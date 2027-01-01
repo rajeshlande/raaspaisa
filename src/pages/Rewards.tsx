@@ -74,7 +74,7 @@ export function Rewards() {
                     <p className="truncate text-gray-600">{r.occurred_on}{r.note ? ` · ${r.note}` : ''}</p>
                   </div>
                   <div className="shrink-0 text-right tabular-nums">
-                    <p className={r.kind === 'earn' ? 'font-medium text-green-700' : 'font-medium'}>{r.kind === 'earn' ? '+' : '−'}{r.points.toLocaleString('en-IN')} pts</p>
+                    <p className={r.kind === 'earn' ? 'font-medium text-green-700' : 'font-medium text-red-700'}>{r.kind === 'earn' ? '+' : '−'}{r.points.toLocaleString('en-IN')} pts</p>
                     {r.rupee_value !== null && <p className="text-xs text-gray-600">worth {formatINR(Number(r.rupee_value))}</p>}
                   </div>
                 </li>

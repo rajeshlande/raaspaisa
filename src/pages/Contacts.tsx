@@ -160,7 +160,7 @@ function balanceCell(net: number): { text: string; tone: string } {
   if (net === 0) return { text: 'Nothing', tone: 'text-gray-600' };
   return net > 0
     ? { text: `+${formatINR(net)}`, tone: 'text-green-700' }
-    : { text: `−${formatINR(-net)}`, tone: 'text-gray-900' };
+    : { text: `−${formatINR(-net)}`, tone: 'text-red-700' };
 }
 
 function initials(name: string): string {
