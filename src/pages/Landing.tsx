@@ -192,7 +192,7 @@ function Header() {
     <header className="sticky top-0 z-20 border-b border-gray-200 bg-white/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <Link to="/" aria-label="Raas Paisa home" className="flex shrink-0 items-center gap-2 whitespace-nowrap font-semibold">
-          <img src="/logo.png" alt="" aria-hidden="true" className="h-8 w-auto dark:invert" />
+          <img src="/icon-192.png" alt="" aria-hidden="true" className="size-8 shrink-0 rounded-lg" />
           <span className="hidden min-[400px]:inline">Raas Paisa</span>
         </Link>
         <nav aria-label="Sections" className="hidden items-center gap-1 md:flex">
