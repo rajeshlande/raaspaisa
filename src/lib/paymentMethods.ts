@@ -17,5 +17,6 @@ const RULES: { test: RegExp; mark: PaymentMark }[] = [
 
 /** Logo marks for a payment method name. Empty when nothing matches. */
 export function paymentMarks(name: string): PaymentMark[] {
-  return RULES.filter((r) => r.test.test(name)).map((r) => r.mark);
+  const seen = new Set<string>();
+  return RULES.filter((r) => r.test.test(name)).map((r) => r.mark).filter((m) => (seen.has(m.label) ? false : (seen.add(m.label), true)));
 }

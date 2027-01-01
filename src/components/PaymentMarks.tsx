@@ -1,9 +1,9 @@
 import { Banknote } from 'lucide-react';
 import { paymentMarks } from '../lib/paymentMethods';
 
-/** Logos for a payment method name, for example UPI, RuPay or Cash. Renders nothing when no logo matches. */
-export function PaymentMarks({ name }: { name: string }) {
-  const marks = paymentMarks(name);
+/** Logos for a payment method name, for example UPI, RuPay or Cash. `skip` hides logos already shown elsewhere on the row. */
+export function PaymentMarks({ name, skip = [] }: { name: string; skip?: string[] }) {
+  const marks = paymentMarks(name).filter((m) => !skip.includes(m.label));
   if (marks.length === 0) return null;
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5">

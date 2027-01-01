@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { AccountMini } from '../components/AccountMini';
 import { PaymentMarks } from '../components/PaymentMarks';
+import { CARD_NETWORKS } from '../lib/banks';
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useAccounts, useCategories, useDeleteMutation, usePaymentMethods, useTransactions, type Transaction } from '../hooks/data';
 import { EditTransaction } from '../components/EditTransaction';
@@ -36,6 +37,12 @@ export function Transactions() {
 
   const paymentMethods = usePaymentMethods();
   const findAccount = (id: string) => accounts.data?.find((x) => x.id === id);
+  // Network labels already shown by the account mark on this row, so the payment logo does not repeat them.
+  const shownNetworks = (t: Transaction) => [t.account_id, t.to_account_id].flatMap((id) => {
+    const a = id ? findAccount(id) : undefined;
+    const label = a?.kind === 'credit_card' && a.card_network ? CARD_NETWORKS.find((n) => n.value === a.card_network)?.label : undefined;
+    return label ? [label] : [];
+  });
   const payName = (id: string | null) => (id ? paymentMethods.data?.find((x) => x.id === id)?.name ?? '' : '');
   const accNode = (id: string) => { const a = findAccount(id); return a ? <AccountMini account={a} /> : null; };
   // Amount colour: income green, expense red, transfer blue.
@@ -146,7 +153,7 @@ export function Transactions() {
                           <span className="inline-flex max-w-full flex-wrap items-center gap-1">{accNode(t.account_id)}<span aria-hidden="true">→</span>{accNode(t.to_account_id ?? '')}</span>
                         ) : accNode(t.account_id)}
                         {payName(t.payment_method_id) ? (
-                          <span className="mt-1 flex items-center gap-1.5 text-xs text-gray-600"><PaymentMarks name={payName(t.payment_method_id)} /><span className="truncate">{payName(t.payment_method_id)}</span></span>
+                          <span className="mt-1 flex items-center gap-1.5 text-xs text-gray-600"><PaymentMarks name={payName(t.payment_method_id)} skip={shownNetworks(t)} /><span className="truncate">{payName(t.payment_method_id)}</span></span>
                         ) : null}
                       </td>
                       <td className={`px-4 py-3 text-right font-medium tabular-nums ${amountClass(t.kind)}`}>
@@ -178,7 +185,7 @@ export function Transactions() {
                       {t.occurred_on} · {t.kind === 'transfer' ? (
                         <span className="inline-flex max-w-full flex-wrap items-center gap-1 align-middle">{accNode(t.account_id)}<span aria-hidden="true">→</span>{accNode(t.to_account_id ?? '')}</span>
                       ) : (
-                        <span className="inline-flex max-w-full items-center gap-1 align-middle">{accNode(t.account_id)}<span aria-hidden="true">·</span><span className="truncate">{catName(t.category_id)}</span>{payName(t.payment_method_id) ? <><span aria-hidden="true">·</span><PaymentMarks name={payName(t.payment_method_id)} /></> : null}</span>
+                        <span className="inline-flex max-w-full items-center gap-1 align-middle">{accNode(t.account_id)}<span aria-hidden="true">·</span><span className="truncate">{catName(t.category_id)}</span>{payName(t.payment_method_id) ? <><span aria-hidden="true">·</span><PaymentMarks name={payName(t.payment_method_id)} skip={shownNetworks(t)} /></> : null}</span>
                       )}
                     </p>
                   </div>

@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Transactions: a payment method logo is not repeated when the account on the same row already shows that network (for example RuPay). Repeated logos within one payment method name are also removed.
 - Payment methods: logos are matched from the name. UPI, IMPS, Digital Rupee, RuPay, Visa, Mastercard, American Express and Cash. A name can show several logos (for example "RuPay Credit Card on UPI"). Shown on the Configuration list and next to the account on Transactions.
 - Transactions: the Account column shows each account's bank logo, name, last digits and, for credit cards, the network mark. Transfers show both accounts. Amounts are coloured by type: income green, expense red, transfer blue.
 - Credit cards: RuPay cards show the RuPay logo (public/banks/RuPay.svg, Wikimedia Commons, NPCI, public domain) on the card visual, in Accounts and in the card network mark. Other networks are unchanged.
