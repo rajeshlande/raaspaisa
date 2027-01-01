@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Reports: the Accounts view leaves out other-currency accounts under "All accounts" (it had let them through). Exports (PDF, XLSX, CSV) write amounts with the Settings default currency code instead of a fixed rupee sign, and state the currency and the investment and excluded-account notes in their header. Report tabs support arrow keys, Home and End.
 - Totals: Budgets spending, the Budgets card, Subscriptions monthly and 30-day totals, and Reports only count accounts in the default currency. Subscription payments and Investments use the same rule. Investments have no currency of their own, so they are counted as rupees.
 - Dark mode: transfer amounts on Transactions are light blue, so they are readable on the dark background.
 - Totals: Dashboard, Net worth, the Accounts totals, the Reports accounts view and the Transactions In / Out figures count only accounts in the default currency. Other accounts keep their own balance, and a note says how many are left out. Totals are not converted.

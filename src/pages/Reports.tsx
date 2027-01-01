@@ -1,7 +1,7 @@
-import { useMemo, useState, type ReactElement } from 'react';
+import { useMemo, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { useAccountTotals, useAccounts, useCategories, useContacts, useInvestments, useLoanPayments, useLoans, useTransactionsSince, type Account } from '../hooks/data';
-import { isInDefaultCurrency } from '../lib/currency';
+import { isInDefaultCurrency, readDefaultCurrency } from '../lib/currency';
 import { useCountsInTotals } from '../hooks/totalable';
 import { ACCOUNT_TYPES, accountLabel } from '../lib/accounts';
 import { takesType } from '../components/AccountParts';
@@ -65,6 +65,14 @@ export function Reports() {
   const countsInTotals = useCountsInTotals();
   const txs = useMemo(() => (txQuery.data ?? []).filter((t) => accountId !== ALL_ACCOUNTS || countsInTotals(t.account_id)), [txQuery.data, accountId, countsInTotals]);
   const meta = VIEWS.find((v) => v.value === view) ?? VIEWS[0];
+  const currency = readDefaultCurrency();
+  // Lines that explain what the numbers include. Shown on screen and written into every export.
+  const notes: string[] = [];
+  if (view === 'investments') notes.push('Investment values have no currency of their own and are added as plain amounts.');
+  if (meta.account && accountId === ALL_ACCOUNTS && (accounts.data ?? []).some((a) => !isInDefaultCurrency(a))) {
+    notes.push(`Amounts are in ${currency}. Accounts in other currencies are left out.`);
+  }
+  const noteLine = notes.join(' ');
   const accountName = accountId === ALL_ACCOUNTS
     ? 'All accounts'
     : (accounts.data?.find((a) => a.id === accountId) ? accountLabel(accounts.data.find((a) => a.id === accountId)!) : 'Account');
@@ -100,7 +108,7 @@ export function Reports() {
       case 'accounts': {
         if (!accounts.data || !totals.data) return null;
         // Totals count only default-currency accounts, unless one account is chosen on purpose.
-        const rows = accountRows(accountId ? accounts.data : accounts.data.filter(isInDefaultCurrency), totals.data, accountId);
+        const rows = accountRows(accountId === ALL_ACCOUNTS ? accounts.data.filter(isInDefaultCurrency) : accounts.data, totals.data, accountId);
         return { kind: 'accounts', doc: accountsDoc(rows, today), rows };
       }
     }
@@ -111,19 +119,35 @@ export function Reports() {
   const error = queries.find((q) => q.error)?.error as Error | undefined;
   const noTransactions = !isLoading && txs.length === 0 && meta.period;
 
+  // Arrow keys, Home and End move between report tabs, as in the WAI-ARIA tabs pattern.
+  function onTabKey(e: KeyboardEvent<HTMLButtonElement>, current: View) {
+    const keys = VIEWS.map((v) => v.value);
+    const i = keys.indexOf(current);
+    const next = e.key === 'ArrowRight' ? keys[(i + 1) % keys.length]
+      : e.key === 'ArrowLeft' ? keys[(i - 1 + keys.length) % keys.length]
+      : e.key === 'Home' ? keys[0]
+      : e.key === 'End' ? keys[keys.length - 1]
+      : null;
+    if (!next) return;
+    e.preventDefault();
+    setView(next);
+    document.getElementById(`report-tab-${next}`)?.focus();
+  }
+
   async function exportAs(kind: ExportKind) {
     if (!built) return;
     setExporting(kind);
     setExportError(null);
     try {
       const base = `raaspaisa-${view}-${meta.period ? month : today}`;
+      const doc = { ...built.doc, subtitle: [built.doc.subtitle, `Amounts in ${currency}`, noteLine].filter(Boolean).join(' · ') };
       if (kind === 'csv') {
-        download(new Blob([csvText(built.doc)], { type: 'text/csv;charset=utf-8' }), `${base}.csv`);
+        download(new Blob([csvText(doc)], { type: 'text/csv;charset=utf-8' }), `${base}.csv`);
       } else if (kind === 'xlsx') {
-        const bytes = xlsxBytes(built.doc);
+        const bytes = xlsxBytes(doc);
         download(new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${base}.xlsx`);
       } else {
-        download(await pdfBlob(built.doc), `${base}.pdf`);
+        download(await pdfBlob(doc), `${base}.pdf`);
       }
     } catch (err) {
       setExportError(err instanceof Error ? err.message : 'Could not create the file.');
@@ -139,9 +163,13 @@ export function Reports() {
           {VIEWS.map((v) => (
             <button
               key={v.value}
+              id={`report-tab-${v.value}`}
               type="button"
               role="tab"
               aria-selected={view === v.value}
+              aria-controls="report-panel"
+              tabIndex={view === v.value ? 0 : -1}
+              onKeyDown={(e) => onTabKey(e, v.value)}
               onClick={() => setView(v.value)}
               className={`min-h-11 shrink-0 rounded-lg px-3 text-sm font-medium transition-colors ${view === v.value ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}
             >
@@ -183,11 +211,13 @@ export function Reports() {
         {exportError && <p role="alert" className="text-sm text-red-700">{exportError}</p>}
       </div>
 
+      <div role="tabpanel" id="report-panel" aria-labelledby={`report-tab-${view}`} tabIndex={0} className="space-y-4 focus-visible:outline-none">
       {error && <p role="alert" className="text-sm text-red-700">{error.message}</p>}
       {isLoading && <ListSkeleton rows={4} label="Loading reports" />}
 
       {built && (
         <>
+          {noteLine && <p className="text-sm text-gray-600">{noteLine}</p>}
           <KpiGrid kpis={built.doc.kpis} />
           {built.kind === 'breakdown' && (
             <BreakdownBody rows={built.rows} total={built.total} label={built.doc.title === 'Income' ? 'Total income' : 'Total spending'} empty={built.doc.title === 'Income' ? 'No income' : 'No spending'} period={monthLabel(month)} />
@@ -219,6 +249,7 @@ export function Reports() {
           )}
         </>
       )}
+      </div>
     </Page>
   );
 }
