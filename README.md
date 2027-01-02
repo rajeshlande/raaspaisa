@@ -1,6 +1,8 @@
-# Raas Paisa
+<p align="center">
+  <img src="public/icon-512.png" alt="Raas Paisa logo" width="128" height="128">
+</p>
 
-[![Raas Paisa logo](public/logo.png)](design/logo.png)
+<h1 align="center">Raas Paisa</h1>
 
 Raas Paisa is a personal finance app for India. Track bank accounts, wallets and credit cards, record income and spending, plan budgets and subscriptions, follow loans you gave or took, and see reports and net worth. It is an installable web app (PWA) for phones and desktops. Your data is stored in Supabase, and each user sees only their own rows.
 
@@ -117,16 +119,32 @@ wrangler.jsonc       Cloudflare Workers static assets config
 
 ## Stack
 
-- Vite 8, React 19, TypeScript 7 (type checking with `tsc`)
-- Tailwind CSS 4 and FlyonUI; shadcn/ui-style components for tables, badges and buttons
-- React Router 8 and TanStack Query 5
-- Supabase (Postgres, email and password sign-in, row-level security) via `@supabase/supabase-js`
-- PGlite (Postgres in the browser) for on-device usage counts on the Add Transaction screen; loaded only when that screen opens
-- `motion` for animation, with reduced motion respected
-- PDF export with `jspdf` and `jspdf-autotable`; XLSX export built in the app
-- PWA via `vite-plugin-pwa`, with an update prompt
-- Icons: `lucide-react`; brand icons from `simple-icons`
-- Hosting: Cloudflare Workers with static assets (`wrangler.jsonc`)
+Versions are the ones pinned in `package-lock.json` at this commit. The Node.js requirement is a minimum.
+
+| Area | Technology | Version | Role |
+| --- | --- | --- | --- |
+| Runtime | Node.js | 22 or later | Build and tooling |
+| Build | Vite | 8.4.6 | Dev server and production build |
+| Build | `@vitejs/plugin-react` | 6.4.0 | React support for Vite |
+| UI | React | 19.3.1 | Screens and components |
+| UI | React DOM | 19.3.1 | Rendering in the browser |
+| Language | TypeScript | 7.1.2 | Type checking with `tsc` |
+| Styling | Tailwind CSS | 4.3.5 | Utility styles (`@tailwindcss/vite`) |
+| Styling | FlyonUI | 2.4.1 | Component styles on top of Tailwind |
+| Components | Base UI (`@base-ui/react`) | 1.10.0 | Accessible UI primitives |
+| Components | shadcn/ui-style pieces | copied into `src/components/shadcn` | Tables, badges, buttons (MIT) |
+| Routing | React Router | 8.5.5 | Screens and navigation |
+| Data | TanStack Query | 5.109.0 | Loading and caching data |
+| Backend | Supabase JS (`@supabase/supabase-js`) | 2.121.0 | Database, sign-in, row-level security |
+| Data | PGlite (`@electric-sql/pglite`) | 0.6.4 | Postgres in the browser, for usage counts on Add Transaction (loaded only on that screen) |
+| Animation | motion | 15.0.4 | Transitions; reduced motion is respected |
+| Export | jsPDF | 4.2.1 | PDF reports and statements |
+| Export | jspdf-autotable | 5.0.9 | Tables in PDFs |
+| PWA | vite-plugin-pwa | 2.0.0 | Installable app and update prompt |
+| Icons | lucide-react | 1.96.0 | Interface icons (ISC) |
+| Icons | simple-icons | 16.42.0 | Brand logos (CC0) |
+| Helpers | clsx, tailwind-merge, class-variance-authority | 2.1.1, 3.7.3, 0.7.1 | Class names and component variants |
+| Hosting | Wrangler (Cloudflare Workers) | 4.177.0 | Deploys static assets (`wrangler.jsonc`) |
 
 ## Security
 
