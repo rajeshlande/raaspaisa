@@ -101,11 +101,15 @@ When you change the schema: bump the header and add an `insert into public.schem
 
 ## Releasing
 
-1. Set the new version in `package.json` and cut the changelog: rename `## [Unreleased]` to `## [X.Y.Z] - date` and add a new empty `## [Unreleased]` above it.
-2. Commit, merge to `main`, then tag the same commit: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-3. The **Release** workflow (`.github/workflows/release.yml`) checks the tag matches `package.json` and the changelog has that section, builds, deploys with `npm run deploy`, and confirms the live site. You can also start it by hand from the Actions tab.
+Cloudflare Workers Builds deploys the app. Each merge to `main` runs the build and `wrangler deploy` on Cloudflare.
 
-The workflow needs these GitHub repository secrets once: `CLOUDFLARE_API_TOKEN`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. Optional: `SMOKE_URL`. Run `db/schema.sql` in Supabase before releasing a schema change.
+1. Set the new version in `package.json` and cut the changelog: rename `## [Unreleased]` to `## [X.Y.Z] - date` and add a new empty `## [Unreleased]` above it.
+2. Commit and merge to `main`.
+3. Check the build in Cloudflare: Workers & Pages → raaspaisa → Deployments.
+
+Set up once in the Cloudflare dashboard: Workers & Pages → raaspaisa → Settings → Builds → Connect to this GitHub repo, with production branch `main`, build command `npm run build`, and deploy command `npx wrangler deploy`. Add the build variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, using the publishable (anon) key only. Run `db/schema.sql` in Supabase before releasing a schema change.
+
+`npm run deploy` still works for a manual deploy from a developer machine.
 
 ## Scripts
 
