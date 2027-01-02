@@ -14,6 +14,13 @@ export const INVESTMENT_ACCOUNT_TYPES = [
   { value: 'trading', label: 'Trading' },
 ] as const;
 
+/** Brokers offered as suggestions for a demat or trading account. Any other name can be typed in. */
+export const BROKERS = [
+  'Zerodha', 'Groww', 'Upstox', 'Angel One', 'ICICI Direct', 'HDFC Securities', 'Kotak Securities', 'Axis Direct',
+  'SBI Securities', '5paisa', 'Motilal Oswal', 'Paytm Money', 'Dhan', 'Fyers', 'Sharekhan', 'Edelweiss', 'IIFL',
+  'Sush Finance', 'Bajaj Broking', 'Nuvama', 'Geojit', 'Samco', 'Choice', 'Mirae Asset',
+] as const;
+
 /** Indian securities depositories. A demat account is held with one of them. */
 export const DEPOSITORIES = [
   { value: 'NSDL', label: 'NSDL' },

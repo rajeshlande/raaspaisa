@@ -8,7 +8,7 @@ export type Relation = 'family' | 'friend' | 'colleague' | 'other';
 export type TxKind = 'income' | 'expense';
 
 export type CardNetwork = 'visa' | 'mastercard' | 'rupay' | 'amex' | 'other';
-export interface Account { id: string; name: string; kind: AccountKind; currency: string; opening_balance: number; credit_limit: number | null; billing_day: number | null; due_day: number | null; bank: string | null; card_network: CardNetwork | null; account_type: string | null; last_digits: string | null; statement_amount: number | null; statement_date: string | null; card_colour: CardColour; cobrand_partner: string | null; share_limit: boolean; amc_amount: number | null; amc_gst_percent: number; amc_date: string | null; amc_waiver_spend: number | null; depository: string | null }
+export interface Account { id: string; name: string; kind: AccountKind; currency: string; opening_balance: number; credit_limit: number | null; billing_day: number | null; due_day: number | null; bank: string | null; card_network: CardNetwork | null; account_type: string | null; last_digits: string | null; statement_amount: number | null; statement_date: string | null; card_colour: CardColour; cobrand_partner: string | null; share_limit: boolean; amc_amount: number | null; amc_gst_percent: number; amc_date: string | null; amc_waiver_spend: number | null; depository: string | null; broker: string | null }
 export interface Contact { id: string; name: string; phone: string | null; relation: Relation | null }
 export type CategoryBucket = 'need' | 'want' | 'savings';
 export interface Category { id: string; name: string; kind: TxKind; parent_id: string | null; bucket: CategoryBucket | null }
@@ -35,7 +35,7 @@ export function useAccounts() {
   return useQuery({
     queryKey: ['accounts'],
     queryFn: async () =>
-      unwrap<Account[]>(await supabase.from('accounts').select('id,name,kind,currency,opening_balance,credit_limit,billing_day,due_day,bank,card_network,account_type,last_digits,statement_amount,statement_date,card_colour,cobrand_partner,share_limit,amc_amount,amc_gst_percent,amc_date,amc_waiver_spend,depository').order('name')),
+      unwrap<Account[]>(await supabase.from('accounts').select('id,name,kind,currency,opening_balance,credit_limit,billing_day,due_day,bank,card_network,account_type,last_digits,statement_amount,statement_date,card_colour,cobrand_partner,share_limit,amc_amount,amc_gst_percent,amc_date,amc_waiver_spend,depository,broker').order('name')),
   });
 }
 

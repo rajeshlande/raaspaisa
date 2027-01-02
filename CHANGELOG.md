@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Accounts: investment accounts have a broker name, with suggestions such as Zerodha and Upstox, and any name can be typed. Schema 0.31.0.
 - Accounts: investment accounts can be Demat or Trading accounts, with NSDL or CDSL as the depository and the client ID's last digits. Schema 0.30.0.
 - Investments: stock and ETF search asks Yahoo Finance for Indian results, tries a second host, and shows the reason when it fails.
 - Investments: one search box for stocks, ETFs and mutual funds fills the new investment form (name, type, symbol or scheme code). Needs the `quotes` Edge Function redeployed.

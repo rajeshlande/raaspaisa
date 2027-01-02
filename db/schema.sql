@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.30.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.31.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -1087,3 +1087,16 @@ begin
 end $$;
 
 insert into public.schema_version (version) values ('0.30.0') on conflict do nothing;
+
+-- Broker for a demat or trading account (0.31.0). Free text with suggestions in the app (Zerodha, Upstox, ...). Display only.
+alter table public.accounts add column if not exists broker text;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'accounts_broker_check') then
+    alter table public.accounts add constraint accounts_broker_check
+      check (broker is null or length(broker) <= 60);
+  end if;
+end $$;
+
+insert into public.schema_version (version) values ('0.31.0') on conflict do nothing;

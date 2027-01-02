@@ -1,5 +1,5 @@
 import { Select, Field, Input } from './ui';
-import { DEPOSITORIES, typesFor } from '../lib/accounts';
+import { BROKERS, DEPOSITORIES, typesFor } from '../lib/accounts';
 import { CARD_NETWORKS, BANKS, bankIcon, bankLogo } from '../lib/banks';
 import type { Account, AccountKind } from '../hooks/data';
 import type { LucideIcon } from 'lucide-react';
@@ -12,10 +12,11 @@ export const takesNetwork = (kind: AccountKind) => kind === 'credit_card';
 // Bank and credit card accounts take last digits; investment accounts take the last digits of their client ID.
 export const takesType = (kind: AccountKind) => kind === 'bank' || kind === 'investment';
 export const takesDepository = (kind: AccountKind) => kind === 'investment';
+export const takesBroker = (kind: AccountKind) => kind === 'investment';
 export const takesDigits = (kind: AccountKind) => takesBank(kind) || kind === 'investment';
 
-export function BankFields({ kind, bank, network, accountType, lastDigits, depository }: {
-  kind: AccountKind; bank?: string | null; network?: string | null; accountType?: string | null; lastDigits?: string | null; depository?: string | null;
+export function BankFields({ kind, bank, network, accountType, lastDigits, depository, broker }: {
+  kind: AccountKind; bank?: string | null; network?: string | null; accountType?: string | null; lastDigits?: string | null; depository?: string | null; broker?: string | null;
 }) {
   return (
     <>
@@ -33,6 +34,14 @@ export function BankFields({ kind, bank, network, accountType, lastDigits, depos
             <option value="">Not set</option>
             {typesFor(kind).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </Select>
+        </Field>
+      )}
+      {takesBroker(kind) && (
+        <Field label="Broker (optional)">
+          <Input name="broker" list="broker-options" maxLength={60} placeholder="e.g. Zerodha" defaultValue={broker ?? ''} autoComplete="off" />
+          <datalist id="broker-options">
+            {BROKERS.map((b) => <option key={b} value={b} />)}
+          </datalist>
         </Field>
       )}
       {takesDepository(kind) && (
@@ -100,8 +109,9 @@ export function AccountLogo({ account, Icon }: { account: Account; Icon: LucideI
       </span>
     );
   }
-  if (account.bank) {
-    const letters = account.bank.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+  const named = account.bank ?? account.broker;
+  if (named) {
+    const letters = named.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
     return <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-lg border border-gray-200 bg-gray-100 text-xs font-semibold text-gray-700">{letters}</span>;
   }
   return <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-gray-200 bg-white text-gray-900"><Icon size={20} aria-hidden="true" /></span>;

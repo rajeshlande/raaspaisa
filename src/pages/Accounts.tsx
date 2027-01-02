@@ -10,7 +10,7 @@ import { CURRENCIES, formatMoney, isInDefaultCurrency, otherCurrencyNote, readDe
 import { balanceDelta } from '../lib/finance';
 import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton, Select } from '../components/ui';
 import { NetworkMark } from '../components/NetworkMark';
-import { AccountLogo, BankFields, cleanOptional, takesBank, takesDepository, takesDigits, takesNetwork, takesType } from '../components/AccountParts';
+import { AccountLogo, BankFields, cleanOptional, takesBank, takesBroker, takesDepository, takesDigits, takesNetwork, takesType } from '../components/AccountParts';
 import { accountTypeLabel, cleanDigits, typesFor } from '../lib/accounts';
 
 const KINDS: { value: AccountKind; label: string; icon: LucideIcon }[] = [
@@ -85,6 +85,7 @@ export function Accounts() {
         card_network: takesNetwork(addKind) ? cleanOptional(f.get('card_network')) : null,
         account_type: takesType(addKind) ? cleanOptional(f.get('account_type')) : null,
         depository: takesDepository(addKind) ? cleanOptional(f.get('depository')) : null,
+        broker: takesBroker(addKind) ? cleanOptional(f.get('broker')) : null,
         last_digits: takesDigits(addKind) ? cleanDigits(f.get('last_digits')) : null,
       },
       { onSuccess: () => { setOpen(false); setAddKind('bank'); e.currentTarget.reset(); } },
@@ -224,6 +225,7 @@ function AccountRow({ account, balance, txCount }: { account: Account; balance: 
           card_network: takesNetwork(editKind) ? cleanOptional(f.get('card_network')) : null,
           account_type: takesType(editKind) ? cleanOptional(f.get('account_type')) : null,
           depository: takesDepository(editKind) ? cleanOptional(f.get('depository')) : null,
+          broker: takesBroker(editKind) ? cleanOptional(f.get('broker')) : null,
           last_digits: takesDigits(editKind) ? cleanDigits(f.get('last_digits')) : null,
         },
       },
@@ -243,7 +245,7 @@ function AccountRow({ account, balance, txCount }: { account: Account; balance: 
         <form onSubmit={onSave} className="grid gap-4 sm:grid-cols-2">
           <Field label="Name"><Input name="name" required maxLength={80} defaultValue={account.name} /></Field>
           <div className="sm:col-span-2"><ChipGroup label="Type" options={KINDS.map((k) => ({ value: k.value, label: k.label }))} value={editKind} onChange={setEditKind} /></div>
-          <BankFields kind={editKind} bank={account.bank} network={account.card_network} accountType={account.account_type} lastDigits={account.last_digits} depository={account.depository} />
+          <BankFields kind={editKind} bank={account.bank} network={account.card_network} accountType={account.account_type} lastDigits={account.last_digits} depository={account.depository} broker={account.broker} />
           <Field label="Opening balance"><Input name="opening_balance" type="number" step="0.01" defaultValue={Number(account.opening_balance)} /></Field>
           <Field label="Currency"><Select name="currency" defaultValue={account.currency}>{CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}</Select></Field>
           <div className="flex items-end gap-2">
@@ -277,7 +279,7 @@ function AccountRow({ account, balance, txCount }: { account: Account; balance: 
       <AccountLogo account={account} Icon={Icon} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{account.name}</p>
-        <p className="truncate text-sm text-gray-600">{[account.bank, accountTypeLabel(account.account_type), account.depository, info.label, account.last_digits ? `··${account.last_digits}` : null].filter(Boolean).join(' · ')} · {txCount} transaction{txCount === 1 ? '' : 's'}</p>
+        <p className="truncate text-sm text-gray-600">{[account.bank, account.broker, accountTypeLabel(account.account_type), account.depository, info.label, account.last_digits ? `··${account.last_digits}` : null].filter(Boolean).join(' · ')} · {txCount} transaction{txCount === 1 ? '' : 's'}</p>
         <p className="mt-1 font-medium tabular-nums md:hidden">{formatMoney(balance, account.currency)}</p>
       </div>
       <p className="hidden shrink-0 text-right font-medium tabular-nums md:block md:w-40">{formatMoney(balance, account.currency)}</p>
