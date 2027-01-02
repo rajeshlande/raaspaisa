@@ -26,6 +26,7 @@ const Reports = lazy(() => import('./pages/Reports').then((m) => ({ default: m.R
 const Lending = lazy(() => import('./pages/Lending').then((m) => ({ default: m.Lending })));
 const Networth = lazy(() => import('./pages/Networth').then((m) => ({ default: m.Networth })));
 const CreditCards = lazy(() => import('./pages/CreditCards').then((m) => ({ default: m.CreditCards })));
+const Statements = lazy(() => import('./pages/Statements').then((m) => ({ default: m.Statements })));
 const Budgets = lazy(() => import('./pages/Budgets').then((m) => ({ default: m.Budgets })));
 const SettingsPage = lazy(() => import('./pages/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
@@ -84,6 +85,7 @@ export function App() {
           <Route path="/configuration" element={<Configuration />} />
           <Route path="/budgets" element={<Budgets />} />
           <Route path="/credit-cards" element={<CreditCards />} />
+          <Route path="/statements" element={<Statements />} />
           <Route path="/networth" element={<Networth />} />
           <Route path="/lending" element={<Lending />} />
           <Route path="/reports" element={<Reports />} />
