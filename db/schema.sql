@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.29.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.30.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -1068,3 +1068,22 @@ begin
 end $$;
 
 insert into public.schema_version (version) values ('0.29.0') on conflict do nothing;
+
+-- Demat and trading accounts for Indian depositories (0.30.0). An investment account can be a demat or trading
+-- account and names its depository (NSDL or CDSL). Its last digits are the client ID. Display only.
+alter table public.accounts add column if not exists depository text;
+
+do $$
+begin
+  if exists (select 1 from pg_constraint where conname = 'accounts_account_type_check') then
+    alter table public.accounts drop constraint accounts_account_type_check;
+  end if;
+  alter table public.accounts add constraint accounts_account_type_check
+    check (account_type is null or account_type in ('savings', 'current', 'salary', 'nre', 'nro', 'other', 'demat', 'trading'));
+  if not exists (select 1 from pg_constraint where conname = 'accounts_depository_check') then
+    alter table public.accounts add constraint accounts_depository_check
+      check (depository is null or depository in ('NSDL', 'CDSL'));
+  end if;
+end $$;
+
+insert into public.schema_version (version) values ('0.30.0') on conflict do nothing;

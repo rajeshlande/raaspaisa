@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Accounts: investment accounts can be Demat or Trading accounts, with NSDL or CDSL as the depository and the client ID's last digits. Schema 0.30.0.
 - Investments: stock and ETF search asks Yahoo Finance for Indian results, tries a second host, and shows the reason when it fails.
 - Investments: one search box for stocks, ETFs and mutual funds fills the new investment form (name, type, symbol or scheme code). Needs the `quotes` Edge Function redeployed.
 - Investments: live prices. Mutual funds use the NAV by AMFI scheme code, and stocks and ETFs use a Yahoo symbol, through the `quotes` Edge Function. Prices are cached on each holding, refresh once a day and can be refreshed by hand. Net worth and Reports use the live value. Schema 0.29.0.

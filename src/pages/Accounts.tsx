@@ -10,8 +10,8 @@ import { CURRENCIES, formatMoney, isInDefaultCurrency, otherCurrencyNote, readDe
 import { balanceDelta } from '../lib/finance';
 import { Button, Card, ChipGroup, Empty, ErrorText, Field, Input, Page, ListSkeleton, Select } from '../components/ui';
 import { NetworkMark } from '../components/NetworkMark';
-import { AccountLogo, BankFields, cleanOptional, takesBank, takesDigits, takesNetwork, takesType } from '../components/AccountParts';
-import { ACCOUNT_TYPES, accountTypeLabel, cleanDigits } from '../lib/accounts';
+import { AccountLogo, BankFields, cleanOptional, takesBank, takesDepository, takesDigits, takesNetwork, takesType } from '../components/AccountParts';
+import { accountTypeLabel, cleanDigits, typesFor } from '../lib/accounts';
 
 const KINDS: { value: AccountKind; label: string; icon: LucideIcon }[] = [
   { value: 'bank', label: 'Bank', icon: Landmark },
@@ -60,10 +60,10 @@ export function Accounts() {
     return { kind: k, list, total: list.filter(isInDefaultCurrency).reduce((sum, a) => sum + totalOf(a), 0) };
   }).filter((g) => g.list.length > 0);
   // Bank accounts are split again by account type. Accounts with no known type go last.
-  const typeGroups = (list: Account[]) => {
-    const known = new Set<string>(ACCOUNT_TYPES.map((t) => t.value));
+  const typeGroups = (list: Account[], types: readonly { value: string; label: string }[]) => {
+    const known = new Set<string>(types.map((t) => t.value));
     return [
-      ...ACCOUNT_TYPES.map((t) => ({
+      ...types.map((t) => ({
         key: t.value,
         label: t.label,
         list: list.filter((a) => a.account_type === t.value),
@@ -84,6 +84,7 @@ export function Accounts() {
         bank: takesBank(addKind) ? cleanOptional(f.get('bank')) : null,
         card_network: takesNetwork(addKind) ? cleanOptional(f.get('card_network')) : null,
         account_type: takesType(addKind) ? cleanOptional(f.get('account_type')) : null,
+        depository: takesDepository(addKind) ? cleanOptional(f.get('depository')) : null,
         last_digits: takesDigits(addKind) ? cleanDigits(f.get('last_digits')) : null,
       },
       { onSuccess: () => { setOpen(false); setAddKind('bank'); e.currentTarget.reset(); } },
@@ -146,7 +147,7 @@ export function Accounts() {
                     <p className="font-medium tabular-nums">{formatINR(g.total)}</p>
                   </div>
                   {takesType(g.kind.value) ? (
-                    typeGroups(g.list).map((tg) => (
+                    typeGroups(g.list, typesFor(g.kind.value)).map((tg) => (
                       <div key={tg.key}>
                         <p className="bg-gray-50 px-4 py-2 text-xs font-medium text-gray-600 sm:px-5">{tg.label} ({tg.list.length})</p>
                         <ul className="divide-y divide-gray-200">{tg.list.map(row)}</ul>
@@ -222,6 +223,7 @@ function AccountRow({ account, balance, txCount }: { account: Account; balance: 
           bank: takesBank(editKind) ? cleanOptional(f.get('bank')) : null,
           card_network: takesNetwork(editKind) ? cleanOptional(f.get('card_network')) : null,
           account_type: takesType(editKind) ? cleanOptional(f.get('account_type')) : null,
+          depository: takesDepository(editKind) ? cleanOptional(f.get('depository')) : null,
           last_digits: takesDigits(editKind) ? cleanDigits(f.get('last_digits')) : null,
         },
       },
@@ -241,7 +243,7 @@ function AccountRow({ account, balance, txCount }: { account: Account; balance: 
         <form onSubmit={onSave} className="grid gap-4 sm:grid-cols-2">
           <Field label="Name"><Input name="name" required maxLength={80} defaultValue={account.name} /></Field>
           <div className="sm:col-span-2"><ChipGroup label="Type" options={KINDS.map((k) => ({ value: k.value, label: k.label }))} value={editKind} onChange={setEditKind} /></div>
-          <BankFields kind={editKind} bank={account.bank} network={account.card_network} accountType={account.account_type} lastDigits={account.last_digits} />
+          <BankFields kind={editKind} bank={account.bank} network={account.card_network} accountType={account.account_type} lastDigits={account.last_digits} depository={account.depository} />
           <Field label="Opening balance"><Input name="opening_balance" type="number" step="0.01" defaultValue={Number(account.opening_balance)} /></Field>
           <Field label="Currency"><Select name="currency" defaultValue={account.currency}>{CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}</Select></Field>
           <div className="flex items-end gap-2">
@@ -275,7 +277,7 @@ function AccountRow({ account, balance, txCount }: { account: Account; balance: 
       <AccountLogo account={account} Icon={Icon} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{account.name}</p>
-        <p className="truncate text-sm text-gray-600">{[account.bank, accountTypeLabel(account.account_type), info.label, account.last_digits ? `··${account.last_digits}` : null].filter(Boolean).join(' · ')} · {txCount} transaction{txCount === 1 ? '' : 's'}</p>
+        <p className="truncate text-sm text-gray-600">{[account.bank, accountTypeLabel(account.account_type), account.depository, info.label, account.last_digits ? `··${account.last_digits}` : null].filter(Boolean).join(' · ')} · {txCount} transaction{txCount === 1 ? '' : 's'}</p>
         <p className="mt-1 font-medium tabular-nums md:hidden">{formatMoney(balance, account.currency)}</p>
       </div>
       <p className="hidden shrink-0 text-right font-medium tabular-nums md:block md:w-40">{formatMoney(balance, account.currency)}</p>

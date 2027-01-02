@@ -3,7 +3,7 @@ import { Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { useAccountTotals, useAccounts, useCategories, useContacts, useInvestments, useLoanPayments, useLoans, useTransactionsSince, type Account } from '../hooks/data';
 import { isInDefaultCurrency, readDefaultCurrency } from '../lib/currency';
 import { useCountsInTotals } from '../hooks/totalable';
-import { ACCOUNT_TYPES, accountLabel } from '../lib/accounts';
+import { accountLabel, typesFor } from '../lib/accounts';
 import { takesType } from '../components/AccountParts';
 import { AccountMini, accountOptions } from '../components/AccountMini';
 import { LogoPicker } from '../components/LogoPicker';
@@ -291,8 +291,8 @@ function AccountsSections({ rows, accounts }: { rows: AccountRowView[]; accounts
         const total = list.reduce((s, r) => s + r.balance, 0);
         const groups = takesType(kind)
           ? [
-              ...ACCOUNT_TYPES.map((t) => ({ key: t.value, label: t.label, list: list.filter((r) => byId.get(r.id)?.account_type === t.value) })),
-              { key: 'none', label: 'No type set', list: list.filter((r) => { const t = byId.get(r.id)?.account_type; return !t || !ACCOUNT_TYPES.some((x) => x.value === t); }) },
+              ...typesFor(kind).map((t) => ({ key: t.value, label: t.label, list: list.filter((r) => byId.get(r.id)?.account_type === t.value) })),
+              { key: 'none', label: 'No type set', list: list.filter((r) => { const t = byId.get(r.id)?.account_type; return !t || !typesFor(kind).some((x) => x.value === t); }) },
             ].filter((g) => g.list.length > 0)
           : [{ key: 'all', label: null as string | null, list }];
         return (

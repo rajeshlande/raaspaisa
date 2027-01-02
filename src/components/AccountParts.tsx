@@ -1,5 +1,5 @@
 import { Select, Field, Input } from './ui';
-import { ACCOUNT_TYPES } from '../lib/accounts';
+import { DEPOSITORIES, typesFor } from '../lib/accounts';
 import { CARD_NETWORKS, BANKS, bankIcon, bankLogo } from '../lib/banks';
 import type { Account, AccountKind } from '../hooks/data';
 import type { LucideIcon } from 'lucide-react';
@@ -8,12 +8,14 @@ import type { LucideIcon } from 'lucide-react';
 export const takesBank = (kind: AccountKind) => kind === 'bank' || kind === 'credit_card';
 export const takesNetwork = (kind: AccountKind) => kind === 'credit_card';
 
-// Only bank accounts have a type (savings, current, ...). Bank and credit card accounts take last digits.
-export const takesType = (kind: AccountKind) => kind === 'bank';
-export const takesDigits = (kind: AccountKind) => takesBank(kind);
+// Bank accounts have a type (savings, current, ...). Investment accounts have a type (demat, trading) and a depository.
+// Bank and credit card accounts take last digits; investment accounts take the last digits of their client ID.
+export const takesType = (kind: AccountKind) => kind === 'bank' || kind === 'investment';
+export const takesDepository = (kind: AccountKind) => kind === 'investment';
+export const takesDigits = (kind: AccountKind) => takesBank(kind) || kind === 'investment';
 
-export function BankFields({ kind, bank, network, accountType, lastDigits }: {
-  kind: AccountKind; bank?: string | null; network?: string | null; accountType?: string | null; lastDigits?: string | null;
+export function BankFields({ kind, bank, network, accountType, lastDigits, depository }: {
+  kind: AccountKind; bank?: string | null; network?: string | null; accountType?: string | null; lastDigits?: string | null; depository?: string | null;
 }) {
   return (
     <>
@@ -29,12 +31,20 @@ export function BankFields({ kind, bank, network, accountType, lastDigits }: {
         <Field label="Account type">
           <Select name="account_type" defaultValue={accountType ?? ''}>
             <option value="">Not set</option>
-            {ACCOUNT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            {typesFor(kind).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+          </Select>
+        </Field>
+      )}
+      {takesDepository(kind) && (
+        <Field label="Depository">
+          <Select name="depository" defaultValue={depository ?? ''}>
+            <option value="">Not set</option>
+            {DEPOSITORIES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
           </Select>
         </Field>
       )}
       {takesDigits(kind) && (
-        <Field label="Last digits (optional, up to 6)">
+        <Field label={kind === 'investment' ? 'Client ID last digits (optional, up to 6)' : 'Last digits (optional, up to 6)'}>
           <Input name="last_digits" inputMode="numeric" pattern="[0-9]{1,6}" maxLength={6} placeholder="e.g. 4821" defaultValue={lastDigits ?? ''} />
         </Field>
       )}

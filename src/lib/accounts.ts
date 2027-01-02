@@ -1,3 +1,4 @@
+/** Bank account types. */
 export const ACCOUNT_TYPES = [
   { value: 'savings', label: 'Savings' },
   { value: 'current', label: 'Current' },
@@ -7,10 +8,27 @@ export const ACCOUNT_TYPES = [
   { value: 'other', label: 'Other' },
 ] as const;
 
-export type AccountType = (typeof ACCOUNT_TYPES)[number]['value'];
+/** Investment account types: a demat account holds shares and funds; a trading account places orders. */
+export const INVESTMENT_ACCOUNT_TYPES = [
+  { value: 'demat', label: 'Demat' },
+  { value: 'trading', label: 'Trading' },
+] as const;
+
+/** Indian securities depositories. A demat account is held with one of them. */
+export const DEPOSITORIES = [
+  { value: 'NSDL', label: 'NSDL' },
+  { value: 'CDSL', label: 'CDSL' },
+] as const;
+
+export type AccountType = (typeof ACCOUNT_TYPES)[number]['value'] | (typeof INVESTMENT_ACCOUNT_TYPES)[number]['value'];
+
+/** The account types offered for an account kind. */
+export function typesFor(kind: string): readonly { value: string; label: string }[] {
+  return kind === 'investment' ? INVESTMENT_ACCOUNT_TYPES : ACCOUNT_TYPES;
+}
 
 export function accountTypeLabel(value: string | null | undefined): string | null {
-  return ACCOUNT_TYPES.find((t) => t.value === value)?.label ?? null;
+  return [...ACCOUNT_TYPES, ...INVESTMENT_ACCOUNT_TYPES].find((t) => t.value === value)?.label ?? null;
 }
 
 /** Up to 6 digits, digits only. Empty or invalid input gives null. */

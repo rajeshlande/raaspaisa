@@ -29,7 +29,7 @@ Run `schema.sql` in the SQL editor when the schema version changes. Check the Se
 
 ## Schema versions
 
-The current version is **0.29.0**.
+The current version is **0.30.0**.
 
 | Version | Adds |
 | --- | --- |
@@ -62,6 +62,7 @@ The current version is **0.29.0**.
 | 0.27.0 | Needs / Wants / Savings & Investment split: one row per user, each value a percent of income |
 | 0.28.0 | Currency per account (INR, USD, EUR, GBP, AED, SGD); amounts are stored as numbers, and the currency changes only how they are shown |
 | 0.29.0 | Live prices for investments: scheme code for mutual funds, and a cached price, price date and time of the last fetch on each holding |
+| 0.30.0 | Demat and trading accounts: investment accounts take a type (demat or trading), a depository (NSDL or CDSL) and the client ID's last digits |
 
 When you change the schema: bump the header of `schema.sql`, add an `insert into public.schema_version` row at its end, add a row to the table above, and add an entry to `CHANGELOG.md`.
 
