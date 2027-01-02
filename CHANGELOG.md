@@ -11,6 +11,11 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Credit cards: Pay bill on each card records a transfer from a bank or wallet account in the same currency. It defaults to the billed amount and counts as a payment on the card.
+## [0.3.0] - 2026-12-29
+
+Schema version: **0.28.0**. Run `db/schema.sql` in the Supabase SQL editor before using this release.
+
 - Add transaction: on phones Save is a full-width button above Cancel and Save & Next, and the button labels no longer wrap.
 - Sign-in and create-account screens use the new app icon instead of the old wordmark.
 - Database: `db/categories.sql`, the default category set for new users (category set version 1.0.0: 43 main categories and 481 subcategories). On a fresh project, run it after `db/schema.sql`. Existing users are not changed.
