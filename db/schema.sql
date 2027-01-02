@@ -1,4 +1,4 @@
--- Raas Paisa schema. Single source of truth. Schema version 0.28.0.
+-- Raas Paisa schema. Single source of truth. Schema version 0.29.0.
 -- Apply in the Supabase SQL editor. Re-running is safe for new objects.
 
 create extension if not exists pgcrypto;
@@ -1046,3 +1046,25 @@ begin
 end $$;
 
 insert into public.schema_version (version) values ('0.28.0') on conflict do nothing;
+
+-- Live prices for investments (0.29.0). Mutual funds use scheme_code (the AMFI scheme code, digits only).
+-- Stocks, ETFs, REITs and InvITs use symbol (a Yahoo Finance symbol such as RELIANCE.NS). Prices are fetched
+-- by the quotes Edge Function. last_price is per unit; price_date is the NAV or market date; last_price_at is when the app saved it.
+alter table public.investments add column if not exists scheme_code text;
+alter table public.investments add column if not exists last_price numeric(18,4);
+alter table public.investments add column if not exists price_date date;
+alter table public.investments add column if not exists last_price_at timestamptz;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'investments_scheme_code_check') then
+    alter table public.investments add constraint investments_scheme_code_check
+      check (scheme_code is null or scheme_code ~ '^[0-9]{1,10}$');
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'investments_last_price_check') then
+    alter table public.investments add constraint investments_last_price_check
+      check (last_price is null or last_price >= 0);
+  end if;
+end $$;
+
+insert into public.schema_version (version) values ('0.29.0') on conflict do nothing;

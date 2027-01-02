@@ -33,7 +33,7 @@ All amounts default to Indian rupees (₹) with Indian digit grouping (en-IN). O
 - **Rewards:** reward points, cashback and refunds. A refund or cashback linked to a purchase reduces the cost of that purchase.
 - **Budgets:** monthly, yearly or custom-range budgets per expense category, with spent, remaining and over-budget status. A main category's spend includes its subcategories. Suggests a limit from the last three months, and can split monthly income into needs, wants and savings.
 - **Subscriptions:** recurring payments of any kind, with base price and GST, free trials with an end date, and reminders in the app.
-- **Investments:** holdings entered by hand, with amount invested and current value. Live prices are planned (see [Status and known gaps](#status-and-known-gaps)).
+- **Investments:** holdings with amount invested and current value. Mutual funds use the live NAV by AMFI scheme code; stocks and ETFs use a Yahoo Finance symbol. Prices are cached and refresh once a day, with a Refresh button. Holdings without a price use the value you enter.
 - **Lending / Borrowing:** contacts, loans you gave or took, repayments, settlements for less than the amount owed, due dates and an overdue list.
 - **Net worth:** assets (accounts, investments and money owed to you) against liabilities (card balances and money you owe).
 - **Reports:** income and spending over six months, and spending by category for a chosen month. Spending can group subcategories into their main category. Export as PDF, XLSX or CSV.
@@ -169,7 +169,7 @@ Versions are the ones pinned in `package-lock.json` at this commit. The Node.js 
 - **Bank logos are not cleared for public release.** Their licence has not been confirmed. Resolve this before the app is published.
 - **No automated tests yet.** Checks are the type check and the build, run by hand. Browser checks use a mock backend and have not covered every screen with real data.
 - **Not yet checked on a phone with real data.** Dark mode contrast was checked on the main screens.
-- **Investments:** holdings are entered by hand. Live prices (Phase 2) need a Supabase Edge Function. Mutual fund NAVs come from AMFI. Stocks and ETFs need a licensed price source, which the project owner must provide.
+- **Investments:** live prices depend on the `quotes` Edge Function being deployed (see `db/README.md`). Mutual fund NAVs come from mfapi.in (AMFI data). Stock and ETF prices come from Yahoo Finance's unofficial chart API, which may change without notice. Prices are not checked against an exchange feed, and the function is tested only with sample responses.
 - **Bundle size:** the main bundle is over 500 kB and the build warns about it. Code splitting is partly done and needs more work.
 - **Performance:** final Lighthouse numbers need a deployed build. Sandbox numbers are in `PERF.md`.
 - **Default categories** (`db/categories.sql`) apply only to new sign-ups. Existing users add new categories themselves.

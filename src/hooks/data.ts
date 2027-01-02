@@ -576,11 +576,15 @@ export interface Investment {
   name: string;
   kind: InvestmentKind;
   symbol: string | null;
+  scheme_code: string | null;
   account_id: string | null;
   invested: number;
   units: number | null;
   current_value: number | null;
   value_as_of: string | null;
+  last_price: number | null;
+  price_date: string | null;
+  last_price_at: string | null;
   rate: number | null;
   monthly_amount: number | null;
   started_on: string;
@@ -596,7 +600,7 @@ export function useInvestments() {
       unwrap<Investment[]>(
         await supabase
           .from('investments')
-          .select('id,name,kind,symbol,account_id,invested,units,current_value,value_as_of,rate,monthly_amount,started_on,maturity_on,status,notes')
+          .select('id,name,kind,symbol,scheme_code,account_id,invested,units,current_value,value_as_of,last_price,price_date,last_price_at,rate,monthly_amount,started_on,maturity_on,status,notes')
           .order('started_on', { ascending: false }),
       ),
   });

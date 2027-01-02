@@ -45,13 +45,46 @@ export function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
-/** Current value if one was entered, otherwise what was invested. */
-export function valueOf(i: Pick<Investment, 'current_value' | 'invested'>): number {
+/** Kinds priced by AMFI scheme code (mfapi.in). */
+export const FUND_KINDS: InvestmentKind[] = ['mutual_fund', 'sip', 'elss'];
+/** Kinds priced by exchange symbol (Yahoo Finance). */
+export const LISTED_KINDS: InvestmentKind[] = ['stock', 'etf', 'reit', 'invit'];
+
+export function isFundKind(kind: InvestmentKind): boolean {
+  return FUND_KINDS.includes(kind);
+}
+
+export type PriceKey = { kind: 'mf'; code: string } | { kind: 'stock'; symbol: string };
+
+/** The key the price source uses for this holding, or null when it has no live price. */
+export function priceKeyOf(i: Pick<Investment, 'kind' | 'symbol' | 'scheme_code'>): PriceKey | null {
+  if (isFundKind(i.kind)) return i.scheme_code ? { kind: 'mf', code: i.scheme_code } : null;
+  if (LISTED_KINDS.includes(i.kind) && i.symbol) return { kind: 'stock', symbol: i.symbol.toUpperCase() };
+  return null;
+}
+
+/** Stable text form of a price key, used to group holdings and to match results. */
+export function priceKeyText(k: PriceKey): string {
+  return k.kind === 'mf' ? `mf:${k.code}` : `stock:${k.symbol}`;
+}
+
+/** Units × live price, or null when there is no live price or no units. */
+export function liveValueOf(i: Pick<Investment, 'units' | 'last_price'>): number | null {
+  if (i.last_price === null || i.last_price === undefined || i.units === null || i.units === undefined) return null;
+  const units = Number(i.units);
+  if (!(units > 0)) return null;
+  return round2(units * Number(i.last_price));
+}
+
+/** Live value if a price is cached, else the value you entered, else what was invested. */
+export function valueOf(i: Pick<Investment, 'current_value' | 'invested' | 'units' | 'last_price'>): number {
+  const live = liveValueOf(i);
+  if (live !== null) return live;
   return Number(i.current_value ?? i.invested);
 }
 
 /** Gain as a percentage of the amount invested, or null when nothing was invested. */
-export function gainPct(i: Pick<Investment, 'current_value' | 'invested'>): number | null {
+export function gainPct(i: Pick<Investment, 'current_value' | 'invested' | 'units' | 'last_price'>): number | null {
   const invested = Number(i.invested);
   if (!(invested > 0)) return null;
   return ((valueOf(i) - invested) / invested) * 100;
@@ -125,4 +158,16 @@ export function emergencyFund(liquid: number, monthlyExpense: number, months: Em
     gap: hasData ? round2(Math.max(0, target - liquid)) : 0,
     hasData,
   };
+}
+
+/** Calendar day in India, as YYYY-MM-DD. Prices refresh once per day on this clock. */
+export function istDay(at: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(at);
+}
+
+/** True when a holding has a price source but its cached price is missing or from an earlier day (IST). */
+export function priceIsStale(i: Pick<Investment, 'kind' | 'symbol' | 'scheme_code' | 'status' | 'last_price_at'>, now: Date = new Date()): boolean {
+  if (i.status !== 'active' || !priceKeyOf(i)) return false;
+  if (!i.last_price_at) return true;
+  return istDay(new Date(i.last_price_at)) !== istDay(now);
 }

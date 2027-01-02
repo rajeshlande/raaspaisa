@@ -29,7 +29,7 @@ Run `schema.sql` in the SQL editor when the schema version changes. Check the Se
 
 ## Schema versions
 
-The current version is **0.28.0**.
+The current version is **0.29.0**.
 
 | Version | Adds |
 | --- | --- |
@@ -61,5 +61,16 @@ The current version is **0.28.0**.
 | 0.26.0 | Free trials for subscriptions: a trial has an end date and may have no price yet |
 | 0.27.0 | Needs / Wants / Savings & Investment split: one row per user, each value a percent of income |
 | 0.28.0 | Currency per account (INR, USD, EUR, GBP, AED, SGD); amounts are stored as numbers, and the currency changes only how they are shown |
+| 0.29.0 | Live prices for investments: scheme code for mutual funds, and a cached price, price date and time of the last fetch on each holding |
 
 When you change the schema: bump the header of `schema.sql`, add an `insert into public.schema_version` row at its end, add a row to the table above, and add an entry to `CHANGELOG.md`.
+
+## Live price function
+
+Live prices come from a Supabase Edge Function in `supabase/functions/quotes/`. It needs no API keys. Deploy it once, and again after each change to the function:
+
+```sh
+supabase functions deploy quotes
+```
+
+It keeps JWT verification on, so only signed-in users can call it. It reads mfapi.in (AMFI NAVs) for mutual funds and the Yahoo Finance chart API for stocks and ETFs. Both sources are public and unofficial, so they can change or stop working without notice. `parse.ts` holds the response parsing and has no Deno imports.

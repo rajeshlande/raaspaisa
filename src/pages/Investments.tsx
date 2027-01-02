@@ -1,17 +1,20 @@
 import { useCountsInTotals } from '../hooks/totalable';
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import { AccountMini, accountOptions } from '../components/AccountMini';
 import { LogoPicker } from '../components/LogoPicker';
 import {
   useAccountTotals, useAccounts, useCreateMutation, useDeleteMutation, useInvestments, useTransactionsSince, useUpdateMutation,
   type Investment, type InvestmentKind, type InvestmentStatus, type Account } from '../hooks/data';
 import { formatINR } from '../lib/format';
+import { refreshPrices, searchSchemes } from '../lib/quotes';
 import { todayISO } from '../lib/dates';
 import { PREF_KEYS, usePref } from '../hooks/prefs';
 import {
   EMERGENCY_MONTHS, GROUP_LABELS, INVESTMENT_KINDS, LIQUID_KINDS, averageMonthlyExpense, balancesById, daysBetween,
-  emergencyFund, gainPct, groupOf, kindLabel, round2, valueOf, type EmergencyMonths, type InvestmentGroup,
+  emergencyFund, gainPct, groupOf, isFundKind, kindLabel, liveValueOf, priceIsStale, priceKeyOf, round2, valueOf,
+  type EmergencyMonths, type InvestmentGroup,
 } from '../lib/investments';
 import { Button, Card, Empty, ErrorText, Field, Input, ListSkeleton, Page, Select } from '../components/ui';
 
@@ -19,6 +22,7 @@ export interface InvestmentValues {
   name: string;
   kind: InvestmentKind;
   symbol: string | null;
+  scheme_code: string | null;
   account_id: string | null;
   invested: number;
   units: number | null;
@@ -48,8 +52,43 @@ export function Investments() {
   const [open, setOpen] = useState(false);
   const [group, setGroup] = useState<'all' | InvestmentGroup>('all');
   const [showClosed, setShowClosed] = useState(false);
+  const qc = useQueryClient();
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshNote, setRefreshNote] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
+  const autoTried = useRef(false);
   const today = todayISO();
   const list = useMemo(() => invs.data ?? [], [invs.data]);
+  const priced = list.filter((i) => i.status === 'active' && priceKeyOf(i));
+  const lastFetch = priced.reduce<string | null>((latest, i) => (i.last_price_at && (!latest || i.last_price_at > latest) ? i.last_price_at : latest), null);
+
+  async function runRefresh() {
+    if (refreshing) return;
+    setRefreshing(true);
+    setRefreshNote(null);
+    try {
+      const r = await refreshPrices(list);
+      if (r.failed.length === 0) {
+        setRefreshNote({ tone: 'ok', text: `Prices updated for ${r.updated} holding${r.updated === 1 ? '' : 's'}.` });
+      } else {
+        const first = r.failed[0];
+        setRefreshNote({ tone: 'err', text: `${r.updated} updated. ${r.failed.length} could not be priced, for example ${first.name}: ${first.error}.` });
+      }
+    } catch (e) {
+      setRefreshNote({ tone: 'err', text: e instanceof Error ? e.message : 'Prices could not be updated.' });
+    } finally {
+      setRefreshing(false);
+      qc.invalidateQueries({ queryKey: ['investments'] });
+    }
+  }
+
+  // Once a day (Indian time): when the page opens and any cached price is from an earlier day.
+  useEffect(() => {
+    if (autoTried.current || !invs.data) return;
+    if (!invs.data.some((i) => priceIsStale(i))) return;
+    autoTried.current = true;
+    void runRefresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invs.data]);
   const active = list.filter((i) => i.status === 'active');
   const invested = round2(active.reduce((s, i) => s + Number(i.invested), 0));
   const value = round2(active.reduce((s, i) => s + valueOf(i), 0));
@@ -69,7 +108,20 @@ export function Investments() {
         </Button>
       }
     >
-      <p className="text-sm text-gray-600">Values are the ones you enter. Update them when you check a statement or a price. Live prices are not connected yet.</p>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-gray-600">
+          Stocks, ETFs and mutual funds use the cached live price when one exists; otherwise the value you enter is used. Prices refresh once a day.
+        </p>
+        <div className="flex shrink-0 items-center gap-3">
+          <span className="text-xs text-gray-600">{priced.length === 0 ? 'No live holdings' : lastFetch ? `Prices as of ${new Date(lastFetch).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}` : 'Not yet updated'}</span>
+          <Button variant="ghost" className="min-h-11 px-3" onClick={() => void runRefresh()} disabled={refreshing || priced.length === 0} aria-label="Refresh live prices">
+            <RefreshCw size={16} aria-hidden="true" className={refreshing ? 'animate-spin' : ''} />{refreshing ? 'Refreshing…' : 'Refresh'}
+          </Button>
+        </div>
+      </div>
+      {refreshNote && (
+        <p role="status" className={`text-sm ${refreshNote.tone === 'ok' ? 'text-green-700' : 'text-red-800'}`}>{refreshNote.text}</p>
+      )}
 
       <EmergencyFundCard
         accounts={accounts.data ?? []}
@@ -81,7 +133,7 @@ export function Investments() {
 
       <div className="grid grid-cols-2 divide-x divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-200 bg-white lg:grid-cols-4 lg:divide-y-0">
         <Stat label="Invested" value={formatINR(invested)} sub={`${active.length} active`} />
-        <Stat label="Current value" value={formatINR(value)} sub="Entered values, or invested if none" />
+        <Stat label="Current value" value={formatINR(value)} sub="Live prices, entered values, or invested if none" />
         <Stat label="Gain or loss" value={`${gain >= 0 ? '+' : '−'}${formatINR(Math.abs(gain))}`} sub={invested > 0 ? `${((gain / invested) * 100).toFixed(1)}% on invested` : 'Nothing invested yet'} tone={gain >= 0 ? 'text-green-700' : 'text-red-700'} />
         <Stat label="Maturing in 90 days" value={String(maturing)} sub="FDs, RDs, bonds and schemes" />
       </div>
@@ -231,7 +283,13 @@ function InvestmentRow({ inv, accounts, accountName, today }: {
             Invested {formatINR(Number(inv.invested))}
             {pct !== null && <span className={pct >= 0 ? ' text-green-700' : ' text-red-700'}> · {pct >= 0 ? '+' : ''}{pct.toFixed(1)}%</span>}
           </p>
-          {inv.value_as_of && <p className="text-xs text-gray-600">Value as of {fmtDate(inv.value_as_of)}</p>}
+          {liveValueOf(inv) !== null && inv.price_date && (
+            <p className="text-xs text-gray-600">Live {formatINR(Number(inv.last_price))} a unit, {fmtDate(inv.price_date)}</p>
+          )}
+          {liveValueOf(inv) === null && priceKeyOf(inv) && inv.status === 'active' && (
+            <p className="text-xs text-gray-600">{inv.units ? 'No live price yet' : 'Add units to use the live price'}</p>
+          )}
+          {inv.value_as_of && liveValueOf(inv) === null && <p className="text-xs text-gray-600">Value as of {fmtDate(inv.value_as_of)}</p>}
         </div>
 
         <div className="col-span-2 flex flex-wrap gap-2">
@@ -307,6 +365,11 @@ function InvestmentForm({ initial, accounts, onSubmit, busy, error, submitLabel,
   const [name, setName] = useState(initial?.name ?? '');
   const [kind, setKind] = useState<InvestmentKind>(initial?.kind ?? 'mutual_fund');
   const [symbol, setSymbol] = useState(initial?.symbol ?? '');
+  const [schemeCode, setSchemeCode] = useState(initial?.scheme_code ?? '');
+  const [schemeQuery, setSchemeQuery] = useState('');
+  const [schemeHits, setSchemeHits] = useState<{ code: string; name: string }[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [accountId, setAccountId] = useState(initial?.account_id ?? '');
   const [invested, setInvested] = useState(initial ? String(Number(initial.invested)) : '');
   const [units, setUnits] = useState(initial?.units !== null && initial?.units !== undefined ? String(Number(initial.units)) : '');
@@ -329,6 +392,8 @@ function InvestmentForm({ initial, accounts, onSubmit, busy, error, submitLabel,
     if (!(inv >= 0) || invested === '') return setLocalError('Enter the amount invested.');
     const cv = opt(currentValue);
     if (cv !== null && !(cv >= 0)) return setLocalError('The current value cannot be negative.');
+    const code = schemeCode.trim();
+    if (code && !/^[0-9]{1,10}$/.test(code)) return setLocalError('The scheme code is a number of up to 10 digits.');
     const r = opt(rate);
     if (r !== null && (r < 0 || r > 100)) return setLocalError('The rate must be between 0 and 100.');
     const m = opt(monthly);
@@ -338,7 +403,8 @@ function InvestmentForm({ initial, accounts, onSubmit, busy, error, submitLabel,
     onSubmit({
       name: name.trim(),
       kind,
-      symbol: symbol.trim() || null,
+      symbol: symbol.trim() ? symbol.trim().toUpperCase() : null,
+      scheme_code: isFundKind(kind) ? (code || null) : null,
       account_id: accountId || null,
       invested: round2(inv),
       units: opt(units),
@@ -364,7 +430,42 @@ function InvestmentForm({ initial, accounts, onSubmit, busy, error, submitLabel,
           ))}
         </Select>
       </Field>
-      <Field label="Symbol or code (optional)"><Input value={symbol} onChange={(e) => setSymbol(e.target.value)} maxLength={40} placeholder="Ticker, ISIN or scheme code" /></Field>
+      <Field label="Symbol (optional, for stocks and ETFs)"><Input value={symbol} onChange={(e) => setSymbol(e.target.value)} maxLength={20} placeholder="e.g. RELIANCE.NS or NIFTYBEES.NS" /></Field>
+      {isFundKind(kind) ? (
+        <div className="sm:col-span-2 grid gap-3 rounded-lg bg-gray-50 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+          <Field label="AMFI scheme code (for the live NAV)">
+            <Input inputMode="numeric" value={schemeCode} onChange={(e) => setSchemeCode(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="e.g. 125497" />
+          </Field>
+          <div className="flex flex-col gap-2">
+            <Field label="Find a scheme">
+              <div className="flex gap-2">
+                <Input value={schemeQuery} onChange={(e) => setSchemeQuery(e.target.value)} maxLength={100} placeholder="Fund name" aria-label="Fund name to search" />
+                <Button variant="ghost" type="button" className="min-h-11 shrink-0" disabled={searching || schemeQuery.trim().length < 2}
+                  onClick={async () => {
+                    setSearching(true); setSearchError(null);
+                    try { setSchemeHits(await searchSchemes(schemeQuery.trim())); }
+                    catch (e) { setSearchError(e instanceof Error ? e.message : 'Search failed'); setSchemeHits(null); }
+                    finally { setSearching(false); }
+                  }}><Search size={16} aria-hidden="true" />{searching ? 'Searching…' : 'Search'}</Button>
+              </div>
+            </Field>
+          </div>
+          {searchError && <p className="text-sm text-red-800 sm:col-span-2">{searchError}</p>}
+          {schemeHits && (
+            <ul className="max-h-60 overflow-y-auto rounded-lg border border-gray-200 bg-white sm:col-span-2">
+              {schemeHits.length === 0 && <li className="px-3 py-2 text-sm text-gray-600">No schemes found.</li>}
+              {schemeHits.map((h) => (
+                <li key={h.code} className="border-t border-gray-200 first:border-t-0">
+                  <button type="button" className="flex w-full min-h-11 items-start gap-3 px-3 py-2 text-left text-sm hover:bg-gray-50"
+                    onClick={() => { setSchemeCode(h.code); setSchemeHits(null); setSchemeQuery(''); }}>
+                    <span className="shrink-0 tabular-nums text-gray-600">{h.code}</span><span>{h.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : null}
       <Field label="Held in (optional)">
         <LogoPicker label="Held in" value={accountId} placeholder="Not set" onChange={setAccountId} options={[{ id: '', text: 'Not set', content: <span>Not set</span> }, ...accountOptions(accounts)]} />
       </Field>

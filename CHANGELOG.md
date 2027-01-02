@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Investments: live prices. Mutual funds use the NAV by AMFI scheme code, and stocks and ETFs use a Yahoo symbol, through the `quotes` Edge Function. Prices are cached on each holding, refresh once a day and can be refreshed by hand. Net worth and Reports use the live value. Schema 0.29.0.
 - Docs: README shows the app icon as its logo and lists the pinned version of each part of the stack.
 - Docs: README rewritten with the current features, setup, project layout, third-party assets and known gaps. Database setup and the schema version history moved to `db/README.md`.
 - Account statements: card statements show Billed (owed on the last statement date) and Unbilled (purchases since then), also in the PDF.
