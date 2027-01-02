@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Release: pushing a version tag (`vX.Y.Z`) runs the Release workflow, which checks the version and changelog, builds, deploys and confirms the live site. See README, Releasing.
 - Credit cards: Pay bill on each card records a transfer from a bank or wallet account in the same currency. It defaults to the billed amount and counts as a payment on the card.
 ## [0.3.0] - 2026-12-29
 

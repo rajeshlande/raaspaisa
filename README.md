@@ -99,6 +99,14 @@ The current version is **0.20.0**. Versions are recorded as the schema grew:
 
 When you change the schema: bump the header and add an `insert into public.schema_version` row at the end of `db/schema.sql`, then add a row to the table above and an entry to the changelog.
 
+## Releasing
+
+1. Set the new version in `package.json` and cut the changelog: rename `## [Unreleased]` to `## [X.Y.Z] - date` and add a new empty `## [Unreleased]` above it.
+2. Commit, merge to `main`, then tag the same commit: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. The **Release** workflow (`.github/workflows/release.yml`) checks the tag matches `package.json` and the changelog has that section, builds, deploys with `npm run deploy`, and confirms the live site. You can also start it by hand from the Actions tab.
+
+The workflow needs these GitHub repository secrets once: `CLOUDFLARE_API_TOKEN`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. Optional: `SMOKE_URL`. Run `db/schema.sql` in Supabase before releasing a schema change.
+
 ## Scripts
 
 | Command | What it does |
