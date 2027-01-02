@@ -8,7 +8,7 @@ import {
   useAccountTotals, useAccounts, useCreateMutation, useDeleteMutation, useInvestments, useTransactionsSince, useUpdateMutation,
   type Investment, type InvestmentKind, type InvestmentStatus, type Account } from '../hooks/data';
 import { formatINR } from '../lib/format';
-import { refreshPrices, searchSchemes } from '../lib/quotes';
+import { refreshPrices, searchInstruments, type InstrumentHit } from '../lib/quotes';
 import { todayISO } from '../lib/dates';
 import { PREF_KEYS, usePref } from '../hooks/prefs';
 import {
@@ -366,10 +366,45 @@ function InvestmentForm({ initial, accounts, onSubmit, busy, error, submitLabel,
   const [kind, setKind] = useState<InvestmentKind>(initial?.kind ?? 'mutual_fund');
   const [symbol, setSymbol] = useState(initial?.symbol ?? '');
   const [schemeCode, setSchemeCode] = useState(initial?.scheme_code ?? '');
-  const [schemeQuery, setSchemeQuery] = useState('');
-  const [schemeHits, setSchemeHits] = useState<{ code: string; name: string }[] | null>(null);
+  const [query, setQuery] = useState('');
+  const [hits, setHits] = useState<InstrumentHit[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchWarning, setSearchWarning] = useState<string | null>(null);
+
+  async function runSearch() {
+    const q = query.trim();
+    if (q.length < 2 || searching) return;
+    setSearching(true); setSearchError(null); setSearchWarning(null);
+    try {
+      const r = await searchInstruments(q);
+      setHits(r.hits);
+      setSearchWarning(r.warning);
+    } catch (e) {
+      setSearchError(e instanceof Error ? e.message : 'Search failed');
+      setHits(null);
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  /** Fills the form from a search result. The amount, dates and other details you entered stay as they are. */
+  function pick(h: InstrumentHit) {
+    setName(h.name.slice(0, 80));
+    if (h.source === 'listed') {
+      setSymbol(h.symbol ?? '');
+      setSchemeCode('');
+      // A REIT or InvIT you chose stays as it is; otherwise the type follows the result.
+      if (kind !== 'reit' && kind !== 'invit') setKind(h.listedKind === 'etf' ? 'etf' : 'stock');
+    } else {
+      setSchemeCode(h.code ?? '');
+      setSymbol('');
+      if (!isFundKind(kind)) setKind('mutual_fund');
+    }
+    setHits(null);
+    setQuery('');
+    setSearchWarning(null);
+  }
   const [accountId, setAccountId] = useState(initial?.account_id ?? '');
   const [invested, setInvested] = useState(initial ? String(Number(initial.invested)) : '');
   const [units, setUnits] = useState(initial?.units !== null && initial?.units !== undefined ? String(Number(initial.units)) : '');
@@ -421,6 +456,34 @@ function InvestmentForm({ initial, accounts, onSubmit, busy, error, submitLabel,
   return (
     <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
       <Field label="Name"><Input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} placeholder="Nifty 50 index fund, SBI FD, PPF 2026" /></Field>
+      <div className="sm:col-span-2 rounded-lg bg-gray-50 p-4">
+        <Field label="Search stocks, ETFs and mutual funds">
+          <div className="flex gap-2">
+            <Input value={query} maxLength={100} placeholder="e.g. Reliance, Nifty BeES, 125497, HDFC Top 100"
+              aria-label="Search stocks, ETFs and mutual funds"
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void runSearch(); } }} />
+            <Button variant="ghost" type="button" className="min-h-11 shrink-0" disabled={searching || query.trim().length < 2} onClick={() => void runSearch()}>
+              <Search size={16} aria-hidden="true" />{searching ? 'Searching…' : 'Search'}
+            </Button>
+          </div>
+        </Field>
+        {searchError && <p role="alert" className="mt-2 text-sm text-red-800">{searchError}</p>}
+        {searchWarning && <p className="mt-2 text-sm text-amber-800">{searchWarning}</p>}
+        {hits && (
+          <ul aria-label="Search results" className="mt-3 max-h-72 overflow-y-auto rounded-lg border border-gray-200 bg-white">
+            {hits.length === 0 && <li className="px-3 py-2 text-sm text-gray-600">No stocks, ETFs or mutual funds found.</li>}
+            {hits.map((h) => (
+              <li key={`${h.source}:${h.symbol ?? h.code}`} className="border-t border-gray-200 first:border-t-0">
+                <button type="button" onClick={() => pick(h)} className="flex w-full min-h-11 flex-col items-start gap-0.5 px-3 py-2 text-left hover:bg-gray-50">
+                  <span className="text-sm font-medium">{h.name}</span>
+                  <span className="text-xs text-gray-600">{h.detail}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       <Field label="Type">
         <Select value={kind} onChange={(e) => setKind(e.target.value as InvestmentKind)}>
           {GROUPS.map((g) => (
@@ -431,41 +494,11 @@ function InvestmentForm({ initial, accounts, onSubmit, busy, error, submitLabel,
         </Select>
       </Field>
       <Field label="Symbol (optional, for stocks and ETFs)"><Input value={symbol} onChange={(e) => setSymbol(e.target.value)} maxLength={20} placeholder="e.g. RELIANCE.NS or NIFTYBEES.NS" /></Field>
-      {isFundKind(kind) ? (
-        <div className="sm:col-span-2 grid gap-3 rounded-lg bg-gray-50 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-          <Field label="AMFI scheme code (for the live NAV)">
-            <Input inputMode="numeric" value={schemeCode} onChange={(e) => setSchemeCode(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="e.g. 125497" />
-          </Field>
-          <div className="flex flex-col gap-2">
-            <Field label="Find a scheme">
-              <div className="flex gap-2">
-                <Input value={schemeQuery} onChange={(e) => setSchemeQuery(e.target.value)} maxLength={100} placeholder="Fund name" aria-label="Fund name to search" />
-                <Button variant="ghost" type="button" className="min-h-11 shrink-0" disabled={searching || schemeQuery.trim().length < 2}
-                  onClick={async () => {
-                    setSearching(true); setSearchError(null);
-                    try { setSchemeHits(await searchSchemes(schemeQuery.trim())); }
-                    catch (e) { setSearchError(e instanceof Error ? e.message : 'Search failed'); setSchemeHits(null); }
-                    finally { setSearching(false); }
-                  }}><Search size={16} aria-hidden="true" />{searching ? 'Searching…' : 'Search'}</Button>
-              </div>
-            </Field>
-          </div>
-          {searchError && <p className="text-sm text-red-800 sm:col-span-2">{searchError}</p>}
-          {schemeHits && (
-            <ul className="max-h-60 overflow-y-auto rounded-lg border border-gray-200 bg-white sm:col-span-2">
-              {schemeHits.length === 0 && <li className="px-3 py-2 text-sm text-gray-600">No schemes found.</li>}
-              {schemeHits.map((h) => (
-                <li key={h.code} className="border-t border-gray-200 first:border-t-0">
-                  <button type="button" className="flex w-full min-h-11 items-start gap-3 px-3 py-2 text-left text-sm hover:bg-gray-50"
-                    onClick={() => { setSchemeCode(h.code); setSchemeHits(null); setSchemeQuery(''); }}>
-                    <span className="shrink-0 tabular-nums text-gray-600">{h.code}</span><span>{h.name}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      ) : null}
+      {isFundKind(kind) && (
+        <Field label="AMFI scheme code (for the live NAV)">
+          <Input inputMode="numeric" value={schemeCode} onChange={(e) => setSchemeCode(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="e.g. 125497" />
+        </Field>
+      )}
       <Field label="Held in (optional)">
         <LogoPicker label="Held in" value={accountId} placeholder="Not set" onChange={setAccountId} options={[{ id: '', text: 'Not set', content: <span>Not set</span> }, ...accountOptions(accounts)]} />
       </Field>

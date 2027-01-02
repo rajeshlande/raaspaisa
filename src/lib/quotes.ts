@@ -81,8 +81,39 @@ export async function refreshPrices(investments: Investment[]): Promise<RefreshS
   return { updated, failed, fetchedAt };
 }
 
-/** Scheme search for the add and edit form, via mfapi.in through the function. */
-export async function searchSchemes(q: string): Promise<{ code: string; name: string }[]> {
-  const json = await callQuotes({ action: 'search', q });
-  return (json.results ?? []) as { code: string; name: string }[];
+export interface InstrumentHit {
+  source: 'listed' | 'fund';
+  name: string;
+  detail: string;        // shown under the name, for example "RELIANCE.NS · NSE · Stock" or "Scheme 125497"
+  symbol?: string;       // listed only
+  code?: string;         // fund only
+  listedKind?: 'stock' | 'etf';
+}
+
+/**
+ * Searches stocks and ETFs (Yahoo) and mutual funds (mfapi.in) at once.
+ * If one source fails, the other's results are still returned. Both failing throws.
+ */
+export async function searchInstruments(q: string): Promise<{ hits: InstrumentHit[]; warning: string | null }> {
+  const [listed, funds] = await Promise.allSettled([callQuotes({ action: 'search_listed', q }), callQuotes({ action: 'search', q })]);
+  if (listed.status === 'rejected' && funds.status === 'rejected') {
+    throw new Error(listed.reason instanceof Error ? listed.reason.message : 'Search failed');
+  }
+  const hits: InstrumentHit[] = [];
+  if (listed.status === 'fulfilled') {
+    for (const r of (listed.value.results ?? []) as { symbol: string; name: string; exchange: string; type: 'stock' | 'etf' }[]) {
+      hits.push({
+        source: 'listed', name: r.name, symbol: r.symbol, listedKind: r.type,
+        detail: `${r.symbol} · ${r.exchange} · ${r.type === 'etf' ? 'ETF' : 'Stock'}`,
+      });
+    }
+  }
+  if (funds.status === 'fulfilled') {
+    for (const r of (funds.value.results ?? []) as { code: string; name: string }[]) {
+      hits.push({ source: 'fund', name: r.name, code: r.code, detail: `Mutual fund · scheme ${r.code}` });
+    }
+  }
+  const warning = listed.status === 'rejected' ? 'Stock and ETF results are not available right now.'
+    : funds.status === 'rejected' ? 'Mutual fund results are not available right now.' : null;
+  return { hits, warning };
 }

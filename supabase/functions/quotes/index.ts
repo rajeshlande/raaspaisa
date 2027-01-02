@@ -3,7 +3,7 @@
 // Sources: mfapi.in for mutual fund NAVs (AMFI data), Yahoo Finance v8 chart API for stocks and ETFs.
 // No API keys are needed, and none are stored in the app.
 
-import { cleanCode, cleanSymbol, parseMfLatest, parseSearch, parseYahooChart, type Quote } from './parse.ts';
+import { cleanCode, cleanSymbol, parseMfLatest, parseSearch, parseYahooChart, parseYahooSearch, type Quote } from './parse.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -71,6 +71,17 @@ Deno.serve(async (req: Request) => {
       return json({ results: hits });
     } catch {
       return json({ error: 'Could not reach the scheme search' }, 502);
+    }
+  }
+
+  if (body.action === 'search_listed') {
+    const q = typeof body.q === 'string' ? body.q.trim() : '';
+    if (q.length < 2 || q.length > 100) return json({ error: 'Search for 2 to 100 characters' }, 400);
+    try {
+      const url = `https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=15&newsCount=0`;
+      return json({ results: parseYahooSearch(await getJson(url, { 'User-Agent': UA })) });
+    } catch {
+      return json({ error: 'Could not reach the stock search' }, 502);
     }
   }
 

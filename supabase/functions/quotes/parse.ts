@@ -70,3 +70,33 @@ export function parseSearch(body: unknown, limit = 20): SchemeHit[] {
   }
   return out;
 }
+
+export interface ListedHit {
+  symbol: string;   // Yahoo symbol, for example RELIANCE.NS
+  name: string;
+  exchange: string; // NSE or BSE
+  type: 'stock' | 'etf';
+}
+
+/**
+ * Yahoo Finance v1 search response: { quotes: [{ symbol, shortname, longname, quoteType, exchDisp }, ...] }
+ * Keeps Indian listings only (.NS and .BO) and only equities (EQUITY) and ETFs (ETF).
+ */
+export function parseYahooSearch(body: unknown, limit = 8): ListedHit[] {
+  const quotes = (body as { quotes?: unknown } | null)?.quotes;
+  if (!Array.isArray(quotes)) return [];
+  const out: ListedHit[] = [];
+  const seen = new Set<string>();
+  for (const q of quotes as Record<string, unknown>[]) {
+    const symbol = cleanSymbol(q?.symbol);
+    if (!symbol || !/\.(NS|BO)$/.test(symbol) || seen.has(symbol)) continue;
+    const type = q.quoteType === 'EQUITY' ? 'stock' : q.quoteType === 'ETF' ? 'etf' : null;
+    if (!type) continue;
+    const name = String(q.shortname || q.longname || symbol).trim();
+    const exchange = symbol.endsWith('.BO') ? 'BSE' : 'NSE';
+    seen.add(symbol);
+    out.push({ symbol, name, exchange, type });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
