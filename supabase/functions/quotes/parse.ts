@@ -82,7 +82,7 @@ export interface ListedHit {
  * Yahoo Finance v1 search response: { quotes: [{ symbol, shortname, longname, quoteType, exchDisp }, ...] }
  * Keeps Indian listings only (.NS and .BO) and only equities (EQUITY) and ETFs (ETF).
  */
-export function parseYahooSearch(body: unknown, limit = 8): ListedHit[] {
+export function parseYahooSearch(body: unknown, limit = 10): ListedHit[] {
   const quotes = (body as { quotes?: unknown } | null)?.quotes;
   if (!Array.isArray(quotes)) return [];
   const out: ListedHit[] = [];

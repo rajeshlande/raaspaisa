@@ -77,12 +77,20 @@ Deno.serve(async (req: Request) => {
   if (body.action === 'search_listed') {
     const q = typeof body.q === 'string' ? body.q.trim() : '';
     if (q.length < 2 || q.length > 100) return json({ error: 'Search for 2 to 100 characters' }, 400);
-    try {
-      const url = `https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=15&newsCount=0`;
-      return json({ results: parseYahooSearch(await getJson(url, { 'User-Agent': UA })) });
-    } catch {
-      return json({ error: 'Could not reach the stock search' }, 502);
+    // Yahoo returns global results first, so Indian listings can fall outside a short list.
+    // Ask for India and more results, and try a second host if the first one fails.
+    const hosts = ['query1.finance.yahoo.com', 'query2.finance.yahoo.com'];
+    const errors: string[] = [];
+    for (const host of hosts) {
+      const url = `https://${host}/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=30&newsCount=0&lang=en-IN&region=IN`;
+      try {
+        const results = parseYahooSearch(await getJson(url, { 'User-Agent': UA }));
+        return json({ results });
+      } catch (e) {
+        errors.push(`${host}: ${e instanceof Error ? e.message : 'failed'}`);
+      }
     }
+    return json({ error: `Stock search could not reach Yahoo Finance (${errors.join('; ')})` }, 502);
   }
 
   if (body.action === 'quote') {

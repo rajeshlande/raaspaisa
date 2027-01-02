@@ -113,7 +113,8 @@ export async function searchInstruments(q: string): Promise<{ hits: InstrumentHi
       hits.push({ source: 'fund', name: r.name, code: r.code, detail: `Mutual fund · scheme ${r.code}` });
     }
   }
-  const warning = listed.status === 'rejected' ? 'Stock and ETF results are not available right now.'
-    : funds.status === 'rejected' ? 'Mutual fund results are not available right now.' : null;
+  const warning = listed.status === 'rejected'
+    ? `Stock and ETF search failed: ${listed.reason instanceof Error ? listed.reason.message : 'unknown error'}`
+    : funds.status === 'rejected' ? 'Mutual fund search failed. Stock and ETF results are shown.' : null;
   return { hits, warning };
 }
