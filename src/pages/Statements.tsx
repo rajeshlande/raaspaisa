@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router';
 import { Download } from 'lucide-react';
 import { useAccounts, useAccountTransactions, useCategories, type Account } from '../hooks/data';
 import { accountLabel, accountTypeLabel } from '../lib/accounts';
-import { buildStatement, cardCycle, monthRange, type StatementTx } from '../lib/statement';
+import { buildStatement, cardCycle, monthRange, unbilledSince, type StatementTx } from '../lib/statement';
+import { dueDates } from '../lib/cards';
 import { formatDay, todayISO } from '../lib/dates';
 import { formatMoney, readDefaultCurrency } from '../lib/currency';
 import { csvText, download, pdfBlob } from '../lib/reportFiles';
@@ -82,6 +83,16 @@ export function Statements() {
     );
   }, [account, period?.from, period?.to, txs.data, categories.data, list]);
 
+  // Billed is what the card owed on its last statement date. Unbilled is the card purchases since then.
+  const cardBill = useMemo(() => {
+    if (!account || account.kind !== 'credit_card' || !account.billing_day || !txs.data) return null;
+    const lastStatement = dueDates(account.billing_day, today).lastDue;
+    if (!lastStatement) return null;
+    const rows = txs.data as StatementTx[];
+    const billed = buildStatement(account, rows, '0001-01-01', lastStatement, -1, () => '').closing;
+    return { lastStatement, billed, unbilled: unbilledSince(rows, account.id, lastStatement) };
+  }, [account, txs.data, today]);
+
   const currency = account?.currency ?? readDefaultCurrency();
   const defaultCurrency = readDefaultCurrency();
   const money = (v: number) => formatMoney(v, currency);
@@ -104,6 +115,12 @@ export function Statements() {
           { label: 'Money in', value: statement.moneyIn, kind: 'money' },
           { label: 'Money out', value: statement.moneyOut, kind: 'money' },
           { label: isCard ? 'Owed at end' : 'Closing balance', value: statement.closing, kind: 'money' },
+          ...(cardBill
+            ? [
+                { label: `Billed on ${formatDay(cardBill.lastStatement)}`, value: cardBill.billed, kind: 'money' as const },
+                { label: `Unbilled since ${formatDay(cardBill.lastStatement)}`, value: cardBill.unbilled, kind: 'money' as const },
+              ]
+            : []),
         ],
         tables: [
           {
@@ -195,6 +212,13 @@ export function Statements() {
                 <Card><p className="text-sm text-gray-600">Money out</p><p className="font-medium tabular-nums">{money(statement.moneyOut)}</p></Card>
                 <Card><p className="text-sm text-gray-600">{isCard ? 'Owed at end' : 'Closing'}</p><p className="font-semibold tabular-nums">{money(statement.closing)}</p></Card>
               </div>
+
+              {cardBill && (
+                <div className="grid grid-cols-2 gap-3">
+                  <Card><p className="text-sm text-gray-600">Billed on {formatDay(cardBill.lastStatement)}</p><p className="font-medium tabular-nums">{money(cardBill.billed)}</p></Card>
+                  <Card><p className="text-sm text-gray-600">Unbilled since {formatDay(cardBill.lastStatement)}</p><p className="font-medium tabular-nums">{money(cardBill.unbilled)}</p></Card>
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant="ghost" className="min-h-11 px-3" disabled={exporting} onClick={() => exportAs('pdf')}>

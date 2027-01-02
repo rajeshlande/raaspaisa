@@ -1,9 +1,9 @@
--- Raas Paisa default category set. Category set version 1.0.0.
+-- Raas Paisa default category set. Category set version 1.1.0.
 -- Run this file in the Supabase SQL editor after db/schema.sql on a fresh project. It is safe to run again.
 -- It replaces the default categories that new users get when they sign up. The sign-up trigger
 -- comes from db/schema.sql. Existing users are not changed.
 -- Running db/schema.sql again resets the defaults to the short list, so run this file again after it.
--- 43 main categories and 481 subcategories (Need, Want and Savings & Investment buckets).
+-- 43 main categories and 482 subcategories (Need, Want and Savings & Investment buckets).
 
 create or replace function public.seed_default_categories()
 returns trigger
@@ -73,6 +73,7 @@ begin
     ('Assets & Major Purchases', 'expense', 'Major Electronics Purchase', 'expense', 'want'),
     ('Assets & Major Purchases', 'expense', 'Other Major Purchases', 'expense', 'want'),
     ('Assets & Major Purchases', 'expense', 'Property Purchase', 'expense', 'need'),
+    ('Assets & Major Purchases', 'expense', 'Silver Jewellery Purchase', 'expense', 'want'),
     ('Assets & Major Purchases', 'expense', 'Vehicle Purchase', 'expense', 'want'),
     ('Banking & Financial Charges', 'expense', 'ATM Card Charges', 'expense', 'need'),
     ('Banking & Financial Charges', 'expense', 'ATM Withdrawal Fees', 'expense', 'need'),
@@ -555,7 +556,7 @@ begin
 end;
 $$;
 
-comment on function public.seed_default_categories() is 'Default category set 1.0.0';
+comment on function public.seed_default_categories() is 'Default category set 1.1.0';
 
 drop trigger if exists on_auth_user_created_categories on auth.users;
 create trigger on_auth_user_created_categories

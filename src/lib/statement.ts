@@ -103,3 +103,11 @@ export function buildStatement(
     lines,
   };
 }
+
+/** Card expenses dated after `after` (the last statement date). Payments and transfers are not purchases, so they are left out. */
+export function unbilledSince(transactions: StatementTx[], accountId: string, after: string): number {
+  const total = transactions
+    .filter((t) => t.kind === 'expense' && t.account_id === accountId && t.occurred_on > after)
+    .reduce((s, t) => s + Number(t.amount), 0);
+  return round2(total);
+}
