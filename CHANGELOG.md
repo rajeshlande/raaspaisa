@@ -13,6 +13,7 @@ Each release below notes the schema version it needs.
 
 - Release: Cloudflare Workers Builds deploys each merge to `main`. The steps are in the README, Releasing section.
 - Credit cards: Pay bill on each card records a transfer from a bank or wallet account in the same currency. It defaults to the billed amount and counts as a payment on the card.
+
 ## [0.3.0] - 2026-12-29
 
 Schema version: **0.28.0**. Run `db/schema.sql` in the Supabase SQL editor before using this release.
