@@ -99,6 +99,18 @@ The current version is **0.20.0**. Versions are recorded as the schema grew:
 
 When you change the schema: bump the header and add an `insert into public.schema_version` row at the end of `db/schema.sql`, then add a row to the table above and an entry to the changelog.
 
+## Releasing
+
+Cloudflare Workers Builds deploys the app. Each merge to `main` runs the build and `wrangler deploy` on Cloudflare.
+
+1. Set the new version in `package.json` and cut the changelog: rename `## [Unreleased]` to `## [X.Y.Z] - date` and add a new empty `## [Unreleased]` above it.
+2. Commit and merge to `main`.
+3. Check the build in Cloudflare: Workers & Pages → raaspaisa → Deployments.
+
+Set up once in the Cloudflare dashboard: Workers & Pages → raaspaisa → Settings → Builds → Connect to this GitHub repo, with production branch `main`, build command `npm run build`, and deploy command `npx wrangler deploy`. Add the build variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, using the publishable (anon) key only. Run `db/schema.sql` in Supabase before releasing a schema change.
+
+`npm run deploy` still works for a manual deploy from a developer machine.
+
 ## Scripts
 
 | Command | What it does |

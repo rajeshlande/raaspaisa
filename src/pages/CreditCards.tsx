@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Pencil, Plus, X } from 'lucide-react';
 import { useAccountTotals, useAccounts, useCreateMutation, useUpdateMutation, type Account } from '../hooks/data';
@@ -148,10 +149,13 @@ export function CreditCards() {
     <Page
       title="Credit cards"
       action={
+        <div className="flex flex-wrap gap-2">
+          <Link to="/statements" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-900 hover:bg-gray-50">Statements</Link>
         <Button onClick={() => setOpen((o) => !o)}>
           {open ? <X size={18} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}
           {open ? 'Cancel' : 'Add card'}
         </Button>
+        </div>
       }
     >
       {cards.length > 0 && (

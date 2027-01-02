@@ -601,3 +601,20 @@ export function useInvestments() {
       ),
   });
 }
+
+/** Every transaction that touches one account, oldest first. Used by the account statement, which needs the full history for the opening balance. */
+export function useAccountTransactions(accountId: string | null) {
+  return useQuery({
+    queryKey: ['transactions', 'statement', accountId],
+    enabled: !!accountId,
+    queryFn: async () =>
+      unwrap<Transaction[]>(
+        await supabase
+          .from('transactions')
+          .select('id,account_id,to_account_id,category_id,payment_method_id,kind,amount,occurred_on,note,refund_of_id,subscription_id')
+          .or(`account_id.eq.${accountId},to_account_id.eq.${accountId}`)
+          .order('occurred_on', { ascending: true })
+          .order('created_at', { ascending: true }),
+      ),
+  });
+}

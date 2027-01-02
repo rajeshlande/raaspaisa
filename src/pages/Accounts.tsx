@@ -94,10 +94,13 @@ export function Accounts() {
     <Page
       title="Accounts"
       action={
+        <div className="flex flex-wrap gap-2">
+          <Link to="/statements" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-900 hover:bg-gray-50">Statements</Link>
         <Button onClick={() => setOpen((o) => !o)}>
           {open ? <X size={18} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}
           {open ? 'Cancel' : 'Add account'}
         </Button>
+        </div>
       }
     >
       {open && (
