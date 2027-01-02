@@ -8,6 +8,7 @@ import { formatDay, todayISO } from '../lib/dates';
 import { Button, Card, Empty, ErrorText, Field, Input, Page, ListSkeleton, Select } from '../components/ui';
 import { BankFields, cleanOptional } from '../components/AccountParts';
 import { CreditCardVisual } from '../components/CreditCardVisual';
+import { PayBillForm } from '../components/PayBillForm';
 import { CARD_COLOURS } from '../lib/cardLook';
 import { cleanDigits } from '../lib/accounts';
 
@@ -196,7 +197,7 @@ export function CreditCards() {
       )}
 
       <ul className="grid grid-cols-1 gap-3">
-        {rows.map((r) => <CardRow key={r.card.id} {...r} />)}
+        {rows.map((r) => <CardRow key={r.card.id} {...r} accounts={accounts.data ?? []} />)}
       </ul>
 
       <p className="text-xs text-gray-600">A card payment counts as a payment when money moves into the card, either as income into the card or as a transfer from another account.</p>
@@ -262,14 +263,16 @@ function ShareLimitBox({ defaultChecked }: { defaultChecked: boolean }) {
   );
 }
 
-function CardRow({ card, owed, unbilled, billed, limit, utilisation, status, due, statement, shared, amc }: {
+function CardRow({ card, owed, unbilled, billed, limit, utilisation, status, due, statement, shared, amc, accounts }: {
   card: Account; owed: number; unbilled: number | null; billed: number | null; limit: number | null; utilisation: number | null;
   due: { lastDue: string | null; nextDue: string | null }; status: CardStatus;
   statement: { lastDue: string | null; nextDue: string | null };
   shared: { others: string[]; owed: number } | null;
   amc: AmcStatus;
+  accounts: Account[];
 }) {
   const [editing, setEditing] = useState(false);
+  const [paying, setPaying] = useState(false);
   const update = useUpdateMutation<Record<string, unknown>>('accounts', ['accounts']);
 
   function onSave(e: FormEvent<HTMLFormElement>) {
@@ -349,6 +352,15 @@ function CardRow({ card, owed, unbilled, billed, limit, utilisation, status, due
             {statement.lastDue ? <p className="text-xs text-gray-600">Statement {formatDay(statement.lastDue)}</p> : null}
             {statement.nextDue ? <p className="text-xs text-gray-600">Next statement {formatDay(statement.nextDue)}</p> : null}
           </div>
+        </div>
+
+        <div className="space-y-2">
+          <Button variant="ghost" className="min-h-11 w-full px-3 sm:w-auto" aria-expanded={paying} onClick={() => setPaying((v) => !v)}>
+            {paying ? 'Close' : 'Pay bill'}
+          </Button>
+          {paying ? (
+            <PayBillForm card={card} accounts={accounts} suggested={billed && billed > 0 ? billed : owed} onDone={() => setPaying(false)} />
+          ) : null}
         </div>
 
         {shared ? (
