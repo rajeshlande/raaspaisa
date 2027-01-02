@@ -11,6 +11,7 @@ Each release below notes the schema version it needs.
 
 ## [Unreleased]
 
+- Docs: README rewritten with the current features, setup, project layout, third-party assets and known gaps. Database setup and the schema version history moved to `db/README.md`.
 - Account statements: card statements show Billed (owed on the last statement date) and Unbilled (purchases since then), also in the PDF.
 - Database: `db/categories.sql` adds the subcategory Silver Jewellery Purchase under Assets & Major Purchases. Category set version 1.1.0 (43 main categories and 482 subcategories). Existing users are not changed.
 - Account statements: a new Statements page (linked from Accounts and Credit cards) shows any bank, wallet or card account for a month, a card billing cycle, or chosen dates, with opening and closing balance, money in and out, and each line with its running balance. Export as PDF or CSV.
